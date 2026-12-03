@@ -51,7 +51,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 1.06;
 
 const scene = new THREE.Scene();
 scene.environment = createBathhouseEnvMap(renderer);
@@ -64,9 +64,9 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.34, // cozy soft warm halo without washing out wooden floor
-  0.46, // focused bloom radius
-  1.06  // threshold so only actual lanterns, fire embers & bathwater bloom
+  0.44, // soft dreamy warm lantern radiance
+  0.78, // wide velvety diffused light falloff
+  0.86  // gentle glow around warm lanterns, fire & steaming baths
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -768,11 +768,13 @@ function performInteract() {
   }
 }
 
-// --- Input Handling (PC Keyboard/Mouse + Mobile Virtual Joystick & Swipe Look) ---
+// --- Input Handling (Effortless Hover Mouse-Look + PC Keyboard + Mobile Touch) ---
 const keys = new Set();
-let dragLooking = false;
+let hoverLookReady = false;
 let lastLookX = 0;
 let lastLookY = 0;
+let cursorNormX = 0.5;
+let cursorOverHud = false;
 const touchJoy = { active: false, id: null, dx: 0, dy: 0 };
 let touchLookId = null;
 let touchSprinting = false;
@@ -795,45 +797,56 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 
-// Mouse look (supports Pointer Lock AND smooth click-drag fallback!)
+// Left-click interacts directly (no click-to-look friction!), right-click drops item
 canvas.addEventListener('mousedown', (e) => {
   if (state.phase !== 'playing') return;
   sound.ensureContext();
   if (e.button === 0) {
-    if (document.pointerLockElement === canvas) {
-      performInteract();
-    } else {
-      // If clicking directly on an interactive target while unlocked, still interact AND allow drag look!
-      dragLooking = true;
-      lastLookX = e.clientX;
-      lastLookY = e.clientY;
-      if (!state.touchMode) {
-        canvas.requestPointerLock?.();
-      }
-      if (currentTarget) performInteract();
-    }
+    performInteract();
   } else if (e.button === 2) {
     setHeldItem(null);
   }
 });
 
-window.addEventListener('mouseup', () => {
-  dragLooking = false;
-});
-
+// Pure hover mouse-look: moving the mouse alone turns the camera immediately without clicking!
 window.addEventListener('mousemove', (e) => {
-  if (state.phase !== 'playing') return;
+  if (state.phase !== 'playing' || state.touchMode) {
+    hoverLookReady = false;
+    return;
+  }
+  cursorOverHud = Boolean(e.target && e.target.closest && e.target.closest('#top-hud, button'));
+  cursorNormX = e.clientX / Math.max(1, window.innerWidth);
+
   if (document.pointerLockElement === canvas) {
     player.yaw -= e.movementX * 0.0024;
     player.pitch = Math.max(-1.05, Math.min(0.85, player.pitch - e.movementY * 0.0022));
-  } else if (dragLooking) {
-    const dx = e.clientX - lastLookX;
-    const dy = e.clientY - lastLookY;
+    return;
+  }
+
+  if (!hoverLookReady) {
+    hoverLookReady = true;
     lastLookX = e.clientX;
     lastLookY = e.clientY;
-    player.yaw -= dx * 0.0045;
-    player.pitch = Math.max(-1.05, Math.min(0.85, player.pitch - dy * 0.004));
+    return;
   }
+
+  const dx = e.clientX - lastLookX;
+  const dy = e.clientY - lastLookY;
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+
+  // Ignore huge jump when cursor re-enters window
+  if (Math.abs(dx) > 180 || Math.abs(dy) > 180) return;
+
+  if (!cursorOverHud) {
+    player.yaw -= dx * 0.0042;
+    player.pitch = Math.max(-0.95, Math.min(0.82, player.pitch - dy * 0.0032));
+  }
+});
+
+window.addEventListener('mouseleave', () => {
+  hoverLookReady = false;
+  cursorNormX = 0.5;
 });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1012,6 +1025,17 @@ function updatePlayer(dt) {
     }
   }
 
+  // Smooth continuous 360-degree turning when hovering mouse near left/right screen borders!
+  if (!state.touchMode && !cursorOverHud && hoverLookReady && document.pointerLockElement !== canvas) {
+    if (cursorNormX < 0.14) {
+      const factor = (0.14 - cursorNormX) / 0.14;
+      player.yaw += factor * 1.95 * dt;
+    } else if (cursorNormX > 0.86) {
+      const factor = (cursorNormX - 0.86) / 0.14;
+      player.yaw -= factor * 1.95 * dt;
+    }
+  }
+
   camera.position.copy(player.pos);
   camera.rotation.y = player.yaw;
   camera.rotation.x = player.pitch;
@@ -1063,6 +1087,7 @@ function openHireModal() {
 
 function closeHireModal() {
   elHireModal.classList.add('hidden');
+  hoverLookReady = false;
   if (state.timeLeft <= 0) {
     state.phase = 'summary';
     elSummaryModal.classList.remove('hidden');
@@ -1121,6 +1146,7 @@ function startNight(nightNum) {
   state.inariSpawnedThisNight = false;
   state.spawnTimer = 1.4;
   state.phase = 'playing';
+  hoverLookReady = false;
 
   // Clear leftover guests & puddles smoothly
   for (let i = guests.length - 1; i >= 0; i--) {

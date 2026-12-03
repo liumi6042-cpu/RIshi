@@ -1,80 +1,89 @@
 import * as THREE from 'three';
 import { buildSharedTextures, createBox, createPixelTexture, getVoxelMaterial } from './voxelBuilder.js';
 import { VoxelGrid } from './voxelEngine.js';
+import {
+  buildBathDeckProps,
+  buildDetailedApothecaryCabinet,
+  buildDetailedBalcony,
+  buildDetailedBridge,
+  buildDetailedCounter,
+  buildDetailedHinokiTub,
+  buildDetailedMatchaAndLantern,
+  buildDetailedOpenColonnade,
+  buildDetailedShojiWall,
+  buildDetailedVermilionPillar,
+  buildEntranceArchBeam,
+  buildForegroundRailing,
+  createSoftGlowHalo,
+} from './voxelArchitecture.js';
 
 export const HERB_STYLES = {
   clear: {
     name: '清水',
-    color: 0x3ecbe8,
-    emissive: 0x1e9ec4,
-    emissiveIntensity: 0.95,
+    color: 0x5cc4c9,
+    emissive: 0x2c8a96,
+    emissiveIntensity: 0.72,
     floatKind: null,
   },
   yuzu: {
     name: '柚子汤',
-    color: 0xffc824,
-    emissive: 0xff9d00,
-    emissiveIntensity: 1.25,
+    color: 0xffc024,
+    emissive: 0xff8d00,
+    emissiveIntensity: 1.15,
     floatKind: 'yuzu',
   },
   mugwort: {
     name: '艾草汤',
-    color: 0x45c466,
-    emissive: 0x1fa34b,
-    emissiveIntensity: 1.05,
+    color: 0x56bd59,
+    emissive: 0x2b8f3a,
+    emissiveIntensity: 0.9,
     floatKind: 'mugwort',
   },
   sakura: {
     name: '樱花汤',
     color: 0xff9ec2,
-    emissive: 0xeb5b96,
-    emissiveIntensity: 1.15,
+    emissive: 0xe0588d,
+    emissiveIntensity: 1.0,
     floatKind: 'sakura',
   },
   cold: {
     name: '清凉冷泉',
-    color: 0x32f5ed,
-    emissive: 0x16d2de,
-    emissiveIntensity: 1.32,
+    color: 0x54d9c8,
+    emissive: 0x289e9c,
+    emissiveIntensity: 0.88,
     floatKind: 'ice',
   },
   dirty: {
     name: '浑浊脏水',
     color: 0x4a3f28,
     emissive: 0x1b150c,
-    emissiveIntensity: 0.2,
+    emissiveIntensity: 0.18,
     floatKind: 'mud',
   },
 };
 
-// --- 1:1 VoxelGrid Architectural Sculptors matching concept_01 / 02 / 03 ---
-
 function buildVoxelLantern(scale = 1.0) {
   const g = new VoxelGrid();
-  const darkWood = 0x3b1f10;
-  const trim = 0x6e3a1c;
-  const paper = 0xffe8a3;
-  const paperHot = 0xfff5cc;
-  const motif = 0xd46a1e;
+  const darkWood = 0x3b1e0e;
+  const trim = 0x6e391b;
+  const paper = 0xffdd8f;
+  const paperHot = 0xfff0b8;
+  const motif = 0xd4671c;
 
-  // Bottom and top carved wooden lantern caps
   g.box(-3, 0, -3, 3, 0, 3, darkWood);
   g.box(-4, 1, -4, 4, 1, 4, trim);
   g.box(-4, 10, -4, 4, 10, 4, trim);
   g.box(-3, 11, -3, 3, 11, 3, darkWood);
 
-  // Glowing paper cube core
   g.box(-4, 2, -4, 4, 9, 4, paper, true);
   g.box(-3, 3, -3, 3, 8, 3, paperHot, true);
 
-  // Corner wooden vertical struts
   for (const cx of [-4, 4]) {
     for (const cz of [-4, 4]) {
       g.box(cx, 2, cz, cx, 9, cz, trim);
     }
   }
 
-  // Iconic orange geometric diamond-cross motif on all 4 sides (1:1 concept_01!)
   const pattern = [
     [0, 3], [-1, 4], [1, 4], [-2, 5], [2, 5], [-2, 6], [2, 6],
     [-1, 7], [1, 7], [0, 8], [0, 5], [0, 6],
@@ -86,12 +95,11 @@ function buildVoxelLantern(scale = 1.0) {
     g.set(-4, y, u, motif, false);
   }
 
-  // Hanging iron chain rod going up to ceiling
   g.box(0, 12, 0, 0, 26, 0, darkWood);
 
   return g.compile({
     voxelSize: 0.072 * scale,
-    emissiveBoost: 1.65,
+    emissiveBoost: 1.45,
     castShadow: false,
     receiveShadow: false,
   });
@@ -99,20 +107,19 @@ function buildVoxelLantern(scale = 1.0) {
 
 function buildVoxelBoilerFurnace() {
   const g = new VoxelGrid();
-  const s1 = 0xa69d95;
-  const s2 = 0x8f867e;
-  const s3 = 0xb5aba1;
-  const darkBrick = 0x5c534c;
+  const s1 = 0xa89b90;
+  const s2 = 0x918378;
+  const s3 = 0xb8aa9e;
+  const darkBrick = 0x5c4d44;
   const fireBright = 0xffcf40;
   const fireOrange = 0xff6212;
   const fireRed = 0xd9320a;
 
   const pickStone = (x, y, z) => {
     const h = Math.abs(x * 7 + y * 13 + z * 5) % 4;
-    return h === 0 ? s3 : h === 1 ? s1 : h === 2 ? s2 : 0x999088;
+    return h === 0 ? s3 : h === 1 ? s1 : h === 2 ? s2 : 0x9c8e82;
   };
 
-  // Stepped stone hearth base platform (1:1 concept_01 & 03!)
   for (let x = -7; x <= 7; x++) {
     for (let z = -8; z <= 8; z++) {
       g.set(x, 0, z, pickStone(x, 0, z));
@@ -120,16 +127,13 @@ function buildVoxelBoilerFurnace() {
     }
   }
 
-  // Main stone fireplace body (y = 2..14)
   for (let y = 2; y <= 14; y++) {
     for (let x = -5; x <= 6; x++) {
       for (let z = -6; z <= 6; z++) {
-        // Vaulted arched furnace opening facing -X (hall side)
         const inArchX = x <= 1;
         const inArchZ = Math.abs(z) <= 3;
         const inArchY = y <= 8 || (y === 9 && Math.abs(z) <= 2) || (y === 10 && Math.abs(z) <= 1);
         if (inArchX && inArchZ && inArchY) {
-          // Hollow hearth interior
           if (x === 1) g.set(x, y, z, darkBrick);
           continue;
         }
@@ -138,14 +142,12 @@ function buildVoxelBoilerFurnace() {
     }
   }
 
-  // Ledge mantle cornice at y=15
   for (let x = -6; x <= 6; x++) {
     for (let z = -7; z <= 7; z++) {
       g.set(x, 15, z, pickStone(x, 15, z));
     }
   }
 
-  // Tapering stepped voxel chimney rising into ceiling rafters (y = 16..40)
   for (let y = 16; y <= 40; y++) {
     const shrink = y < 22 ? 1 : y < 28 ? 2 : 3;
     for (let x = -5 + shrink; x <= 6; x++) {
@@ -155,7 +157,6 @@ function buildVoxelBoilerFurnace() {
     }
   }
 
-  // Blazing glowing voxel embers & layered fire inside furnace mouth!
   for (let x = -3; x <= 0; x++) {
     for (let z = -2; z <= 2; z++) {
       g.set(x, 2, z, fireRed, true);
@@ -170,24 +171,22 @@ function buildVoxelBoilerFurnace() {
     voxelSize: 0.155,
     roughness: 0.88,
     jitter: 0.055,
-    emissiveBoost: 2.25,
+    emissiveBoost: 1.9,
   });
 }
 
 function buildVoxelSakuraTree() {
   const g = new VoxelGrid();
-  const bark = 0x4d2a1b;
-  const barkDark = 0x3b1f13;
-  const pinks = [0xff87b8, 0xffa8cc, 0xf2649d, 0xffc7df];
+  const bark = 0x522c1a;
+  const barkDark = 0x3d1f12;
+  const pinks = [0xff8db8, 0xffaccb, 0xf26c9e, 0xffcbe0];
 
-  // Gnarled voxel trunk & spreading branches
   g.box(-2, 0, -2, 2, 12, 2, bark);
   g.box(-1, 0, -3, 1, 5, 3, barkDark);
   g.box(-6, 10, -1, -1, 13, 1, bark);
   g.box(1, 11, -1, 6, 14, 2, bark);
   g.box(-1, 12, -5, 1, 15, 0, bark);
 
-  // Clustered multi-tone pink voxel cherry blossom canopy!
   const clusters = [
     [0, 18, 0, 8.2, 4.6, 8.2, 0],
     [-6, 15, 2, 6.2, 3.8, 5.8, 1],
@@ -217,7 +216,7 @@ function buildVoxelSakuraTree() {
   return g.compile({
     voxelSize: 0.22,
     roughness: 0.84,
-    emissiveBoost: 1.12,
+    emissiveBoost: 1.08,
     castShadow: false,
     receiveShadow: false,
   });
@@ -225,26 +224,23 @@ function buildVoxelSakuraTree() {
 
 function buildVoxelPagoda() {
   const g = new VoxelGrid();
-  const roof = 0x242947;
-  const roofEdge = 0x3b4470;
-  const wood = 0x6b281c;
-  const glow = 0xffcf70;
+  const roof = 0x2b263d;
+  const roofEdge = 0x453b59;
+  const wood = 0x7a2b1c;
+  const glow = 0xffc864;
 
   for (let tier = 0; tier < 3; tier++) {
     const baseY = tier * 9;
-    const halfW = 7 - tier * 1;
-    // Glowing golden paper core + wooden corner pillars
+    const halfW = 7 - tier;
     g.box(-halfW + 2, baseY + 1, -halfW + 2, halfW - 2, baseY + 6, halfW - 2, glow, true);
     for (const sx of [-halfW + 2, halfW - 2]) {
       for (const sz of [-halfW + 2, halfW - 2]) {
         g.box(sx, baseY + 1, sz, sx, baseY + 6, sz, wood);
       }
     }
-    // Sweeping upturned voxel eaves!
     const rw = halfW + 2;
     g.box(-rw, baseY + 7, -rw, rw, baseY + 7, rw, roof);
     g.box(-rw + 1, baseY + 8, -rw + 1, rw - 1, baseY + 8, rw - 1, roofEdge);
-    // Upturned corner tips (翘角飞檐)
     for (const cx of [-rw - 1, rw + 1]) {
       for (const cz of [-rw - 1, rw + 1]) {
         g.set(cx, baseY + 8, cz, roofEdge);
@@ -252,9 +248,8 @@ function buildVoxelPagoda() {
       }
     }
   }
-  // Golden temple spire on top
-  g.box(0, 27, 0, 0, 34, 0, 0xffd15c, true);
-  return g.compile({ voxelSize: 0.34, emissiveBoost: 1.45, castShadow: false, receiveShadow: false });
+  g.box(0, 27, 0, 0, 34, 0, 0xffcc52, true);
+  return g.compile({ voxelSize: 0.34, emissiveBoost: 1.4, castShadow: false, receiveShadow: false });
 }
 
 function buildVoxelManekiNeko() {
@@ -265,25 +260,20 @@ function buildVoxelManekiNeko() {
   const eye = 0x221612;
   const pink = 0xffa6be;
 
-  // Sitting plump body
   g.box(-3, 0, -2, 3, 5, 2, white);
   g.box(-4, 0, -1, 4, 4, 2, white);
-  // Red collar + glowing gold bell
   g.box(-3, 5, -2, 3, 5, 3, red);
   g.box(-1, 4, 3, 1, 5, 3, gold, true);
-  // Head + pointy ears
   g.box(-3, 6, -2, 3, 10, 2, white);
   g.box(-4, 7, -1, 4, 9, 2, white);
   g.box(-3, 11, -1, -2, 12, 1, white);
   g.set(-2, 11, 1, red);
   g.box(2, 11, -1, 3, 12, 1, white);
   g.set(2, 11, 1, red);
-  // Happy curved eyes + whiskers + pink cheeks
   g.set(-2, 8, 3, eye); g.set(2, 8, 3, eye);
   g.set(0, 7, 3, pink);
-  // Raised beckoning paw!
   g.box(4, 5, 1, 5, 9, 2, white);
-  return g.compile({ voxelSize: 0.048, emissiveBoost: 1.4 });
+  return g.compile({ voxelSize: 0.048, emissiveBoost: 1.35 });
 }
 
 function buildVoxelYuzuFloater() {
@@ -292,18 +282,17 @@ function buildVoxelYuzuFloater() {
   g.box(-1, 3, -1, 1, 3, 1, 0xffdf59, true);
   g.set(1, 4, 0, 0x45a832);
   g.set(2, 4, 0, 0x52c43a);
-  return g.compile({ voxelSize: 0.075, emissiveBoost: 1.25, castShadow: false });
+  return g.compile({ voxelSize: 0.075, emissiveBoost: 1.2, castShadow: false });
 }
 
 function buildVoxelSteamPuff() {
-  // Sculpted fluffy multi-cube translucent white steam cloud (1:1 concept_01!)
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xffe8cc,
-    emissiveIntensity: 0.25,
+    color: 0xfff2dc,
+    emissive: 0xffc882,
+    emissiveIntensity: 0.35,
     transparent: true,
-    opacity: 0.36,
+    opacity: 0.32,
     roughness: 1.0,
     depthWrite: false,
   });
@@ -323,12 +312,12 @@ function buildVoxelSteamPuff() {
 
 function buildVoxelTokenOnTray(iconColor, accentColor) {
   const g = new VoxelGrid();
-  g.box(-4, 0, -4, 4, 1, 4, 0x78441f); // wooden tray slot
-  g.box(-3, 2, -3, 3, 2, 3, 0xbe7b3e); // wooden plaque base
+  g.box(-4, 0, -4, 4, 1, 4, 0x6e3b1b);
+  g.box(-3, 2, -3, 3, 2, 3, 0xc27f40);
   g.box(-2, 3, -1, 2, 3, 1, iconColor, true);
   g.box(-1, 3, -2, 1, 3, 2, iconColor, true);
   g.set(0, 3, 2, accentColor);
-  return g.compile({ voxelSize: 0.068, emissiveBoost: 1.3 });
+  return g.compile({ voxelSize: 0.068, emissiveBoost: 1.25 });
 }
 
 export function buildBathhouseScene(scene) {
@@ -338,8 +327,10 @@ export function buildBathhouseScene(scene) {
   const animated = {
     lanternLights: [],
     lanternMeshes: [],
+    glowHalos: [],
     steamCubes: [],
     petals: [],
+    warmMotes: [],
     fireCubes: [],
     floatingCoins: [],
     bubbles: [],
@@ -349,7 +340,6 @@ export function buildBathhouseScene(scene) {
 
   const addCollider = (minX, maxX, minZ, maxZ) => colliders.push({ minX, maxX, minZ, maxZ });
 
-  // Extra crisp plank bump map so wet wood catches realistic horizontal specular streaks!
   const woodFloorBump = createPixelTexture('woodFloorBump', 64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#c8c8c8';
     ctx.fillRect(0, 0, w, h);
@@ -367,22 +357,26 @@ export function buildBathhouseScene(scene) {
     }
   }, 9, 9, false);
 
-  // --- Rich Warm Interior vs Deep Starry Night Sky ---
-  scene.background = new THREE.Color(0x0b153c);
-  // Subtle distant warm-twilight fog so interior wood stays deep golden-warm with zero cold blue haze!
-  scene.fog = new THREE.FogExp2(0x1c1222, 0.011);
+  // --- 100% ALL-WARM SOFT ATMOSPHERIC LIGHTING RIG (ZERO COLD LIGHT INDOORS!) ---
+  scene.background = new THREE.Color(0x16142e);
+  // Warm mahogany-amber steamy bathhouse mist (gives dreamy depth without any blue chill!)
+  scene.fog = new THREE.FogExp2(0x28130a, 0.0155);
 
-  // Warm honey-amber ambient fill + rich warm cedar floor bounce
-  const hemiLight = new THREE.HemisphereLight(0xffb454, 0x4f200c, 0.82);
+  // Soft warm ambient glow filling every carved wood crevice with honey-amber warmth
+  const ambientWarm = new THREE.AmbientLight(0xff9234, 0.48);
+  scene.add(ambientWarm);
+
+  // Warm honey-gold overhead bounce + roasted-cedar floor bounce
+  const hemiLight = new THREE.HemisphereLight(0xffb554, 0x732d0d, 1.02);
   scene.add(hemiLight);
 
-  // Very gentle distant moonlight accent (kept soft so interior stays cozy golden-amber!)
-  const moonDir = new THREE.DirectionalLight(0x7ca2ff, 0.16);
-  moonDir.position.set(-11, 16, -20);
-  scene.add(moonDir);
+  // Soft warm golden twilight rim light from doorway side (NO blue light!)
+  const warmRimDir = new THREE.DirectionalLight(0xff963d, 0.45);
+  warmRimDir.position.set(-10, 14, -18);
+  scene.add(warmRimDir);
 
-  // Main warm golden-orange shadow-casting interior bathhouse key light!
-  const warmShadowLight = new THREE.DirectionalLight(0xff8e2b, 1.45);
+  // Main warm candle-amber shadow-casting bathhouse key light
+  const warmShadowLight = new THREE.DirectionalLight(0xff8e2b, 1.25);
   warmShadowLight.position.set(4.5, 11.5, 3.5);
   warmShadowLight.castShadow = true;
   warmShadowLight.shadow.mapSize.set(2048, 2048);
@@ -395,18 +389,18 @@ export function buildBathhouseScene(scene) {
   warmShadowLight.shadow.bias = -0.0008;
   scene.add(warmShadowLight);
 
-  // Starry midnight voxel stars
+  // Warm twilight twinkling voxel stars outside
   const starGroup = new THREE.Group();
-  const starMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.5, 2.0), toneMapped: false });
-  const starGoldMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.65, 0.9), toneMapped: false });
-  for (let i = 0; i < 120; i++) {
+  const starWarmMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.45, 0.85), toneMapped: false });
+  const starSoftMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.25, 1.05), toneMapped: false });
+  for (let i = 0; i < 110; i++) {
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.random() * Math.PI * 0.44 + 0.07;
     const r = 42;
-    const s = 0.14 + Math.random() * 0.2;
+    const s = 0.14 + Math.random() * 0.18;
     const star = new THREE.Mesh(
       new THREE.BoxGeometry(s, s, s),
-      i % 4 === 0 ? starGoldMat : starMat
+      i % 2 === 0 ? starWarmMat : starSoftMat
     );
     star.position.set(
       Math.cos(theta) * Math.cos(phi) * r,
@@ -417,47 +411,28 @@ export function buildBathhouseScene(scene) {
   }
   scene.add(starGroup);
 
-  // Warm Satin Damp Hinoki Plank Floor (tight soft amber highlights directly under lights, no wide glare!)
+  // Rich Warm Satin Hinoki Floor (soft muted wood sheen — zero harsh glare!)
   const floorMat = new THREE.MeshPhysicalMaterial({
     map: tex.woodFloorMap,
     bumpMap: woodFloorBump,
-    bumpScale: 0.032,
+    bumpScale: 0.028,
     roughnessMap: tex.woodFloorRoughness,
-    roughness: 0.56,
-    metalness: 0.03,
-    clearcoat: 0.28,
-    clearcoatRoughness: 0.42,
-    envMapIntensity: 0.35,
-  });
-
-  const vermilionMat = new THREE.MeshStandardMaterial({
-    map: tex.vermilionMap,
-    roughness: 0.52,
-    metalness: 0.04,
+    roughness: 0.65,
+    metalness: 0.02,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.58,
+    envMapIntensity: 0.25,
   });
   const darkTimberMat = new THREE.MeshStandardMaterial({
     map: tex.darkTimberMap,
-    roughness: 0.76,
-    metalness: 0.03,
-  });
-  const shojiMat = new THREE.MeshStandardMaterial({
-    map: tex.shojiMap,
-    emissive: 0xff8c24,
-    emissiveMap: tex.shojiMap,
-    emissiveIntensity: 0.95,
-    roughness: 0.85,
-  });
-  const tubWoodMat = new THREE.MeshStandardMaterial({
-    map: tex.tubWoodMap,
-    roughness: 0.52,
-    metalness: 0.05,
+    roughness: 0.78,
+    metalness: 0.02,
   });
 
-  // --- Wet Glossy Wooden Floor ---
+  // --- Wet Warm Wooden Bathhouse Floor ---
   const floor = createBox(15.4, 0.4, 13.4, floorMat, 0, -0.2, 0, { receiveShadow: true });
   scene.add(floor);
 
-  // Outer perimeter colliders
   addCollider(-8.0, -7.1, -7.0, 7.0);
   addCollider(7.1, 8.0, -7.0, 7.0);
   addCollider(-7.5, 7.5, 6.2, 7.0);
@@ -465,150 +440,198 @@ export function buildBathhouseScene(scene) {
   addCollider(2.5, 7.5, -6.9, -6.1);
   addCollider(-2.8, 2.8, -11.2, -10.4);
 
-  // --- Architectural Structure: Vermilion Pillars with Carved Brackets, Lattice Walls, 2nd-Floor Gallery ---
+  // --- EXQUISITE 1:1 HANDCRAFTED VOXEL ARCHITECTURE ---
   const hallGroup = new THREE.Group();
   scene.add(hallGroup);
 
+  // 1. Detailed Vermilion Pillars with Carved Stone Bases & Stepped DouGong Corbels (斗拱)!
+  const thickPillarTemplate = buildDetailedVermilionPillar(6.2, true);
+  const slimPillarTemplate = buildDetailedVermilionPillar(6.2, false);
   const pillarCoords = [
-    [-7.1, -6.2], [-2.6, -6.2], [2.6, -6.2], [7.1, -6.2],
-    [-7.1, -1.2], [7.1, -1.2],
-    [-7.1, 3.2], [7.1, 3.2],
-    [-7.1, 6.3], [-2.6, 6.3], [2.6, 6.3], [7.1, 6.3],
-    // Grand interior red pillars matching concept_01!
-    [-1.7, 1.4], [2.45, 0.85],
+    [-7.1, -6.2, true], [-2.6, -6.2, true], [2.6, -6.2, true], [7.1, -6.2, true],
+    [-7.1, -1.2, false], [7.1, -1.2, false],
+    [-7.1, 3.2, false], [7.1, 3.2, false],
+    [-7.1, 6.3, true], [-2.6, 6.3, false], [2.6, 6.3, false], [7.1, 6.3, true],
+    // Grand interior red pillars framing the hall (1:1 concept_01!)
+    [-1.7, 1.4, false], [2.45, 0.85, false],
   ];
-  for (const [px, pz] of pillarCoords) {
-    const isInner = Math.abs(px) < 4 && Math.abs(pz) < 4;
-    const size = isInner ? 0.52 : 0.58;
-    hallGroup.add(createBox(size, 6.2, size, vermilionMat, px, 3.1, pz, { castShadow: true }));
-    // Dark stepped stone/timber base & top corbel brackets (斗拱)
-    hallGroup.add(createBox(size + 0.16, 0.24, size + 0.16, darkTimberMat, px, 0.12, pz));
-    hallGroup.add(createBox(size + 0.28, 0.22, size + 0.28, darkTimberMat, px, 3.65, pz));
-    hallGroup.add(createBox(size + 0.44, 0.18, size + 0.44, darkTimberMat, px, 3.84, pz));
-    if (isInner) {
+  for (const [px, pz, isThick] of pillarCoords) {
+    const p = (isThick ? thickPillarTemplate : slimPillarTemplate).clone();
+    p.position.set(px, 0, pz);
+    hallGroup.add(p);
+    if (Math.abs(px) < 4 && Math.abs(pz) < 4) {
       addCollider(px - 0.36, px + 0.36, pz - 0.36, pz + 0.36);
     }
   }
 
-  // Foreground cute low wooden railing post (matching bottom-left of concept_01!)
-  const fgRail = new THREE.Group();
-  fgRail.position.set(-2.35, 0, 3.65);
-  fgRail.add(createBox(0.28, 1.02, 0.28, darkTimberMat, 0, 0.51, 0, { castShadow: true }));
-  fgRail.add(createBox(0.34, 0.1, 0.34, tubWoodMat, 0, 1.04, 0));
-  fgRail.add(createBox(1.8, 0.12, 0.12, darkTimberMat, -0.9, 0.78, 0, { castShadow: true }));
-  fgRail.add(createBox(1.8, 0.12, 0.12, darkTimberMat, -0.9, 0.42, 0));
+  // 2. Sculpted Foreground Low Wooden Railing (1:1 bottom-left of concept_01!)
+  const fgRail = buildForegroundRailing();
+  fgRail.position.set(-3.1, 0, 3.65);
   hallGroup.add(fgRail);
 
-  const addWallPanel = (x, z, w, d, hasShoji = true) => {
-    hallGroup.add(createBox(w, 1.15, d, darkTimberMat, x, 0.575, z));
-    if (hasShoji) {
-      hallGroup.add(createBox(w * 0.96, 2.55, d * 0.65, shojiMat, x, 2.42, z));
-    }
-    hallGroup.add(createBox(w, 0.36, d, darkTimberMat, x, 3.85, z));
+  // 3. True 3D Recessed Wooden Lattice Shoji Walls (立体木格障子窗墙)!
+  const shoji44 = buildDetailedShojiWall(4.4, 3.85);
+  const shoji50 = buildDetailedShojiWall(5.0, 3.85);
+
+  const placeWall = (tpl, x, z, rotY = 0) => {
+    const w = tpl.clone();
+    w.position.set(x, 0, z);
+    w.rotation.y = rotY;
+    hallGroup.add(w);
   };
+  // North flank walls (leaving central vermilion bridge portal wide open!)
+  placeWall(shoji44, -4.85, -6.35, 0);
+  placeWall(shoji44, 4.85, -6.35, 0);
+  // Grand sculpted vermilion doorway lintel + rafter eaves + golden plaque!
+  const entryArch = buildEntranceArchBeam();
+  entryArch.position.set(0, 3.2, -6.22);
+  hallGroup.add(entryArch);
 
-  addWallPanel(-4.85, -6.35, 4.4, 0.28, true);
-  addWallPanel(4.85, -6.35, 4.4, 0.28, true);
-  hallGroup.add(createBox(5.8, 0.52, 0.55, vermilionMat, 0, 3.72, -6.2, { castShadow: true }));
-  for (let bx = -2.2; bx <= 2.2; bx += 0.55) {
-    hallGroup.add(createBox(0.18, 0.28, 0.95, darkTimberMat, bx, 3.44, -6.25));
+  // East walls (behind boiler & tea counter)
+  placeWall(shoji44, 7.22, -3.7, -Math.PI / 2);
+  placeWall(shoji44, 7.22, 1.1, -Math.PI / 2);
+  placeWall(shoji44, 7.22, 4.5, -Math.PI / 2);
+
+  // South walls (behind player spawn)
+  placeWall(shoji44, -4.85, 6.4, Math.PI);
+  placeWall(shoji50, 0, 6.4, Math.PI);
+  placeWall(shoji44, 4.85, 6.4, Math.PI);
+
+  // 4. Scenic West Open Colonnade (framing cherry blossoms & pagoda!)
+  const westColonnade = buildDetailedOpenColonnade(12.6);
+  westColonnade.position.set(-7.15, 0, 0);
+  hallGroup.add(westColonnade);
+
+  // 5. Intricate Second-Floor Mezzanine Balcony & Exposed Coffered Timber Rafters!
+  const balLong = buildDetailedBalcony(13.6);
+  const balSide = buildDetailedBalcony(11.4);
+
+  const bNorth = balLong.clone();
+  bNorth.position.set(0, 3.65, -5.55);
+  hallGroup.add(bNorth);
+
+  const bSouth = balLong.clone();
+  bSouth.position.set(0, 3.65, 5.55);
+  bSouth.rotation.y = Math.PI;
+  hallGroup.add(bSouth);
+
+  const bWest = balSide.clone();
+  bWest.position.set(-6.35, 3.65, 0);
+  bWest.rotation.y = Math.PI / 2;
+  hallGroup.add(bWest);
+
+  const bEast = balSide.clone();
+  bEast.position.set(6.35, 3.65, 0);
+  bEast.rotation.y = -Math.PI / 2;
+  hallGroup.add(bEast);
+
+  // Warm glowing upper-gallery 3D shoji corridor walls
+  const upperWallShort = buildDetailedShojiWall(6.8, 2.25);
+  for (const [ux, uz, rot] of [
+    [-3.5, -6.5, 0], [3.5, -6.5, 0],
+    [-3.5, 6.5, Math.PI], [3.5, 6.5, Math.PI],
+    [7.28, -3.2, -Math.PI / 2], [7.28, 3.2, -Math.PI / 2],
+    [-7.28, -3.2, Math.PI / 2], [-7.28, 3.2, Math.PI / 2],
+  ]) {
+    const uw = upperWallShort.clone();
+    uw.position.set(ux, 3.9, uz);
+    uw.rotation.y = rot;
+    hallGroup.add(uw);
   }
 
-  addWallPanel(7.2, -3.7, 0.28, 4.8, true);
-  addWallPanel(7.2, 1.2, 0.28, 4.8, true);
-  addWallPanel(7.2, 4.9, 0.28, 2.8, true);
-
-  addWallPanel(-4.85, 6.4, 4.5, 0.28, true);
-  addWallPanel(0, 6.4, 5.2, 0.28, true);
-  addWallPanel(4.85, 6.4, 4.5, 0.28, true);
-
-  // Scenic open West colonnade looking out onto sakura trees & glowing pagoda (1:1 concept_01!)
-  hallGroup.add(createBox(0.28, 0.85, 12.6, darkTimberMat, -7.2, 0.425, 0));
-  hallGroup.add(createBox(0.28, 0.36, 12.6, darkTimberMat, -7.2, 3.85, 0));
-  for (let wz = -5.6; wz <= 5.6; wz += 1.4) {
-    hallGroup.add(createBox(0.14, 2.8, 0.14, darkTimberMat, -7.2, 2.32, wz));
+  // Dense coffered dark timber ceiling rafters & crossbeams overhead!
+  hallGroup.add(createBox(16.2, 0.3, 14.4, darkTimberMat, 0, 6.28, 0));
+  for (let rz = -5.6; rz <= 5.6; rz += 1.4) {
+    hallGroup.add(createBox(15.0, 0.28, 0.22, darkTimberMat, 0, 5.95, rz));
+  }
+  for (let rx = -6.0; rx <= 6.0; rx += 2.0) {
+    hallGroup.add(createBox(0.24, 0.22, 13.0, darkTimberMat, rx, 6.08, 0));
   }
 
-  // Ornate Second-Floor Mezzanine Balcony Gallery & Timber Ceiling Rafters
-  const buildBalconyRail = (x, z, w, d) => {
-    hallGroup.add(createBox(w, 0.26, d, darkTimberMat, x, 3.92, z));
-    hallGroup.add(createBox(w, 0.16, d, vermilionMat, x, 4.88, z));
-    const isWide = w > d;
-    const span = isWide ? w : d;
-    const count = Math.max(2, Math.floor(span / 0.55));
-    for (let i = 0; i <= count; i++) {
-      const offset = -span / 2 + (span * i) / count;
-      hallGroup.add(
-        createBox(
-          0.09,
-          0.88,
-          0.09,
-          darkTimberMat,
-          isWide ? x + offset : x,
-          4.44,
-          isWide ? z : z + offset
-        )
-      );
-    }
-  };
-  buildBalconyRail(0, -5.6, 13.8, 0.24);
-  buildBalconyRail(0, 5.6, 13.8, 0.24);
-  buildBalconyRail(-6.4, 0, 0.24, 11.4);
-  buildBalconyRail(6.4, 0, 0.24, 11.4);
-
-  hallGroup.add(createBox(14.8, 2.0, 0.24, shojiMat, 0, 5.1, -6.55));
-  hallGroup.add(createBox(14.8, 2.0, 0.24, shojiMat, 0, 5.1, 6.55));
-  hallGroup.add(createBox(0.24, 2.0, 13.2, shojiMat, 7.3, 5.1, 0));
-  hallGroup.add(createBox(0.24, 2.0, 13.2, shojiMat, -7.3, 5.1, 0));
-  hallGroup.add(createBox(16.0, 0.35, 14.2, darkTimberMat, 0, 6.25, 0));
-  for (let rz = -5.5; rz <= 5.5; rz += 1.8) {
-    hallGroup.add(createBox(15.0, 0.28, 0.24, darkTimberMat, 0, 5.95, rz));
-  }
-
-  // --- True 3D Sculpted Voxel Hanging Paper Lanterns ---
-  const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 7.0) => {
+  // --- True 3D Sculpted Hanging Voxel Lanterns + Silky Soft Radiating Glow Halos! ---
+  const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 5.4) => {
     const g = buildVoxelLantern(scale);
     g.position.set(x, y, z);
     scene.add(g);
     animated.lanternMeshes.push({ group: g, phase: Math.random() * Math.PI * 2 });
+
+    // Dual-layer silky volumetric glow halo sprites around EVERY lantern (柔和暖光散发!)
+    const innerHalo = createSoftGlowHalo(2.3 * scale, 0.44, 0xffb347);
+    innerHalo.position.set(x, y + 0.35 * scale, z);
+    scene.add(innerHalo);
+    const outerHalo = createSoftGlowHalo(4.4 * scale, 0.17, 0xff7b1f);
+    outerHalo.position.set(x, y + 0.35 * scale, z);
+    scene.add(outerHalo);
+    const phase = Math.random() * 10;
+    animated.glowHalos.push({ sprite: innerHalo, baseOpacity: 0.44, phase });
+    animated.glowHalos.push({ sprite: outerHalo, baseOpacity: 0.17, phase });
+
     if (addLight) {
-      // Rich deep amber-tangerine candle glow with focused falloff pools
-      const pl = new THREE.PointLight(0xff841f, lightIntensity, 10.5, 1.65);
-      pl.position.set(x, y + 0.05, z);
+      // Soft wide warm tangerine-gold candle illumination
+      const pl = new THREE.PointLight(0xff8a24, lightIntensity, 14, 1.25);
+      pl.position.set(x, y + 0.12, z);
       scene.add(pl);
-      animated.lanternLights.push({ light: pl, base: lightIntensity, phase: Math.random() * 10 });
+      animated.lanternLights.push({ light: pl, base: lightIntensity, phase });
     }
   };
 
-  addHangingLantern(-3.5, 3.6, 1.4, 1.15, true, 8.2);
-  addHangingLantern(-0.2, 3.85, -1.2, 1.35, true, 8.5);
-  addHangingLantern(4.0, 3.6, 1.8, 1.15, true, 8.0);
-  addHangingLantern(-1.65, 2.55, -5.85, 0.95, true, 6.4);
+  addHangingLantern(-3.5, 3.55, 1.4, 1.15, true, 5.8);
+  addHangingLantern(-0.2, 3.8, -1.2, 1.32, true, 6.2);
+  addHangingLantern(4.0, 3.55, 1.8, 1.15, true, 5.6);
+  addHangingLantern(-1.65, 2.55, -5.85, 0.95, true, 4.8);
   addHangingLantern(1.65, 2.55, -5.85, 0.95, false);
-  addHangingLantern(-4.2, 3.3, -3.2, 0.9, false);
-  addHangingLantern(4.5, 3.3, -3.8, 0.9, false);
-  addHangingLantern(0.6, 3.8, 3.6, 1.05, true, 6.8);
+  addHangingLantern(-4.2, 3.3, -3.2, 0.92, false);
+  addHangingLantern(4.5, 3.3, -3.8, 0.92, false);
+  addHangingLantern(0.6, 3.75, 3.6, 1.05, true, 5.2);
 
-  // --- Outside World: Shimmering River, Vermilion Arched Bridge, Sculpted Voxel Sakura Trees & Pagoda ---
+  // --- Floating Warm Golden Light Motes / Dust Drifting in the Steamy Hall Air! ---
+  const moteMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.7, 1.15, 0.48),
+    transparent: true,
+    opacity: 0.72,
+    toneMapped: false,
+  });
+  for (let i = 0; i < 65; i++) {
+    const s = 0.045 + Math.random() * 0.045;
+    const mote = createBox(
+      s,
+      s,
+      s,
+      moteMat,
+      (Math.random() - 0.5) * 13.5,
+      0.5 + Math.random() * 4.6,
+      (Math.random() - 0.5) * 11.5
+    );
+    scene.add(mote);
+    animated.warmMotes.push({
+      mesh: mote,
+      baseX: mote.position.x,
+      baseZ: mote.position.z,
+      speedY: 0.12 + Math.random() * 0.16,
+      phase: Math.random() * 6.28,
+    });
+  }
+
+  // --- Outside World: Warm Lantern-Lit River, Sculpted Voxel Vermilion Bridge, Sakura & Pagoda ---
   const outsideGroup = new THREE.Group();
   scene.add(outsideGroup);
 
   const riverMat = new THREE.MeshPhysicalMaterial({
-    color: 0x142659,
-    emissive: 0x0a1638,
-    emissiveIntensity: 0.55,
-    roughness: 0.12,
-    metalness: 0.25,
-    clearcoat: 1.0,
+    color: 0x1b2447,
+    emissive: 0x1a152e,
+    emissiveIntensity: 0.45,
+    roughness: 0.22,
+    metalness: 0.2,
+    clearcoat: 0.8,
   });
   outsideGroup.add(createBox(54, 0.3, 30, riverMat, 0, -1.25, -18));
 
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 18; i++) {
     const strip = createBox(
-      0.85 + Math.random() * 1.5,
+      0.9 + Math.random() * 1.6,
       0.04,
-      0.22,
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.15, 0.35), transparent: true, opacity: 0.55, toneMapped: false }),
+      0.24,
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.75, 1.0, 0.32), transparent: true, opacity: 0.52, toneMapped: false }),
       (Math.random() - 0.5) * 16,
       -1.08,
       -8.0 - Math.random() * 14
@@ -617,44 +640,13 @@ export function buildBathhouseScene(scene) {
     animated.riverStrips.push({ mesh: strip, baseX: strip.position.x, phase: Math.random() * 6.28 });
   }
 
-  // Iconic Vermilion Arched Wooden Bridge with Voxel Post Lanterns on stone bases (1:1 concept_02!)
-  const bridgeSegments = 14;
-  for (let i = 0; i < bridgeSegments; i++) {
-    const t = i / (bridgeSegments - 1);
-    const bz = -6.9 - i * 0.96;
-    const archY = Math.sin(t * Math.PI) * 0.68;
-    outsideGroup.add(createBox(4.3, 0.26, 0.92, floorMat, 0, archY - 0.13, bz));
-    outsideGroup.add(createBox(0.22, 0.16, 0.96, vermilionMat, -2.08, archY + 0.86, bz));
-    outsideGroup.add(createBox(0.22, 0.16, 0.96, vermilionMat, 2.08, archY + 0.86, bz));
-    outsideGroup.add(createBox(0.18, 0.12, 0.96, vermilionMat, -2.08, archY + 0.45, bz));
-    outsideGroup.add(createBox(0.18, 0.12, 0.96, vermilionMat, 2.08, archY + 0.45, bz));
-    if (i % 2 === 0) {
-      outsideGroup.add(createBox(0.24, 1.05, 0.24, vermilionMat, -2.08, archY + 0.48, bz));
-      outsideGroup.add(createBox(0.24, 1.05, 0.24, vermilionMat, 2.08, archY + 0.48, bz));
-      if (i % 4 === 0 || i === bridgeSegments - 2) {
-        for (const side of [-2.08, 2.08]) {
-          outsideGroup.add(createBox(0.42, 0.34, 0.42, 0x877e76, side, archY + 0.18, bz));
-          outsideGroup.add(
-            createBox(
-              0.34,
-              0.42,
-              0.34,
-              new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.35, 0.55), toneMapped: false }),
-              side,
-              archY + 1.18,
-              bz
-            )
-          );
-          outsideGroup.add(createBox(0.44, 0.1, 0.44, 0x3a1c0d, side, archY + 1.44, bz));
-        }
-      }
-    }
-  }
-  const bridgeLight = new THREE.PointLight(0xff922b, 9.5, 18, 1.35);
+  // Sculpted 1:1 Vermilion Arched Bridge with Giboshi Finials & Glowing Lanterns!
+  outsideGroup.add(buildDetailedBridge());
+
+  const bridgeLight = new THREE.PointLight(0xff8e2b, 7.5, 18, 1.3);
   bridgeLight.position.set(0, 2.5, -10.5);
   scene.add(bridgeLight);
 
-  // Sculpted Voxel Cherry Blossom Trees flanking river & scenic west window!
   const treePositions = [
     [-5.9, -0.7, -10.2, 1.05],
     [5.9, -0.7, -10.5, 1.0],
@@ -670,8 +662,7 @@ export function buildBathhouseScene(scene) {
     outsideGroup.add(tree);
   }
 
-  // Drifting glowing pink voxel sakura petals
-  const petalMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.78, 1.05), toneMapped: false });
+  const petalMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.82, 1.0), toneMapped: false });
   for (let i = 0; i < 48; i++) {
     const petal = createBox(
       0.11,
@@ -691,71 +682,59 @@ export function buildBathhouseScene(scene) {
     });
   }
 
-  // Sculpted Distant 3-Tier Illuminated Japanese Pagoda (1:1 concept_01 & 02!)
   const pagoda = buildVoxelPagoda();
   pagoda.position.set(-10.2, -0.8, -20.5);
   outsideGroup.add(pagoda);
 
-  // --- THREE 1:1 VOXEL HOT-SPRING BATH TUBS ---
+  // --- THREE EXQUISITE INDIVIDUAL-STAVE VOXEL HINOKI BATH TUBS ---
   const tubs = [];
   const createBathTub = ({ id, name, x, z, w, d, isCold = false, initialHerb = 'yuzu' }) => {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     scene.add(g);
 
-    const wallThick = 0.3;
-    const rimH = 0.68;
-    // Stepped wooden hinoki tub rim with thick plank edging
-    g.add(createBox(w, rimH, wallThick, tubWoodMat, 0, rimH / 2, d / 2 - wallThick / 2, { castShadow: true }));
-    g.add(createBox(w, rimH, wallThick, tubWoodMat, 0, rimH / 2, -d / 2 + wallThick / 2, { castShadow: true }));
-    g.add(createBox(wallThick, rimH, d - wallThick * 2, tubWoodMat, -w / 2 + wallThick / 2, rimH / 2, 0, { castShadow: true }));
-    g.add(createBox(wallThick, rimH, d - wallThick * 2, tubWoodMat, w / 2 - wallThick / 2, rimH / 2, 0, { castShadow: true }));
-    // Subtle dark timber bevel cap strip around rim
-    g.add(createBox(w + 0.08, 0.08, wallThick + 0.06, darkTimberMat, 0, rimH + 0.02, d / 2 - wallThick / 2));
-    g.add(createBox(w + 0.08, 0.08, wallThick + 0.06, darkTimberMat, 0, rimH + 0.02, -d / 2 + wallThick / 2));
-    g.add(createBox(wallThick + 0.06, 0.08, d, darkTimberMat, -w / 2 + wallThick / 2, rimH + 0.02, 0));
-    g.add(createBox(wallThick + 0.06, 0.08, d, darkTimberMat, w / 2 - wallThick / 2, rimH + 0.02, 0));
-
-    // Inner bottom & bamboo spout
-    g.add(createBox(w - 0.25, 0.14, d - 0.25, isCold ? 0x1d6875 : 0x6b4120, 0, 0.08, 0));
-    g.add(createBox(0.24, 0.94, 0.24, darkTimberMat, 0, 0.62, -d / 2 + 0.12));
-    g.add(createBox(0.18, 0.16, 0.56, darkTimberMat, 0, 0.98, -d / 2 + 0.36));
+    // Sculpted individual-stave hinoki wooden tub + river-stone bamboo spout!
+    g.add(buildDetailedHinokiTub(w, d, isCold));
 
     const style = HERB_STYLES[isCold ? 'cold' : initialHerb];
     const waterMat = new THREE.MeshPhysicalMaterial({
       color: style.color,
       emissive: style.emissive,
       emissiveIntensity: style.emissiveIntensity,
-      roughness: 0.1,
-      metalness: 0.08,
-      clearcoat: 1.0,
+      roughness: 0.16,
+      metalness: 0.05,
+      clearcoat: 0.85,
       transparent: true,
       opacity: 0.92,
       toneMapped: false,
     });
-    const waterMesh = new THREE.Mesh(new THREE.BoxGeometry(w - wallThick * 2, 0.18, d - wallThick * 2), waterMat);
+    const waterMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.58, 0.16, d - 0.58), waterMat);
     waterMesh.position.set(0, 0.55, 0);
     g.add(waterMesh);
 
-    const waterLight = new THREE.PointLight(style.color, isCold ? 2.4 : 3.6, isCold ? 4.6 : 6.2, 1.7);
-    waterLight.position.set(0, 1.05, 0);
+    // Gentle contained water radiance (warm golden for hot tubs, very soft contained glow for cold pool)
+    const waterLight = new THREE.PointLight(
+      isCold ? 0x66dec8 : style.color,
+      isCold ? 1.1 : 3.2,
+      isCold ? 3.2 : 5.8,
+      1.6
+    );
+    waterLight.position.set(0, 1.0, 0);
     g.add(waterLight);
 
-    // Sculpted 3D Voxel floating yuzus / herbs / ice / mud
     const floaters = [];
     for (let i = 0; i < 6; i++) {
       const f = buildVoxelYuzuFloater();
       f.position.set(
-        (Math.random() - 0.5) * (w - 1.1),
+        (Math.random() - 0.5) * (w - 1.15),
         0.56,
-        (Math.random() - 0.5) * (d - 1.0)
+        (Math.random() - 0.5) * (d - 1.05)
       );
       f.userData = { phase: Math.random() * 6.28, baseScale: 0.85 + Math.random() * 0.3 };
       g.add(f);
       floaters.push(f);
     }
 
-    // Sculpted multi-cube 3D voxel steam cloud puffs rising gracefully (1:1 concept_01!)
     const tubSteam = [];
     for (let i = 0; i < 7; i++) {
       const puff = buildVoxelSteamPuff();
@@ -784,7 +763,7 @@ export function buildBathhouseScene(scene) {
     hitProxy.position.set(0, 0.62, 0);
     g.add(hitProxy);
 
-    addCollider(x - w / 2 - 0.1, x + w / 2 + 0.1, z - d / 2 - 0.1, z + d / 2 + 0.1);
+    addCollider(x - w / 2 - 0.12, x + w / 2 + 0.12, z - d / 2 - 0.12, z + d / 2 + 0.12);
 
     const tub = {
       id,
@@ -804,7 +783,7 @@ export function buildBathhouseScene(scene) {
       waterLight,
       floaters,
       tubSteam,
-      entryPoint: new THREE.Vector3(x + (x < 0 ? w / 2 + 0.72 : 0), 0, z + (x < 0 ? 0 : d / 2 + 0.75)),
+      entryPoint: new THREE.Vector3(x + (x < 0 ? w / 2 + 0.74 : 0), 0, z + (x < 0 ? 0 : d / 2 + 0.78)),
       soakPoint: new THREE.Vector3(x, 0.14, z),
       hitProxy,
     };
@@ -818,33 +797,40 @@ export function buildBathhouseScene(scene) {
   createBathTub({ id: 'tub2', name: '2号药草池', x: -4.2, z: -2.6, w: 3.3, d: 2.7, isCold: false, initialHerb: 'mugwort' });
   createBathTub({ id: 'tub3', name: '3号清凉冷泉池', x: -0.2, z: -2.8, w: 3.1, d: 2.5, isCold: true, initialHerb: 'cold' });
 
+  // Cute wooden bath stools & buckets beside the tubs (1:1 concept_01 detail!)
+  const props1 = buildBathDeckProps();
+  props1.position.set(-2.25, 0, 2.7);
+  props1.rotation.y = 0.5;
+  scene.add(props1);
+  const props2 = buildBathDeckProps();
+  props2.position.set(-2.35, 0, -1.35);
+  props2.rotation.y = -0.7;
+  scene.add(props2);
+
   const applyTubVisual = (tub) => {
     const key = tub.dirty ? 'dirty' : tub.isCold ? 'cold' : tub.herb;
     const st = HERB_STYLES[key] || HERB_STYLES.clear;
     tub.waterMat.color.setHex(st.color);
     tub.waterMat.emissive.setHex(st.emissive);
     tub.waterMat.emissiveIntensity = st.emissiveIntensity;
-    tub.waterLight.color.setHex(st.color);
-    tub.waterLight.intensity = tub.dirty ? 0.35 : tub.isCold ? 2.4 : 3.6;
+    tub.waterLight.color.setHex(tub.isCold ? 0x66dec8 : st.color);
+    tub.waterLight.intensity = tub.dirty ? 0.3 : tub.isCold ? 1.1 : 3.2;
 
     tub.floaters.forEach((f) => {
-      // Show sculpted voxel yuzus prominently on golden yuzu bath; scale/tint for others
       f.visible = key === 'yuzu' || key === 'sakura' || key === 'mugwort' || key === 'dirty';
       f.scale.setScalar(key === 'yuzu' ? f.userData.baseScale : 0.65);
     });
   };
   tubs.forEach(applyTubVisual);
 
-  // --- RECEPTION COUNTER WITH VOXEL COIN TRAY & MANEKI-NEKO (1:1 concept_02!) ---
+  // --- EXQUISITE PANEL-MOLDED RECEPTION COUNTER + COIN TRAY + MANEKI-NEKO (1:1 concept_02!) ---
   const receptionGroup = new THREE.Group();
   receptionGroup.position.set(3.9, 0, -5.0);
   scene.add(receptionGroup);
-  receptionGroup.add(createBox(2.4, 0.96, 1.0, darkTimberMat, 0, 0.48, 0, { castShadow: true }));
-  receptionGroup.add(createBox(2.54, 0.1, 1.14, tubWoodMat, 0, 0.98, 0, { castShadow: true }));
+  receptionGroup.add(buildDetailedCounter(2.45, 1.05, 0.96));
 
-  // Wooden coin tray overflowing with HDR glowing gold voxel coins
-  receptionGroup.add(createBox(0.72, 0.1, 0.56, 0x6e3d1d, -0.55, 1.06, 0.06));
-  const coinGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.45, 0.35), toneMapped: false });
+  receptionGroup.add(createBox(0.72, 0.1, 0.56, 0x6e3d1d, -0.55, 1.04, 0.06));
+  const coinGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.35, 0.35), toneMapped: false });
   for (let i = 0; i < 8; i++) {
     receptionGroup.add(
       createBox(
@@ -853,54 +839,43 @@ export function buildBathhouseScene(scene) {
         0.16,
         coinGlowMat,
         -0.72 + (i % 4) * 0.12,
-        1.12 + Math.floor(i / 4) * 0.045,
+        1.1 + Math.floor(i / 4) * 0.045,
         -0.02 + Math.floor(i / 4) * 0.15
       )
     );
   }
   const neko = buildVoxelManekiNeko();
-  neko.position.set(0.65, 1.03, 0.04);
+  neko.position.set(0.65, 1.01, 0.04);
   neko.rotation.y = -0.35;
   receptionGroup.add(neko);
   addCollider(2.55, 5.25, -5.65, -4.35);
 
-  // --- SERVICE COUNTER: 4-SLOT HERBAL TOKENS, TOWELS, MATCHA, DANGO & MILK (1:1 concept_03!) ---
+  // --- EXQUISITE SERVICE COUNTER: HERBAL TOKENS, TOWELS, MATCHA, DANGO & APOTHECARY CABINET (1:1 concept_03!) ---
   const serviceGroup = new THREE.Group();
   serviceGroup.position.set(5.95, 0, 2.0);
   scene.add(serviceGroup);
-  serviceGroup.add(createBox(1.48, 0.94, 5.9, darkTimberMat, 0, 0.47, 0, { castShadow: true }));
-  serviceGroup.add(createBox(1.62, 0.1, 6.04, tubWoodMat, -0.04, 0.96, 0, { castShadow: true }));
+  const serviceCounter = buildDetailedCounter(5.85, 1.48, 0.96);
+  serviceCounter.rotation.y = Math.PI / 2;
+  serviceGroup.add(serviceCounter);
   addCollider(5.1, 7.1, -1.05, 5.05);
 
-  // Warm apothecary shelf behind counter stocked with colorful voxel herb jars (concept_03!)
-  const shelf = new THREE.Group();
-  shelf.position.set(0.78, 0, 0.2);
-  for (const sy of [1.45, 2.15, 2.85]) {
-    shelf.add(createBox(0.36, 0.08, 4.6, darkTimberMat, 0, sy, 0));
-    for (let j = -1.9; j <= 1.9; j += 0.55) {
-      const jarColor = (Math.round(j * 10 + sy) % 3 === 0) ? 0xd8c3a5 : (Math.round(j * 10) % 2 === 0 ? 0x6ea858 : 0xc97b4b);
-      shelf.add(createBox(0.22, 0.28, 0.22, jarColor, 0, sy + 0.18, j));
-      shelf.add(createBox(0.16, 0.07, 0.16, 0x4a2915, 0, sy + 0.34, j));
-    }
-  }
-  serviceGroup.add(shelf);
+  // Deep carved apothecary herb jar cabinet along back wall!
+  const cabinet = buildDetailedApothecaryCabinet();
+  cabinet.position.set(0.86, 0, 0.2);
+  serviceGroup.add(cabinet);
 
-  // Glowing table lantern at corner of counter
-  const deskLantern = createBox(
-    0.34,
-    0.42,
-    0.34,
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.32, 0.52), toneMapped: false }),
-    -0.38,
-    1.22,
-    -2.68
-  );
+  // Tabletop glowing wooden lantern + silky warm glow halo (concept_03!)
+  const deskLantern = buildVoxelLantern(0.58);
+  deskLantern.position.set(-0.38, 1.0, -2.65);
   serviceGroup.add(deskLantern);
-  serviceGroup.add(createBox(0.4, 0.08, 0.4, 0x3b1e0e, -0.38, 1.45, -2.68));
+  const deskHalo = createSoftGlowHalo(1.6, 0.45, 0xffa63d);
+  deskHalo.position.set(-0.38, 1.25, -2.65);
+  serviceGroup.add(deskHalo);
+  animated.glowHalos.push({ sprite: deskHalo, baseOpacity: 0.45, phase: 1.7 });
 
   const addPickupStation = (zLocal, itemId, label, buildVisualFn) => {
     const sg = new THREE.Group();
-    sg.position.set(-0.2, 1.01, zLocal);
+    sg.position.set(-0.2, 0.99, zLocal);
     buildVisualFn(sg);
     const proxy = new THREE.Mesh(
       new THREE.BoxGeometry(0.98, 0.76, 0.78),
@@ -918,23 +893,22 @@ export function buildBathhouseScene(scene) {
     });
   };
 
-  addPickupStation(-2.05, 'yuzu', '拿取「柚子药牌」', (sg) => {
+  addPickupStation(-2.0, 'yuzu', '拿取「柚子药牌」', (sg) => {
     const m = buildVoxelTokenOnTray(0xffbe0b, 0x48b538);
     m.rotation.y = -Math.PI / 2;
     sg.add(m);
   });
-  addPickupStation(-1.25, 'mugwort', '拿取「艾草药牌」', (sg) => {
+  addPickupStation(-1.22, 'mugwort', '拿取「艾草药牌」', (sg) => {
     const m = buildVoxelTokenOnTray(0x45b846, 0x28782d);
     m.rotation.y = -Math.PI / 2;
     sg.add(m);
   });
-  addPickupStation(-0.45, 'sakura', '拿取「樱花药牌」', (sg) => {
+  addPickupStation(-0.44, 'sakura', '拿取「樱花药牌」', (sg) => {
     const m = buildVoxelTokenOnTray(0xff87b8, 0xffe066);
     m.rotation.y = -Math.PI / 2;
     sg.add(m);
   });
 
-  // Chunky folded voxel white bath towels stack
   addPickupStation(0.48, 'towel', '拿取「热毛巾」', (sg) => {
     const tg = new VoxelGrid();
     for (let layer = 0; layer < 4; layer++) {
@@ -943,7 +917,6 @@ export function buildBathhouseScene(scene) {
     sg.add(tg.compile({ voxelSize: 0.068, roughness: 0.9 }));
   });
 
-  // Frosty red-cap milk bottles tray
   addPickupStation(1.42, 'milk', '拿取「冰牛奶」', (sg) => {
     sg.add(createBox(0.62, 0.06, 0.62, 0x78441f, 0, 0.03, 0));
     for (const [mx, mz] of [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.14], [0.15, 0.14]]) {
@@ -953,7 +926,6 @@ export function buildBathhouseScene(scene) {
     }
   });
 
-  // Three-color voxel dango skewers on wooden trays (concept_03!)
   addPickupStation(2.38, 'dango', '拿取「三色团子」', (sg) => {
     sg.add(createBox(0.64, 0.06, 0.64, 0x78441f, 0, 0.03, 0));
     for (const sz of [-0.15, 0.15]) {
@@ -964,12 +936,13 @@ export function buildBathhouseScene(scene) {
     }
   });
 
-  // Sculpted Matcha bowl + bamboo whisk right on counter (concept_03!)
-  serviceGroup.add(createBox(0.36, 0.22, 0.36, 0x3b472a, 0.28, 1.12, 0.92));
-  serviceGroup.add(createBox(0.26, 0.06, 0.26, 0x73b334, 0.28, 1.24, 0.92));
-  serviceGroup.add(createBox(0.12, 0.3, 0.12, 0xd49c50, 0.28, 1.16, 1.28));
+  // Sculpted Matcha Ceremony Set on counter (1:1 concept_03!)
+  const matchaSet = buildDetailedMatchaAndLantern();
+  matchaSet.position.set(0.28, 0.99, 0.98);
+  matchaSet.rotation.y = Math.PI / 2;
+  serviceGroup.add(matchaSet);
 
-  // --- 1:1 SCULPTED VOXEL STONE BRICK BOILER FURNACE (Back-right, matching concept_01 & 03!) ---
+  // --- 1:1 SCULPTED VOXEL STONE BRICK BOILER FURNACE + SOFT RADIATING HEARTH AURA ---
   const boilerGroup = new THREE.Group();
   boilerGroup.position.set(5.85, 0, -2.55);
   scene.add(boilerGroup);
@@ -977,14 +950,13 @@ export function buildBathhouseScene(scene) {
   const furnaceMesh = buildVoxelBoilerFurnace();
   boilerGroup.add(furnaceMesh);
 
-  // Animated dancing HDR flame cubes inside hearth mouth
   for (let i = 0; i < 7; i++) {
     const fc = createBox(
       0.18,
       0.26,
       0.18,
       new THREE.MeshBasicMaterial({
-        color: i % 2 ? new THREE.Color(2.4, 1.5, 0.3) : new THREE.Color(2.4, 0.65, 0.15),
+        color: i % 2 ? new THREE.Color(2.2, 1.35, 0.28) : new THREE.Color(2.2, 0.58, 0.14),
         toneMapped: false,
       }),
       -0.78,
@@ -995,11 +967,16 @@ export function buildBathhouseScene(scene) {
     animated.fireCubes.push({ mesh: fc, baseY: fc.position.y, phase: Math.random() * 6.28 });
   }
 
-  const boilerLight = new THREE.PointLight(0xff6414, 10.5, 13, 1.4);
+  // Soft warm glowing volumetric hearth aura diffusing from furnace mouth!
+  const fireHalo = createSoftGlowHalo(3.4, 0.48, 0xff6e1a);
+  fireHalo.position.set(-1.15, 0.9, 0);
+  boilerGroup.add(fireHalo);
+  animated.glowHalos.push({ sprite: fireHalo, baseOpacity: 0.48, phase: 3.1 });
+
+  const boilerLight = new THREE.PointLight(0xff6214, 8.2, 12.5, 1.35);
   boilerLight.position.set(-1.35, 1.1, 0);
   boilerGroup.add(boilerLight);
 
-  // Coal basket beside furnace
   boilerGroup.add(createBox(0.74, 0.48, 0.74, 0x4a2a14, -1.25, 0.24, 1.12));
   for (let i = 0; i < 6; i++) {
     boilerGroup.add(
@@ -1008,7 +985,7 @@ export function buildBathhouseScene(scene) {
         0.16,
         0.18,
         i < 2
-          ? new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.75, 0.18), toneMapped: false })
+          ? new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 0.72, 0.18), toneMapped: false })
           : getVoxelMaterial(0x262129, { roughness: 0.9 }),
         -1.25 + (Math.random() - 0.5) * 0.38,
         0.54 + (i % 2) * 0.08,
@@ -1032,18 +1009,18 @@ export function buildBathhouseScene(scene) {
     data: { group: boilerGroup, light: boilerLight },
   });
 
-  // --- Dynamic Helpers: Kappa Puddles, Scrub Bubbles, Coin Bursts ---
+  // --- Dynamic Helpers ---
   const spawnPuddle = (x, z) => {
     const g = new THREE.Group();
     g.position.set(x, 0.015, z);
     const pMat = new THREE.MeshPhysicalMaterial({
-      color: 0x4ae0ff,
-      emissive: 0x1a9fd9,
-      emissiveIntensity: 0.55,
+      color: 0x62d6e8,
+      emissive: 0x1a7fa6,
+      emissiveIntensity: 0.35,
       transparent: true,
-      opacity: 0.76,
-      roughness: 0.08,
-      clearcoat: 1.0,
+      opacity: 0.72,
+      roughness: 0.12,
+      clearcoat: 0.8,
     });
     g.add(createBox(0.92, 0.03, 0.68, pMat, 0, 0, 0));
     g.add(createBox(0.45, 0.03, 0.85, pMat, 0.12, 0.002, 0.05));
@@ -1073,9 +1050,9 @@ export function buildBathhouseScene(scene) {
   const spawnScrubBubbles = (x, y, z, color = 0xffffff, count = 8) => {
     const c = new THREE.Color(color);
     const mat = new THREE.MeshBasicMaterial({
-      color: c.multiplyScalar(1.35),
+      color: c.multiplyScalar(1.3),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.88,
       toneMapped: false,
     });
     for (let i = 0; i < count; i++) {
@@ -1116,29 +1093,40 @@ export function buildBathhouseScene(scene) {
 
   const updateAtmosphere = (dt, elapsed, boilerTemp, playerPos, blessingActive = false) => {
     const warmth = Math.max(0, Math.min(1, boilerTemp / 100));
-    const warmColor = new THREE.Color(blessingActive ? 0xffd35c : 0xff8624);
-    const coldColor = new THREE.Color(0x9cb4e8);
-    // Keep interior deeply warm amber whenever boiler is healthy; only cool down noticeably when boiler gets cold!
-    const blend = warmth > 0.4 ? 0.85 + warmth * 0.15 : warmth * 2.1;
-    const curLanternColor = coldColor.clone().lerp(warmColor, Math.min(1, blend));
+    // Pure rich warm amber palette at all normal temps; only gently dims toward amber-bronze if boiler runs out!
+    const warmColor = new THREE.Color(blessingActive ? 0xffd258 : 0xff8822);
+    const dimWarmColor = new THREE.Color(0xc46b3b);
+    const curLanternColor = dimWarmColor.clone().lerp(warmColor, 0.35 + warmth * 0.65);
 
     warmShadowLight.color.copy(curLanternColor);
-    warmShadowLight.intensity = (0.95 + warmth * 0.55) * (blessingActive ? 1.15 : 1);
+    warmShadowLight.intensity = (0.95 + warmth * 0.38) * (blessingActive ? 1.15 : 1);
 
     for (const l of animated.lanternLights) {
-      const flicker = 1 + Math.sin(elapsed * 4.5 + l.phase) * 0.06;
-      l.light.intensity = l.base * (0.76 + warmth * 0.32) * flicker * (blessingActive ? 1.15 : 1);
+      const flicker = 1 + Math.sin(elapsed * 3.8 + l.phase) * 0.05;
+      l.light.intensity = l.base * (0.8 + warmth * 0.26) * flicker * (blessingActive ? 1.15 : 1);
       l.light.color.copy(curLanternColor);
     }
 
-    for (const lm of animated.lanternMeshes) {
-      lm.group.rotation.z = Math.sin(elapsed * 1.2 + lm.phase) * 0.025;
+    for (const h of animated.glowHalos) {
+      const breathe = 1 + Math.sin(elapsed * 2.6 + h.phase) * 0.09;
+      h.sprite.material.opacity = h.baseOpacity * (0.72 + warmth * 0.32) * breathe;
     }
 
-    boilerLight.intensity = 2.8 + warmth * 8.2 + Math.sin(elapsed * 12) * 0.85;
+    for (const lm of animated.lanternMeshes) {
+      lm.group.rotation.z = Math.sin(elapsed * 1.15 + lm.phase) * 0.022;
+    }
+
+    boilerLight.intensity = 2.6 + warmth * 6.5 + Math.sin(elapsed * 10) * 0.65;
     for (const fc of animated.fireCubes) {
-      fc.mesh.position.y = fc.baseY + Math.sin(elapsed * 10 + fc.phase) * 0.11 * warmth;
-      fc.mesh.scale.setScalar(0.45 + warmth * 0.68);
+      fc.mesh.position.y = fc.baseY + Math.sin(elapsed * 9 + fc.phase) * 0.1 * warmth;
+      fc.mesh.scale.setScalar(0.45 + warmth * 0.65);
+    }
+
+    for (const m of animated.warmMotes) {
+      m.mesh.position.y += dt * m.speedY;
+      m.mesh.position.x = m.baseX + Math.sin(elapsed * 0.9 + m.phase) * 0.35;
+      m.mesh.position.z = m.baseZ + Math.cos(elapsed * 0.8 + m.phase) * 0.35;
+      if (m.mesh.position.y > 5.2) m.mesh.position.y = 0.4;
     }
 
     for (const tub of tubs) {
@@ -1154,9 +1142,7 @@ export function buildBathhouseScene(scene) {
       const steamRate = s.isCold ? 0.5 : 0.35 + warmth * 0.88;
       s.mesh.position.y += dt * s.speed * steamRate;
       s.mesh.position.x += Math.sin(elapsed * 1.4 + s.phase) * dt * 0.08;
-      if (s.mesh.position.y > s.maxY) {
-        s.mesh.position.y = s.baseY;
-      }
+      if (s.mesh.position.y > s.maxY) s.mesh.position.y = s.baseY;
       const norm = (s.mesh.position.y - s.baseY) / (s.maxY - s.baseY);
       s.mesh.scale.setScalar(Math.max(0.12, (1 - norm * 0.52) * (s.isCold ? 0.72 : 0.45 + warmth * 0.72)));
     }
