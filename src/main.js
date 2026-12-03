@@ -839,8 +839,8 @@ window.addEventListener('mousemove', (e) => {
   if (Math.abs(dx) > 180 || Math.abs(dy) > 180) return;
 
   if (!cursorOverHud) {
-    player.yaw -= dx * 0.0042;
-    player.pitch = Math.max(-0.95, Math.min(0.82, player.pitch - dy * 0.0032));
+    player.yaw -= dx * 0.0052;
+    player.pitch = Math.max(-0.95, Math.min(0.82, player.pitch - dy * 0.0036));
   }
 });
 
@@ -1022,17 +1022,6 @@ function updatePlayer(dt) {
     if (player.stepAccum > (sprinting ? 1.65 : 1.45)) {
       player.stepAccum = 0;
       sound.footstep(sprinting);
-    }
-  }
-
-  // Smooth continuous 360-degree turning when hovering mouse near left/right screen borders!
-  if (!state.touchMode && !cursorOverHud && hoverLookReady && document.pointerLockElement !== canvas) {
-    if (cursorNormX < 0.14) {
-      const factor = (0.14 - cursorNormX) / 0.14;
-      player.yaw += factor * 1.95 * dt;
-    } else if (cursorNormX > 0.86) {
-      const factor = (cursorNormX - 0.86) / 0.14;
-      player.yaw -= factor * 1.95 * dt;
     }
   }
 
@@ -1272,8 +1261,7 @@ function animate(now) {
   const elapsed = now / 1000;
 
   if (state.phase === 'title') {
-    // Gentle scenic camera sway before pressing start so the bathhouse looks alive!
-    camera.position.set(1.1 + Math.sin(elapsed * 0.35) * 0.35, 1.65, 4.15);
+    camera.position.set(1.1, 1.65, 4.15);
     camera.lookAt(-1.6, 1.25, -2.2);
   } else if (state.phase === 'playing') {
     updatePlayer(dt);
