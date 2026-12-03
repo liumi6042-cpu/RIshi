@@ -350,6 +350,183 @@ body {
   border-color: #ffd37a;
 }
 
+.hud-btn.gold {
+  background: linear-gradient(135deg, #a66a14, #e09c24);
+  border-color: #ffe78a;
+  color: #fffaf0;
+}
+
+.hud-btn.gold.active {
+  box-shadow: 0 0 18px rgba(255, 214, 92, 0.85);
+  background: linear-gradient(135deg, #2d8a52, #4ec477);
+  border-color: #c7ffd9;
+}
+
+.pill-elegance strong {
+  color: #ffcfef;
+  font-size: 15px;
+}
+
+/* First-Person DIY Decorate Dock */
+#decor-dock {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  padding: 10px 14px 12px;
+  border-radius: 16px;
+  background: rgba(29, 16, 12, 0.93);
+  border: 2px solid #e6a845;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+  z-index: 30;
+}
+
+.decor-bar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.decor-tabs,
+.decor-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.decor-tab {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 198, 118, 0.35);
+  background: rgba(255, 240, 212, 0.06);
+  color: #ebd0ac;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.decor-tab.active {
+  background: linear-gradient(135deg, #c95d1e, #e8962c);
+  border-color: #ffe28c;
+  color: #fff9eb;
+}
+
+.decor-quota {
+  font-size: 12px;
+  color: #ffdca8;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 210, 130, 0.12);
+}
+
+.tool-btn {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 200, 120, 0.5);
+  background: rgba(58, 32, 20, 0.9);
+  color: #fff4df;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tool-btn.active {
+  background: linear-gradient(135deg, #b83b2c, #e66838);
+  border-color: #ffd485;
+}
+
+.tool-btn.done {
+  background: linear-gradient(135deg, #277d49, #3cb569);
+  border-color: #b8ffd0;
+}
+
+.decor-items-row {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 196, 108, 0.45) transparent;
+}
+
+.decor-card {
+  flex: 0 0 156px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(255, 240, 210, 0.06);
+  border: 1.5px solid rgba(255, 196, 108, 0.3);
+  color: #fff6e6;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.decor-card:hover {
+  transform: translateY(-2px);
+  border-color: #ffd870;
+}
+
+.decor-card.selected {
+  border-color: #63f09b;
+  background: rgba(48, 145, 86, 0.28);
+  box-shadow: 0 0 14px rgba(95, 240, 150, 0.35);
+}
+
+.decor-card.wide {
+  flex: 0 0 218px;
+}
+
+.decor-card.unlocked {
+  border-color: #ffd561;
+  background: rgba(235, 170, 48, 0.14);
+}
+
+.decor-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffe39b;
+}
+
+.decor-card-meta {
+  font-size: 11px;
+  color: #e6caa3;
+  line-height: 1.4;
+}
+
+.decor-card-price {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffd65c;
+}
+
+.decor-card-price.free {
+  color: #7ef5a6;
+}
+
+.modal-footer.two-col {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 10px;
+}
+
+.summary-actions.three-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: 9px;
+}
+
 /* VIP / Event Toast Banner */
 #event-banner {
   position: fixed;

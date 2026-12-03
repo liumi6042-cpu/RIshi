@@ -5,21 +5,22 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildBathhouseScene, HERB_STYLES } from './bathhouseScene.js';
 import { createBathhouseEnvMap } from './voxelEngine.js';
+import { buildDetailedHinokiTub } from './voxelArchitecture.js';
 import { buildWorkerMesh, buildYokaiMesh, YOKAI_CATALOG } from './yokaiModels.js';
 import { createFirstPersonHand, ITEM_LABELS } from './firstPersonHand.js';
+import { DECOR_CATALOG, FLOOR_SKINS, getDecorDef, SHOP_STAGES, WALL_SKINS } from './decorCatalog.js';
 import { updateBubbleSprite } from './voxelBuilder.js';
 import { sound } from './audio.js';
 
 const NIGHT_DURATION = 150;
-const SAVE_KEY = 'yokai_bathhouse_save_v2';
+const SAVE_KEY = 'yokai_bathhouse_save_v3';
 
-// --- 5 Strategic Night Policies (pick 1 of 3 before every night!) ---
 const NIGHT_POLICIES = [
   {
     id: 'sakura_chill',
     icon: '🌸',
     name: '樱花悠闲夜',
-    desc: '微风暖夜，客人更有耐心，泡「樱花汤」额外 +50% 小费，适合轻松攒钱扩建。',
+    desc: '微风暖夜，客人更有耐心，泡「樱花汤」额外 +50% 小费，适合轻松攒钱买家具装修。',
     tag: '舒缓 · 樱花小费 +50%',
     weather: 'clear',
     spawnRateMult: 0.92,
@@ -81,7 +82,7 @@ const NIGHT_POLICIES = [
   },
 ];
 
-// --- Multi-Level Workers (Lv.1~3) & Bathhouse Expansion Upgrades ---
+// Staff & Utility Upgrades (Shop Expansion & Furniture now live in the interactive DIY Decorate Mode!)
 const SHOP_CATALOG = [
   {
     id: 'shoes',
@@ -91,18 +92,6 @@ const SHOP_CATALOG = [
     cost: 75,
   },
   {
-    id: 'soot',
-    kind: 'worker',
-    role: 'soot',
-    title: '⚫ 小煤球（烧水帮手）',
-    costs: [110, 170, 260],
-    levelDescs: [
-      'Lv.1：两只小煤球自动往砖炉添煤保持水温。',
-      'Lv.2：奔跑更快，单次添煤升温大幅提升。',
-      'Lv.3：解锁绝技「烟道神修」——自动疏通卡壳冒黑烟的锅炉！',
-    ],
-  },
-  {
     id: 'bigBoiler',
     kind: 'upgrade',
     title: '🔥 紫铜保温大锅炉',
@@ -110,42 +99,40 @@ const SHOP_CATALOG = [
     cost: 150,
   },
   {
+    id: 'soot',
+    kind: 'worker',
+    role: 'soot',
+    title: '⚫ 小煤球（烧水帮手）',
+    costs: [110, 170, 260],
+    levelDescs: [
+      'Lv.1：两只小煤球自动往砖炉添煤保持水温。',
+      'Lv.2（需阶段2）：奔跑更快，单次添煤升温大幅提升。',
+      'Lv.3（需阶段3）：绝技「烟道神修」——自动疏通卡壳冒黑烟的锅炉！',
+    ],
+  },
+  {
     id: 'frog',
     kind: 'worker',
     role: 'frog',
     title: '🐸 青蛙伙计（刷池保洁）',
-    costs: [200, 260, 360],
+    costs: [190, 250, 340],
     levelDescs: [
       'Lv.1：扛大木刷自动刷净脏池、擦干河童水渍。',
-      'Lv.2：解锁绝技「合力洗神」——主动冲去帮刷淤泥河神 BOSS！',
-      'Lv.3：极速刷洗，每次刷净汤池额外送 +6 妖币洁净好评！',
+      'Lv.2（需阶段2）：绝技「合力洗神」——主动冲去帮刷淤泥河神 BOSS！',
+      'Lv.3（需阶段3）：极速刷洗，每次刷净汤池额外送 +6 妖币洁净好评！',
     ],
-  },
-  {
-    id: 'luxuryTub',
-    kind: 'expansion',
-    title: '🏗️ 扩建：4号豪华金边大池',
-    desc: '把大堂榻榻米空位原地扩建成金边大池！该池汤费 +50%，客流上限增至 6 位！',
-    cost: 280,
   },
   {
     id: 'foxClerk',
     kind: 'worker',
     role: 'foxClerk',
     title: '🦊 狐狸账房（迎客收银）',
-    costs: [320, 380, 480],
+    costs: [300, 360, 460],
     levelDescs: [
       'Lv.1：守在玄关收银台自动结账、一眼拆穿狸猫树叶假钱！',
-      'Lv.2：口才极佳，全店客人结账小费永久 +20%！',
-      'Lv.3：解锁绝技「顺手送饮」——自动帮泡澡客人递冰牛奶/毛巾！',
+      'Lv.2（需阶段2）：口才极佳，全店客人结账小费永久 +20%！',
+      'Lv.3（需阶段3）：绝技「顺手送饮」——自动帮泡澡客人递冰牛奶/毛巾！',
     ],
-  },
-  {
-    id: 'deluxe',
-    kind: 'expansion',
-    title: '🏮 汤屋豪华扩装（樱花灯笼）',
-    desc: '玄关添置盛开樱花盆景、大堂加挂喜庆灯笼，全店所有收入永久 +25%！',
-    cost: 460,
   },
 ];
 
@@ -162,19 +149,13 @@ renderer.toneMappingExposure = 1.06;
 const scene = new THREE.Scene();
 scene.environment = createBathhouseEnvMap(renderer);
 
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 95);
+const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 100);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.44,
-  0.78,
-  0.86
-);
-composer.addPass(bloomPass);
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.44, 0.78, 0.86));
 composer.addPass(new OutputPass());
 
 const world = buildBathhouseScene(scene);
@@ -186,6 +167,7 @@ const elNight = document.getElementById('hud-night');
 const elClock = document.getElementById('hud-clock');
 const elPolicyPill = document.getElementById('pill-policy');
 const elCoins = document.getElementById('hud-coins');
+const elElegance = document.getElementById('hud-elegance');
 const elBoilerPill = document.getElementById('pill-boiler');
 const elBoilerBar = document.getElementById('boiler-bar');
 const elBoilerText = document.getElementById('hud-boiler-text');
@@ -217,14 +199,19 @@ const elCodexModal = document.getElementById('codex-modal');
 const elCodexList = document.getElementById('codex-list');
 const elCodexCount = document.getElementById('codex-count');
 const elSummaryModal = document.getElementById('summary-modal');
+const elDecorBtn = document.getElementById('btn-decor');
+const elDecorDock = document.getElementById('decor-dock');
+const elDecorRow = document.getElementById('decor-items-row');
+const elDecorQuota = document.getElementById('decor-quota');
+const elDecorPickupBtn = document.getElementById('btn-decor-pickup');
 
 // --- Game State (Persisted to localStorage!) ---
 const state = {
-  phase: 'title', // title | policy | playing | hire | codex | summary
+  phase: 'title', // title | policy | playing | decorate | hire | codex | summary
   returnPhase: 'playing',
   night: 1,
   timeLeft: NIGHT_DURATION,
-  coins: 20,
+  coins: 60, // generous starter budget so you can try DIY decorating right from Night 1!
   nightEarned: 0,
   nightGuestsServed: 0,
   combo: 1,
@@ -240,12 +227,24 @@ const state = {
   purifiedBossCount: 0,
   blessingTimer: 0,
   heldItem: null,
-  heldQuality: 'normal', // 'normal' | 'perfect'
+  heldQuality: 'normal',
   stamina: 100,
   owned: new Set(),
   workerLevels: { soot: 0, frog: 0, foxClerk: 0 },
   servedStats: { kappa: 0, tanuki: 0, lantern: 0, yukionna: 0, inari: 0, rivergod: 0 },
   souvenirs: new Set(),
+  // --- DIY Decoration & 4-Stage Expansion State ---
+  shopStage: 1,
+  floorSkin: 'hinoki',
+  wallSkin: 'classic',
+  ownedFloorSkins: new Set(['hinoki']),
+  ownedWallSkins: new Set(['classic']),
+  decorBag: {}, // { defId: count } — picked-up items available for free re-placement!
+  decorTab: 'decor', // decor | tub | skins | expand
+  decorSelectedId: 'carpet',
+  decorPickupMode: false,
+  decorRotY: 0,
+  elegance: 0,
   spawnTimer: 2.0,
   spawnedThisNight: 0,
   vipSpawnedThisNight: false,
@@ -269,7 +268,73 @@ const raycaster = new THREE.Raycaster();
 const centerNDC = new THREE.Vector2(0, 0);
 let currentTarget = null;
 
-// --- Persistence (localStorage Auto-Save) ---
+// --- 3D Translucent Ghost Preview for DIY Decorate Mode ---
+const ghostMatValid = new THREE.MeshBasicMaterial({ color: 0x4dff94, transparent: true, opacity: 0.45, depthWrite: false });
+const ghostMatInvalid = new THREE.MeshBasicMaterial({ color: 0xff4c4c, transparent: true, opacity: 0.45, depthWrite: false });
+let decorGhost = null;
+let decorGhostDefId = null;
+let decorGhostPos = new THREE.Vector3();
+let decorGhostValid = false;
+let decorAimedPlacedUid = null;
+
+function rebuildDecorGhost(defId) {
+  if (decorGhost) {
+    scene.remove(decorGhost);
+    decorGhost = null;
+  }
+  decorGhostDefId = defId;
+  if (!defId) return;
+  const def = getDecorDef(defId);
+  if (!def) return;
+
+  const g = def.isTub
+    ? buildDetailedHinokiTub(def.footprint.w, def.footprint.d, false, def.tubKind === 'luxury')
+    : def.buildMesh();
+
+  g.traverse((child) => {
+    if (child.isMesh) {
+      child.material = ghostMatValid;
+      child.castShadow = false;
+      child.receiveShadow = false;
+    } else if (child.isSprite) {
+      child.visible = false;
+    }
+  });
+  g.visible = false;
+  scene.add(g);
+  decorGhost = g;
+}
+
+function getStageConfig() {
+  return SHOP_STAGES[Math.min(SHOP_STAGES.length - 1, Math.max(0, state.shopStage - 1))];
+}
+
+function recalcElegance() {
+  let total = 0;
+  for (const item of world.placedDecorItems) {
+    const def = getDecorDef(item.defId);
+    if (def) total += def.elegance;
+  }
+  // Skins & souvenirs also add tasteful polish!
+  if (state.floorSkin !== 'hinoki') total += 10;
+  if (state.wallSkin !== 'classic') total += 10;
+  total += state.souvenirs.size * 5;
+  state.elegance = total;
+  elElegance.textContent = String(total);
+  updateDecorQuotaText();
+}
+
+function countPlacedType(defId) {
+  return world.placedDecorItems.filter((it) => it.defId === defId).length;
+}
+
+function updateDecorQuotaText() {
+  const cfg = getStageConfig();
+  const decorCount = world.placedDecorItems.filter((it) => !getDecorDef(it.defId)?.isTub).length;
+  elDecorQuota.textContent = `阶段${state.shopStage} · 家具 ${decorCount}/${cfg.maxDecor} · 汤池 ${world.tubs.length}/${cfg.maxTubs}`;
+}
+
+// --- Persistence (localStorage Auto-Save including Full DIY Layout!) ---
 function saveProgress() {
   try {
     const payload = {
@@ -279,6 +344,20 @@ function saveProgress() {
       workerLevels: state.workerLevels,
       servedStats: state.servedStats,
       souvenirs: Array.from(state.souvenirs),
+      shopStage: state.shopStage,
+      floorSkin: state.floorSkin,
+      wallSkin: state.wallSkin,
+      ownedFloorSkins: Array.from(state.ownedFloorSkins),
+      ownedWallSkins: Array.from(state.ownedWallSkins),
+      decorBag: state.decorBag,
+      placedLayout: world.placedDecorItems.map((it) => ({
+        uid: it.uid,
+        defId: it.defId,
+        x: it.x,
+        y: it.y,
+        z: it.z,
+        rotY: it.rotY,
+      })),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
   } catch {}
@@ -287,30 +366,48 @@ function saveProgress() {
 function loadProgress() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
+    if (!raw) {
+      recalcElegance();
+      return false;
+    }
     const data = JSON.parse(raw);
     if (!data || typeof data.night !== 'number') return false;
+
     state.night = Math.max(1, data.night);
-    state.coins = Math.max(0, data.coins ?? 20);
+    state.coins = Math.max(0, data.coins ?? 60);
     state.owned = new Set(data.owned || []);
     state.workerLevels = { soot: 0, frog: 0, foxClerk: 0, ...(data.workerLevels || {}) };
     state.servedStats = { kappa: 0, tanuki: 0, lantern: 0, yukionna: 0, inari: 0, rivergod: 0, ...(data.servedStats || {}) };
     state.souvenirs = new Set(data.souvenirs || []);
 
-    // Restore unlocked 3D scene expansions, workers & 3D souvenir trophies!
-    if (state.owned.has('luxuryTub')) world.unlockLuxuryTub();
-    if (state.owned.has('deluxe')) world.unlockDeluxeDecor();
+    state.shopStage = Math.max(1, Math.min(4, data.shopStage || 1));
+    state.floorSkin = data.floorSkin || 'hinoki';
+    state.wallSkin = data.wallSkin || 'classic';
+    state.ownedFloorSkins = new Set(data.ownedFloorSkins || ['hinoki']);
+    state.ownedWallSkins = new Set(data.ownedWallSkins || ['classic']);
+    state.decorBag = data.decorBag || {};
+
+    world.setShopStage(state.shopStage);
+    world.applyFloorSkin(state.floorSkin);
+    world.applyWallSkin(state.wallSkin);
+
+    for (const item of data.placedLayout || []) {
+      world.placeDecorItem(item);
+    }
     for (const [role, lv] of Object.entries(state.workerLevels)) {
       if (lv > 0) spawnWorker(role);
     }
     for (const sid of state.souvenirs) {
       world.unlockSouvenirVisual(sid, false);
     }
+
+    recalcElegance();
     elCoins.textContent = String(state.coins);
     document.getElementById('btn-start').textContent = `🔔 继续第 ${state.night} 晚经营`;
     elResetSaveBtn.classList.remove('hidden');
     return true;
   } catch {
+    recalcElegance();
     return false;
   }
 }
@@ -340,11 +437,13 @@ function bumpCombo(delta = 1) {
 
 function addCoins(amount, burstPos = null) {
   let mult = state.activePolicy?.payMult || 1.0;
-  mult *= 1 + (state.combo - 1) * 0.1; // up to +40% combo bonus!
+  mult *= 1 + (state.combo - 1) * 0.1;
+  mult *= 1 + Math.floor(state.elegance / 10) * 0.04; // Elegance score boosts ALL income!
+  const screenBonus = Math.min(0.2, countPlacedType('screen') * 0.05);
+  mult *= 1 + screenBonus;
   if (state.blessingTimer > 0) mult *= 1.5;
   if (state.workerLevels.foxClerk >= 2) mult *= 1.2;
-  if (state.owned.has('deluxe')) mult *= 1.25;
-  if (state.souvenirs.has('inari')) mult *= 1.1; // Inari Red Torii souvenir permanent buff!
+  if (state.souvenirs.has('inari')) mult *= 1.1;
 
   const total = Math.max(1, Math.round(amount * mult));
   state.coins += total;
@@ -377,13 +476,355 @@ function recordGuestServed(kind) {
   if (def?.souvenir && !state.souvenirs.has(kind) && state.servedStats[kind] >= def.souvenir.targetCount) {
     state.souvenirs.add(kind);
     world.unlockSouvenirVisual(kind, true);
+    recalcElegance();
     sound.bellStart();
     showBanner(`🏆 解锁纪念品「${def.souvenir.name}」！已摆上玄关陈列架（${def.souvenir.buff}）`, 4.6);
   }
   saveProgress();
 }
 
-// --- Spawn & AI for Yokai Guests (Including Mud River God BOSS!) ---
+// --- DIY Decorate Mode Logic (First-Person Placement, Rotation, Pickup, Skins & Expansion!) ---
+function renderDecorDock() {
+  updateDecorQuotaText();
+  elDecorPickupBtn.classList.toggle('active', state.decorPickupMode);
+  document.querySelectorAll('.decor-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === state.decorTab);
+  });
+
+  elDecorRow.innerHTML = '';
+
+  if (state.decorTab === 'decor' || state.decorTab === 'tub') {
+    const list = DECOR_CATALOG.filter((d) => d.category === state.decorTab);
+    for (const def of list) {
+      const inBag = state.decorBag[def.id] || 0;
+      const selected = !state.decorPickupMode && state.decorSelectedId === def.id;
+      const card = document.createElement('button');
+      card.className = `decor-card ${selected ? 'selected' : ''}`;
+      card.innerHTML = `
+        <div>
+          <div class="decor-card-head"><span>${def.icon} ${def.name}</span><span>✨+${def.elegance}</span></div>
+          <div class="decor-card-meta">${def.desc}</div>
+        </div>
+        <div class="decor-card-price ${inBag > 0 ? 'free' : ''}">
+          ${inBag > 0 ? `🎒 背包 x${inBag}（免费摆）` : `🪙 ${def.cost} 妖币`}
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        state.decorPickupMode = false;
+        state.decorSelectedId = def.id;
+        rebuildDecorGhost(def.id);
+        renderDecorDock();
+        sound.pickup();
+      });
+      elDecorRow.appendChild(card);
+    }
+  } else if (state.decorTab === 'skins') {
+    const appendSkinGroup = (items, isFloor) => {
+      for (const sk of items) {
+        const owned = isFloor ? state.ownedFloorSkins.has(sk.id) : state.ownedWallSkins.has(sk.id);
+        const equipped = isFloor ? state.floorSkin === sk.id : state.wallSkin === sk.id;
+        const card = document.createElement('button');
+        card.className = `decor-card wide ${equipped ? 'selected' : owned ? 'unlocked' : ''}`;
+        card.innerHTML = `
+          <div>
+            <div class="decor-card-head"><span>${isFloor ? '🪵' : '🪟'} ${sk.name}</span><span>${equipped ? '使用中' : ''}</span></div>
+            <div class="decor-card-meta">${sk.desc}</div>
+          </div>
+          <div class="decor-card-price ${owned ? 'free' : ''}">
+            ${equipped ? '✅ 当前已装潢' : owned ? '点击一键更换' : `🪙 ${sk.cost} 妖币购买`}
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          if (!owned) {
+            if (state.coins < sk.cost) {
+              showBanner(`🪙 妖币不够哦，还需要 ${sk.cost - state.coins} 妖币！`, 2.0);
+              return;
+            }
+            state.coins -= sk.cost;
+            elCoins.textContent = String(state.coins);
+            if (isFloor) state.ownedFloorSkins.add(sk.id);
+            else state.ownedWallSkins.add(sk.id);
+            sound.bellStart();
+          } else {
+            sound.pickup();
+          }
+          if (isFloor) {
+            state.floorSkin = sk.id;
+            world.applyFloorSkin(sk.id);
+          } else {
+            state.wallSkin = sk.id;
+            world.applyWallSkin(sk.id);
+          }
+          recalcElegance();
+          saveProgress();
+          renderDecorDock();
+          showBanner(`🎨 已换上「${sk.name}」！`, 2.2);
+        });
+        elDecorRow.appendChild(card);
+      }
+    };
+    appendSkinGroup(FLOOR_SKINS, true);
+    appendSkinGroup(WALL_SKINS, false);
+  } else if (state.decorTab === 'expand') {
+    for (const st of SHOP_STAGES) {
+      const reached = state.shopStage >= st.stage;
+      const isNext = state.shopStage + 1 === st.stage;
+      const meetsEl = state.elegance >= st.minElegance;
+      const meetsCoin = state.coins >= st.cost;
+      const canBuy = isNext && meetsEl && meetsCoin;
+
+      const card = document.createElement('button');
+      card.className = `decor-card wide ${reached ? 'unlocked' : canBuy ? 'selected' : ''}`;
+      card.innerHTML = `
+        <div>
+          <div class="decor-card-head"><span>${st.name}</span><span>${reached ? '✅' : ''}</span></div>
+          <div class="decor-card-meta">${st.desc}</div>
+        </div>
+        <div class="decor-card-price ${reached ? 'free' : ''}">
+          ${
+            reached
+              ? '✅ 已扩建达成'
+              : !isNext
+              ? `🔒 先完成阶段 ${st.stage - 1}`
+              : `🪙 ${st.cost} 币 + ✨ 雅致 ${st.minElegance}${!meetsEl ? `（差${st.minElegance - state.elegance}）` : ''}`
+          }
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        if (!isNext) return;
+        if (!meetsEl) {
+          showBanner(`✨ 雅致度还不够哦！再摆点家具到 ${st.minElegance} 雅致就能扩建啦！`, 2.8);
+          return;
+        }
+        if (!meetsCoin) {
+          showBanner(`🪙 妖币还差 ${st.cost - state.coins}，再招待几位妖怪吧！`, 2.5);
+          return;
+        }
+        state.coins -= st.cost;
+        state.shopStage = st.stage;
+        elCoins.textContent = String(state.coins);
+        world.setShopStage(state.shopStage);
+        sound.bossPurify();
+        world.spawnScrubBubbles(player.pos.x, 1.5, player.pos.z - 2.0, 0xffe066, 22);
+        saveProgress();
+        renderDecorDock();
+        if (st.stage === 4) {
+          showBanner('🌸 终极扩建落成！西侧木门已打通直通「露天樱花星空庭院」，快走出去摆露天池吧！', 5.2);
+        } else {
+          showBanner(`🏗️ 汤屋成功升级为「${st.name}」！汤池与家具上限大幅提升！`, 3.8);
+        }
+      });
+      elDecorRow.appendChild(card);
+    }
+  }
+}
+
+function enterDecorateMode(defaultTab = 'decor') {
+  state.returnPhase = state.phase === 'summary' ? 'summary' : 'playing';
+  state.phase = 'decorate';
+  state.decorTab = defaultTab;
+  state.decorPickupMode = false;
+  hoverLookReady = false;
+
+  elSummaryModal.classList.add('hidden');
+  elHireModal.classList.add('hidden');
+  elCodexModal.classList.add('hidden');
+  elTopHud.classList.remove('hidden');
+  elCrosshairWrap.classList.remove('hidden');
+  elBottomStatus.classList.add('hidden');
+  elPcTips.classList.add('hidden');
+  elDecorBtn.classList.add('active');
+  elDecorBtn.textContent = '✅ 退出装修';
+  elDecorDock.classList.remove('hidden');
+  if (state.touchMode) elTouchControls.classList.remove('hidden');
+
+  if (defaultTab === 'decor' || defaultTab === 'tub') {
+    const first = DECOR_CATALOG.find((d) => d.category === defaultTab);
+    if (first && getDecorDef(state.decorSelectedId)?.category !== defaultTab) {
+      state.decorSelectedId = first.id;
+    }
+    rebuildDecorGhost(state.decorSelectedId);
+  } else {
+    rebuildDecorGhost(null);
+  }
+  renderDecorDock();
+  showBanner('🪑 已进入自由装修模式（营业计时已暂停）：对准地面摆家具，按 R 旋转，按 X 收回重摆！', 3.6);
+}
+
+function exitDecorateMode() {
+  if (decorGhost) {
+    scene.remove(decorGhost);
+    decorGhost = null;
+  }
+  decorGhostDefId = null;
+  decorAimedPlacedUid = null;
+  elDecorDock.classList.add('hidden');
+  elDecorBtn.classList.remove('active');
+  elDecorBtn.textContent = '🪑 装修扩建';
+  hoverLookReady = false;
+
+  if (state.returnPhase === 'summary' || state.timeLeft <= 0) {
+    state.phase = 'summary';
+    elSummaryModal.classList.remove('hidden');
+    elTouchControls.classList.add('hidden');
+  } else {
+    state.phase = 'playing';
+    elBottomStatus.classList.remove('hidden');
+    syncTouchModeUI();
+  }
+}
+
+function updateDecorateRaycast() {
+  raycaster.setFromCamera(centerNDC, camera);
+  raycaster.far = 9.5;
+
+  if (state.decorPickupMode) {
+    if (decorGhost) decorGhost.visible = false;
+    const proxies = world.placedDecorItems.map((it) => it.proxy).filter(Boolean);
+    const hits = raycaster.intersectObjects(proxies, false);
+    if (hits.length > 0) {
+      const uid = hits[0].object.userData.placedDecorUid || world.placedDecorItems.find((it) => it.proxy === hits[0].object)?.uid;
+      const rec = world.placedDecorItems.find((it) => it.uid === uid);
+      if (rec) {
+        const def = getDecorDef(rec.defId);
+        decorAimedPlacedUid = uid;
+        elCrosshair.classList.add('active');
+        elActionHint.textContent = `📦 左键/E 收回「${def?.name || '家具'}」到背包（免费重摆）`;
+        elActionHint.classList.remove('hidden');
+        return;
+      }
+    }
+    decorAimedPlacedUid = null;
+    elCrosshair.classList.remove('active');
+    elActionHint.textContent = '📦 对准你摆过的任意家具或新增汤池即可收回重摆';
+    elActionHint.classList.remove('hidden');
+    return;
+  }
+
+  // Placement ghost mode (when on decor or tub tab)
+  if (state.decorTab !== 'decor' && state.decorTab !== 'tub') {
+    if (decorGhost) decorGhost.visible = false;
+    elCrosshair.classList.remove('active');
+    elActionHint.classList.add('hidden');
+    return;
+  }
+
+  const def = getDecorDef(state.decorSelectedId);
+  if (!def) return;
+  if (decorGhostDefId !== def.id) rebuildDecorGhost(def.id);
+
+  const surfaces = def.allowTabletop ? world.placementSurfaces : world.placementSurfaces.filter((s) => s.userData.surfaceType !== 'table');
+  const hits = raycaster.intersectObjects(surfaces, false);
+  if (hits.length > 0 && decorGhost) {
+    const pt = hits[0].point;
+    const isTable = hits[0].object.userData.surfaceType === 'table';
+    const snap = isTable ? 0.2 : 0.5;
+    const sx = Math.round(pt.x / snap) * snap;
+    const sz = Math.round(pt.z / snap) * snap;
+    const sy = isTable ? 1.0 : 0.0;
+
+    decorGhostPos.set(sx, sy, sz);
+    decorGhost.position.set(sx, sy + (def.walkable ? 0.01 : 0), sz);
+    decorGhost.rotation.y = state.decorRotY;
+    decorGhost.visible = true;
+
+    const valid = world.canPlaceAt(def, sx, sy, sz, state.decorRotY);
+    decorGhostValid = valid;
+    decorGhost.traverse((ch) => {
+      if (ch.isMesh) ch.material = valid ? ghostMatValid : ghostMatInvalid;
+    });
+
+    const inBag = state.decorBag[def.id] || 0;
+    elCrosshair.classList.toggle('active', valid);
+    elActionHint.textContent = valid
+      ? `✅ 左键/E 摆放「${def.name}」${inBag > 0 ? '（用背包免费）' : `（🪙${def.cost}妖币）`} · R 旋转`
+      : '❌ 这里会挡住门口通道、超界或与其他物品重叠';
+    elActionHint.classList.remove('hidden');
+  } else {
+    decorGhostValid = false;
+    if (decorGhost) decorGhost.visible = false;
+    elCrosshair.classList.remove('active');
+    elActionHint.textContent = '🪑 把准星对准屋里木地板（或阶段4露天露台）摆放家具';
+    elActionHint.classList.remove('hidden');
+  }
+}
+
+function performDecorateAction() {
+  if (state.phase !== 'decorate') return;
+  sound.ensureContext();
+
+  if (state.decorPickupMode) {
+    if (!decorAimedPlacedUid) return;
+    const res = world.removeDecorItem(decorAimedPlacedUid);
+    if (res?.blocked) {
+      showBanner(`⏳ ${res.reason}`, 2.4);
+      sound.teaMiss();
+      return;
+    }
+    if (res?.removed) {
+      state.decorBag[res.defId] = (state.decorBag[res.defId] || 0) + 1;
+      decorAimedPlacedUid = null;
+      recalcElegance();
+      saveProgress();
+      renderDecorDock();
+      sound.pickup();
+      showBanner(`📦 已收回「${getDecorDef(res.defId)?.name}」到背包，随时免费重新摆放！`, 2.2);
+    }
+    return;
+  }
+
+  if (state.decorTab !== 'decor' && state.decorTab !== 'tub') return;
+  const def = getDecorDef(state.decorSelectedId);
+  if (!def || !decorGhostValid) {
+    sound.teaMiss();
+    return;
+  }
+
+  // Enforce stage limits!
+  const cfg = getStageConfig();
+  if (def.isTub && world.tubs.length >= cfg.maxTubs) {
+    showBanner(`🏗️ 当前阶段最多摆 ${cfg.maxTubs} 口汤池，去「🏗️ 店铺扩建」升级吧！`, 3.0);
+    sound.teaMiss();
+    return;
+  }
+  const decorCount = world.placedDecorItems.filter((it) => !getDecorDef(it.defId)?.isTub).length;
+  if (!def.isTub && decorCount >= cfg.maxDecor) {
+    showBanner(`🏗️ 当前阶段最多摆 ${cfg.maxDecor} 件家具，去「🏗️ 店铺扩建」升级吧！`, 3.0);
+    sound.teaMiss();
+    return;
+  }
+
+  const inBag = state.decorBag[def.id] || 0;
+  if (inBag > 0) {
+    state.decorBag[def.id] = inBag - 1;
+  } else {
+    if (state.coins < def.cost) {
+      showBanner(`🪙 妖币不够哦，还需要 ${def.cost - state.coins} 妖币！`, 2.2);
+      sound.teaMiss();
+      return;
+    }
+    state.coins -= def.cost;
+    elCoins.textContent = String(state.coins);
+  }
+
+  const uid = `dec_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+  world.placeDecorItem({
+    uid,
+    defId: def.id,
+    x: decorGhostPos.x,
+    y: decorGhostPos.y,
+    z: decorGhostPos.z,
+    rotY: state.decorRotY,
+  });
+  world.spawnScrubBubbles(decorGhostPos.x, decorGhostPos.y + 0.7, decorGhostPos.z, 0xffe066, 12);
+  sound.cleanSparkle();
+  recalcElegance();
+  saveProgress();
+  renderDecorDock();
+  showBanner(`✨ 摆好了「${def.name}」！雅致度 +${def.elegance}（当前 ${state.elegance}）`, 2.2);
+}
+
+// --- Spawn & AI for Yokai Guests ---
 function getBridgeY(z) {
   const bz = world.bridgeStartZ ?? -10.8;
   if (z >= bz) return 0;
@@ -392,7 +833,7 @@ function getBridgeY(z) {
 }
 
 function spawnGuest(forcedKind = null) {
-  const maxGuests = state.owned.has('luxuryTub') ? 6 : 4;
+  const maxGuests = getStageConfig().maxGuests;
   if (!forcedKind && guests.length >= maxGuests) return;
   if (guests.length >= maxGuests + 1) return;
 
@@ -401,9 +842,7 @@ function spawnGuest(forcedKind = null) {
     const pool = state.activePolicy?.pool || ['kappa', 'tanuki', 'lantern', 'yukionna'];
     const coldTub = world.tubs.find((t) => t.isCold);
     kind = pool[Math.floor(Math.random() * pool.length)];
-    if (kind === 'yukionna' && coldTub && coldTub.occupant) {
-      kind = 'tanuki';
-    }
+    if (kind === 'yukionna' && coldTub && coldTub.occupant) kind = 'tanuki';
   }
 
   const def = YOKAI_CATALOG[kind];
@@ -431,14 +870,13 @@ function spawnGuest(forcedKind = null) {
     snackSatisfied: false,
     soakTimer: 0,
     soakDuration: def.boss ? 999 : def.vip ? 28 : 24,
-    // Mud River God BOSS two-stage purification progress!
     bossElixirApplied: false,
     bossScrubProgress: 0,
     bossPurified: false,
     patience: 1,
     tipBonus: 0,
     chilled: false,
-    usedLuxuryTub: false,
+    tubPayMult: 1.0,
     fakeCoinActive: false,
     fakeCoinCaught: false,
     fakeCoinTimer: 0,
@@ -447,12 +885,7 @@ function spawnGuest(forcedKind = null) {
     speed: def.boss ? 1.55 : def.vip ? 2.25 : 2.0 + Math.random() * 0.3,
   };
 
-  world.interactables.push({
-    mesh: visual.hitProxy,
-    type: 'guest',
-    id: guest.id,
-    data: guest,
-  });
+  world.interactables.push({ mesh: visual.hitProxy, type: 'guest', id: guest.id, data: guest });
   guests.push(guest);
   state.spawnedThisNight++;
 
@@ -466,17 +899,13 @@ function spawnGuest(forcedKind = null) {
 }
 
 function findAvailableTub(guest) {
-  const freeTubs = world.tubs.filter((t) => t.unlocked && !t.occupant && !t.dirty && !t.muddyBoss);
+  const freeTubs = world.tubs.filter((t) => !t.occupant && !t.dirty && !t.muddyBoss);
   if (freeTubs.length === 0) return null;
-  if (guest.def.strictCold) {
-    return freeTubs.find((t) => t.isCold) || null;
-  }
+  if (guest.def.strictCold) return freeTubs.find((t) => t.isCold) || null;
   if (guest.def.boss || guest.def.vip) {
     return freeTubs.find((t) => t.isLuxury) || freeTubs.find((t) => !t.isCold) || freeTubs[0];
   }
-  if (guest.def.prefersCold) {
-    return freeTubs.find((t) => t.isCold) || freeTubs[0];
-  }
+  if (guest.def.prefersCold) return freeTubs.find((t) => t.isCold) || freeTubs[0];
   return freeTubs.find((t) => !t.isCold) || freeTubs[0];
 }
 
@@ -515,27 +944,27 @@ function triggerBossPurification(guest, tub) {
   tub.herb = 'yuzu';
   world.applyTubVisual(tub);
 
-  // Epic golden burst + coin rain + audio fanfare!
   sound.bossPurify();
   world.spawnScrubBubbles(tub.x, 1.3, tub.z, 0xffe066, 26);
   world.spawnCoinBurst(tub.x, 1.4, tub.z, 16);
   state.purifiedBossCount++;
   bumpCombo(2);
-  const reward = addCoins(guest.def.basePay + guest.tipBonus, tub.soakPoint);
+  const reward = addCoins(Math.round(guest.def.basePay * guest.tubPayMult) + guest.tipBonus, tub.soakPoint);
   recordGuestServed('rivergod');
   showBanner(`✨ 淤泥褪去！金光河神欣喜蜕变，豪撒金币雨 +${reward} 妖币！！`, 5.0);
-
-  // Let the radiant Golden River God soak blissfully for 4s before heading out!
   guest.soakTimer = 0;
   guest.soakDuration = 4.0;
 }
 
 function completeGuestCheckout(guest, byWorker = false) {
   if (guest.state !== 'checkout') return;
-  let base = guest.def.basePay;
-  if (guest.usedLuxuryTub) base = Math.round(base * 1.5);
+  let base = Math.round(guest.def.basePay * guest.tubPayMult);
   if (guest.chilled) base = Math.round(base * 0.7);
   let pay = base + guest.tipBonus;
+  // Extra placed waving Maneki-Neko statues give lucky red-envelope bonus chance!
+  if (countPlacedType('miniNeko') > 0 && Math.random() < 0.35) {
+    pay += 6 * Math.min(3, countPlacedType('miniNeko'));
+  }
 
   if (guest.fakeCoinActive) {
     guest.fakeCoinCaught = true;
@@ -563,19 +992,13 @@ function completeGuestCheckout(guest, byWorker = false) {
   state.nightGuestsServed++;
   recordGuestServed(guest.kind);
   guest.state = 'exiting';
-  updateBubbleSprite(guest.bubble, {
-    icon: '😊',
-    label: '好舒坦！',
-    progress: 1,
-    border: '#63e688',
-    barColor: '#63e688',
-  });
+  updateBubbleSprite(guest.bubble, { icon: '😊', label: '好舒坦！', progress: 1, border: '#63e688', barColor: '#63e688' });
 }
 
 function updateGuests(dt, elapsed) {
+  const benchCount = countPlacedType('bench');
   for (let i = guests.length - 1; i >= 0; i--) {
     const g = guests[i];
-
     if (g.extras.sparkles) g.extras.sparkles.rotation.y += dt * 1.8;
     if (g.extras.tails) g.extras.tails.rotation.y = Math.sin(elapsed * 3.2 + g.walkPhase) * 0.22;
 
@@ -591,14 +1014,8 @@ function updateGuests(dt, elapsed) {
       g.walkPhase += dt * (g.def.boss ? 5.5 : 9);
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
-      updateBubbleSprite(g.bubble, {
-        icon: g.def.boss ? '🌊' : '♨️',
-        label: g.def.name,
-        progress: g.patience,
-        border: g.def.boss ? '#c978ff' : '#ffbe55',
-      });
+      updateBubbleSprite(g.bubble, { icon: g.def.boss ? '🌊' : '♨️', label: g.def.name, progress: g.patience, border: g.def.boss ? '#c978ff' : '#ffbe55' });
       if (arrived) {
-        // Stormy night guests occasionally track in rain puddles at entrance!
         if (state.activePolicy?.rainPuddleChance && world.puddles.length < 4 && Math.random() < state.activePolicy.rainPuddleChance * dt * 2) {
           world.spawnPuddle((Math.random() - 0.5) * 2.4, -7.2);
         }
@@ -608,15 +1025,10 @@ function updateGuests(dt, elapsed) {
           g.targetTub = tub;
           g.state = 'toTub';
         } else {
-          const patienceDrain = state.souvenirs.has('yukionna') ? 0.01 : 0.022;
-          g.patience = Math.max(0.15, g.patience - dt * patienceDrain);
-          updateBubbleSprite(g.bubble, {
-            icon: '⏳',
-            label: g.def.strictCold ? '等冷泉池' : '等空汤池',
-            progress: g.patience,
-            border: '#ff944d',
-            barColor: '#ff944d',
-          });
+          let drain = state.souvenirs.has('yukionna') ? 0.01 : 0.022;
+          if (benchCount > 0) drain *= Math.max(0.4, 1 - benchCount * 0.25);
+          g.patience = Math.max(0.15, g.patience - dt * drain);
+          updateBubbleSprite(g.bubble, { icon: '⏳', label: g.def.strictCold ? '等冷泉池' : '等空汤池', progress: g.patience, border: '#ff944d', barColor: '#ff944d' });
         }
       }
     } else if (g.state === 'toTub') {
@@ -637,14 +1049,13 @@ function updateGuests(dt, elapsed) {
 
       if (arrived) {
         g.state = 'soaking';
-        g.usedLuxuryTub = Boolean(g.targetTub.isLuxury);
+        g.tubPayMult = g.targetTub.isLuxury ? 1.5 : g.targetTub.isHerb ? 1.25 : 1.0;
         g.root.position.copy(g.targetTub.soakPoint);
         g.root.rotation.y = Math.atan2(player.pos.x - g.root.position.x, player.pos.z - g.root.position.z);
         g.body.position.y = 0;
         g.body.rotation.z = 0;
         if (g.extras.headTowel) g.extras.headTowel.visible = true;
         if (g.def.boss) {
-          // Mud River God turns entire tub pitch black mud immediately!
           g.targetTub.muddyBoss = true;
           world.applyTubVisual(g.targetTub);
           world.spawnScrubBubbles(g.targetTub.x, 0.85, g.targetTub.z, 0x3b3123, 14);
@@ -656,41 +1067,22 @@ function updateGuests(dt, elapsed) {
       }
     } else if (g.state === 'soaking') {
       if (g.def.boss) {
-        // --- Mud River God BOSS 2-Stage Loop ---
         g.body.position.y = Math.sin(elapsed * 2.2) * 0.05;
         if (!g.bossElixirApplied) {
-          updateBubbleSprite(g.bubble, {
-            icon: '🟣',
-            label: '需秘制神明汤!',
-            progress: 1,
-            border: '#c77dff',
-            barColor: '#c77dff',
-          });
+          updateBubbleSprite(g.bubble, { icon: '🟣', label: '需秘制神明汤!', progress: 1, border: '#c77dff', barColor: '#c77dff' });
         } else if (!g.bossPurified) {
           const pct = Math.round(g.bossScrubProgress * 100);
-          updateBubbleSprite(g.bubble, {
-            icon: '🧽',
-            label: `晃动狂刷 ${pct}%`,
-            progress: g.bossScrubProgress,
-            border: '#ffe066',
-            barColor: '#ffe066',
-          });
+          updateBubbleSprite(g.bubble, { icon: '🧽', label: `晃动狂刷 ${pct}%`, progress: g.bossScrubProgress, border: '#ffe066', barColor: '#ffe066' });
         } else {
           g.soakTimer += dt;
-          updateBubbleSprite(g.bubble, {
-            icon: '✨',
-            label: '神清气爽!',
-            progress: 1 - g.soakTimer / g.soakDuration,
-            border: '#ffe066',
-            barColor: '#ffe066',
-          });
+          updateBubbleSprite(g.bubble, { icon: '✨', label: '神清气爽!', progress: 1 - g.soakTimer / g.soakDuration, border: '#ffe066', barColor: '#ffe066' });
           if (g.soakTimer >= g.soakDuration) {
             const tub = g.targetTub;
             g.root.position.copy(tub.entryPoint);
             tub.occupant = null;
             g.targetTub = null;
             state.nightGuestsServed++;
-            g.state = 'exiting'; // Already showered coins in tub!
+            g.state = 'exiting';
           }
         }
         continue;
@@ -702,48 +1094,22 @@ function updateGuests(dt, elapsed) {
         bumpCombo(0);
         g.body.position.x = Math.sin(elapsed * 42) * 0.04;
         g.patience = Math.max(0.1, g.patience - dt * (g.def.coldSensitive ? 0.09 : 0.04));
-        updateBubbleSprite(g.bubble, {
-          icon: '🥶',
-          label: '水凉啦!',
-          progress: g.patience,
-          border: '#66c2ff',
-          barColor: '#66c2ff',
-        });
+        updateBubbleSprite(g.bubble, { icon: '🥶', label: '水凉啦!', progress: g.patience, border: '#66c2ff', barColor: '#66c2ff' });
       } else {
         g.body.position.x = 0;
         g.body.position.y = Math.sin(elapsed * 2.4 + g.walkPhase) * 0.04;
         const waitingForService = !g.herbSatisfied || (g.snackRequested && !g.snackSatisfied);
-        const speedMult = waitingForService ? 0.68 : 1.25;
-        g.soakTimer += dt * speedMult;
+        g.soakTimer += dt * (waitingForService ? 0.68 : 1.25);
 
         if (!g.herbSatisfied) {
           const herbIcon = g.wantedHerb === 'yuzu' ? '🍋' : g.wantedHerb === 'mugwort' ? '🌿' : g.wantedHerb === 'elixir' ? '🟣' : '🌸';
-          updateBubbleSprite(g.bubble, {
-            icon: herbIcon,
-            label: `要${HERB_STYLES[g.wantedHerb].name}`,
-            progress: Math.max(0.2, 1 - g.soakTimer / g.soakDuration),
-            border: '#ffd052',
-            barColor: '#ffd052',
-          });
+          updateBubbleSprite(g.bubble, { icon: herbIcon, label: `要${HERB_STYLES[g.wantedHerb].name}`, progress: Math.max(0.2, 1 - g.soakTimer / g.soakDuration), border: '#ffd052', barColor: '#ffd052' });
         } else if (g.wantedSnack && !g.snackSatisfied && g.soakTimer > g.soakDuration * 0.34) {
           g.snackRequested = true;
           const snackIcon = g.wantedSnack === 'milk' ? '🥛' : g.wantedSnack === 'dango' ? '🍡' : g.wantedSnack === 'matcha' ? '🍵' : '🧺';
-          updateBubbleSprite(g.bubble, {
-            icon: snackIcon,
-            label: `要${ITEM_LABELS[g.wantedSnack]}`,
-            progress: Math.max(0.15, 1 - (g.soakTimer - g.soakDuration * 0.34) / (g.soakDuration * 0.66)),
-            border: '#ff96c5',
-            barColor: '#ff96c5',
-          });
+          updateBubbleSprite(g.bubble, { icon: snackIcon, label: `要${ITEM_LABELS[g.wantedSnack]}`, progress: Math.max(0.15, 1 - (g.soakTimer - g.soakDuration * 0.34) / (g.soakDuration * 0.66)), border: '#ff96c5', barColor: '#ff96c5' });
         } else {
-          const pct = Math.min(1, g.soakTimer / g.soakDuration);
-          updateBubbleSprite(g.bubble, {
-            icon: '♨️',
-            label: '泡澡中',
-            progress: pct,
-            border: '#63e688',
-            barColor: '#63e688',
-          });
+          updateBubbleSprite(g.bubble, { icon: '♨️', label: '泡澡中', progress: Math.min(1, g.soakTimer / g.soakDuration), border: '#63e688', barColor: '#63e688' });
         }
       }
 
@@ -788,13 +1154,7 @@ function updateGuests(dt, elapsed) {
     } else if (g.state === 'checkout') {
       if (g.fakeCoinActive) {
         g.fakeCoinTimer -= dt;
-        updateBubbleSprite(g.bubble, {
-          icon: '🍃',
-          label: '树叶假钱!',
-          progress: Math.max(0, g.fakeCoinTimer / 8.0),
-          border: '#72eb59',
-          barColor: '#72eb59',
-        });
+        updateBubbleSprite(g.bubble, { icon: '🍃', label: '树叶假钱!', progress: Math.max(0, g.fakeCoinTimer / 8.0), border: '#72eb59', barColor: '#72eb59' });
         if (g.fakeCoinTimer <= 0) {
           g.fakeCoinActive = false;
           bumpCombo(0);
@@ -812,14 +1172,12 @@ function updateGuests(dt, elapsed) {
       g.walkPhase += dt * 9;
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
-      if (arrived && g.root.position.z < -23.5) {
-        removeGuest(g);
-      }
+      if (arrived && g.root.position.z < -23.5) removeGuest(g);
     }
   }
 }
 
-// --- Spawn & Multi-Level AI for Hired Yokai Workers ---
+// --- Multi-Level Workers ---
 function spawnWorker(role) {
   if (workers.some((w) => w.role === role)) return;
   if (role === 'soot') {
@@ -833,9 +1191,8 @@ function spawnWorker(role) {
     return;
   }
   const visual = buildWorkerMesh(role);
-  if (role === 'frog') {
-    visual.root.position.set(-2.6, 0, 0.6);
-  } else if (role === 'foxClerk') {
+  if (role === 'frog') visual.root.position.set(-2.6, 0, 0.6);
+  else if (role === 'foxClerk') {
     visual.root.position.copy(world.foxClerkPos);
     visual.root.rotation.y = 0;
   }
@@ -855,8 +1212,6 @@ function updateWorkers(dt, elapsed) {
       const coalBasket = new THREE.Vector3(5.55 + off * 0.45, 0, -2.1 - off * 0.5);
       const furnaceMouth = new THREE.Vector3(6.1, 0, -3.0 - off * 0.45);
       const speed = 2.2 + (lv - 1) * 0.6;
-
-      // Lv.3 Soot-Sprite automatically unclogs blocked boiler flue!
       if (state.boilerClogged && lv >= 3) {
         const atFurnace = moveToward(w.root, furnaceMouth, speed + 0.5, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 2.2)) * 0.25;
@@ -885,12 +1240,11 @@ function updateWorkers(dt, elapsed) {
     } else if (w.role === 'frog') {
       const lv = state.workerLevels.frog || 1;
       const bossGuest = lv >= 2 ? guests.find((g) => g.def.boss && g.state === 'soaking' && g.bossElixirApplied && !g.bossPurified) : null;
-      const dirtyTub = world.tubs.find((t) => t.unlocked && t.dirty && !t.occupant);
+      const dirtyTub = world.tubs.find((t) => t.dirty && !t.occupant);
       const puddle = world.puddles.find((p) => !p.cleaned);
       const scrubRate = 0.55 + (lv - 1) * 0.28;
 
       if (bossGuest && bossGuest.targetTub) {
-        // Lv.2+ Frog rushes over to help scrub the Mud River God BOSS!
         const arrived = moveToward(w.root, bossGuest.targetTub.entryPoint, 2.9, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.9)) * 0.22;
         if (arrived) {
@@ -936,7 +1290,6 @@ function updateWorkers(dt, elapsed) {
         w.workCooldown = Math.max(0.8, 1.8 - lv * 0.3);
         completeGuestCheckout(waitingGuest, true);
       }
-      // Lv.3 Fox Clerk periodically delivers milk/towels automatically to soaking guests!
       if (lv >= 3) {
         w.autoServeCd = (w.autoServeCd || 0) - dt;
         if (w.autoServeCd <= 0) {
@@ -959,7 +1312,7 @@ function updateWorkers(dt, elapsed) {
   }
 }
 
-// --- Raycast Targeting, Hold-to-Brew Skill Game & Wiggle-to-Scrub! ---
+// --- Raycast Targeting, Brewing & Wiggle-Scrub ---
 function describeTarget(hit) {
   if (!hit) return null;
   if (hit.type === 'pickup') return `✋ ${hit.label}`;
@@ -972,29 +1325,20 @@ function describeTarget(hit) {
   if (hit.type === 'tub' || hit.type === 'guest') {
     const tub = hit.type === 'tub' ? hit.data : hit.data.targetTub;
     const guest = hit.type === 'guest' ? hit.data : hit.data.occupant;
-
     if (guest && guest.def.boss && guest.state === 'soaking') {
       if (!guest.bossElixirApplied) {
         if (state.heldItem === 'elixir') return `✨ 倒入「${state.heldQuality === 'perfect' ? '极品' : ''}秘制神明汤」软化淤泥！`;
         return `🟣 先去右边紫金药槽按住调配「秘制神明汤」`;
       }
-      if (!guest.bossPurified) {
-        return `🧽 左右晃动鼠标狂刷淤泥河神！（已洗净 ${Math.round(guest.bossScrubProgress * 100)}%）`;
-      }
+      if (!guest.bossPurified) return `🧽 左右晃动鼠标狂刷淤泥河神！（已洗净 ${Math.round(guest.bossScrubProgress * 100)}%）`;
       return `✨ 金光河神正在享受温泉`;
     }
-
     if (guest && guest.state === 'checkout') {
       const pen = (state.activePolicy?.fakeCatchBonus || 18) + (state.souvenirs.has('tanuki') ? 8 : 0);
-      return guest.fakeCoinActive
-        ? `🍃 拆穿「${guest.def.name}」树叶假钱！（多赔 +${pen} 妖币）`
-        : `🪙 帮「${guest.def.name}」收银结账`;
+      return guest.fakeCoinActive ? `🍃 拆穿「${guest.def.name}」树叶假钱！（多赔 +${pen} 妖币）` : `🪙 帮「${guest.def.name}」收银结账`;
     }
     if (guest && guest.state === 'toCheckout') return `🪙 ${guest.def.name} 泡完正走向收银台`;
-
-    if (tub && tub.dirty) {
-      return `🧽 左右晃动鼠标（或点击）刷净「${tub.name}」(${Math.round(tub.scrubProgress * 100)}%)`;
-    }
+    if (tub && tub.dirty) return `🧽 左右晃动鼠标（或点击）刷净「${tub.name}」(${Math.round(tub.scrubProgress * 100)}%)`;
     if (tub && !tub.isCold && state.heldItem && ['yuzu', 'mugwort', 'sakura', 'elixir'].includes(state.heldItem)) {
       return `💦 丢入「${state.heldQuality === 'perfect' ? '极品·' : ''}${ITEM_LABELS[state.heldItem]}」→ ${tub.name}`;
     }
@@ -1025,7 +1369,6 @@ function updateRaycast() {
   }
 }
 
-// --- Hold-to-Brew Precision Timing Mini-Game ---
 function beginBrewing(itemId) {
   state.brewing = { active: true, itemId, value: 0, dir: 1 };
   elBrewTitle.textContent = itemId === 'matcha' ? '🍵 按住冲泡热抹茶 · 金色区松手出极品！' : '🟣 按住调配秘制神明汤 · 金色区松手出极品！';
@@ -1043,7 +1386,6 @@ function finishBrewing() {
   const isPerfect = value >= 0.64 && value <= 0.84;
   setHeldItem(itemId, isPerfect ? 'perfect' : 'normal');
   fpHand.triggerSwing(false);
-
   if (isPerfect) {
     bumpCombo(1);
     sound.teaPerfect(state.combo);
@@ -1054,12 +1396,9 @@ function finishBrewing() {
   }
 }
 
-// --- Scrub Action (Works via Mouse Left-Right Wiggle OR Clicking!) ---
 function applyScrubStroke(power = 0.24) {
   if (!currentTarget) return false;
-  const speedMult = state.souvenirs.has('rivergod') ? 1.35 : 1.0;
-  const amt = power * speedMult;
-
+  const amt = power * (state.souvenirs.has('rivergod') ? 1.35 : 1.0);
   if (currentTarget.type === 'puddle') {
     fpHand.triggerSwing(true);
     world.spawnScrubBubbles(currentTarget.data.x, 0.2, currentTarget.data.z, 0xdbf8ff, 10);
@@ -1067,7 +1406,6 @@ function applyScrubStroke(power = 0.24) {
     sound.cleanSparkle();
     return true;
   }
-
   const tub = currentTarget.type === 'tub' ? currentTarget.data : currentTarget.data?.targetTub;
   const guest = currentTarget.type === 'guest' ? currentTarget.data : currentTarget.data?.occupant;
 
@@ -1079,7 +1417,6 @@ function applyScrubStroke(power = 0.24) {
     if (guest.bossScrubProgress >= 1) triggerBossPurification(guest, tub);
     return true;
   }
-
   if (tub && tub.dirty) {
     fpHand.triggerSwing(true);
     sound.scrub();
@@ -1098,6 +1435,10 @@ function applyScrubStroke(power = 0.24) {
 }
 
 function performInteractStart() {
+  if (state.phase === 'decorate') {
+    performDecorateAction();
+    return;
+  }
   if (state.phase !== 'playing' || !currentTarget) return;
   sound.ensureContext();
   const t = currentTarget;
@@ -1128,13 +1469,11 @@ function performInteractStart() {
       }
       return;
     }
-    const add = state.owned.has('bigBoiler') ? 45 : 32;
-    state.boilerTemp = Math.min(100, state.boilerTemp + add);
+    state.boilerTemp = Math.min(100, state.boilerTemp + (state.owned.has('bigBoiler') ? 45 : 32));
     world.spawnScrubBubbles(6.6, 0.85, -3.2, 0xff8022, 8);
     sound.coalFire();
     return;
   }
-
   if (t.type === 'puddle') {
     applyScrubStroke(0.5);
     return;
@@ -1149,8 +1488,6 @@ function performInteractStart() {
       completeGuestCheckout(guest, false);
       return;
     }
-
-    // Mud River God BOSS stage 1: pour Elixir! Stage 2: scrub!
     if (guest && guest.def.boss && guest.state === 'soaking') {
       if (!guest.bossElixirApplied && state.heldItem === 'elixir') {
         guest.bossElixirApplied = true;
@@ -1167,13 +1504,10 @@ function performInteractStart() {
         return;
       }
     }
-
     if (tub && tub.dirty) {
       applyScrubStroke(0.32);
       return;
     }
-
-    // Toss herbal bath plaque into hot tub
     if (tub && !tub.isCold && state.heldItem && ['yuzu', 'mugwort', 'sakura', 'elixir'].includes(state.heldItem)) {
       const quality = state.heldQuality;
       tub.herb = state.heldItem;
@@ -1193,8 +1527,6 @@ function performInteractStart() {
       setHeldItem(null);
       return;
     }
-
-    // Serve requested bath treat / matcha!
     if (guest && guest.state === 'soaking' && guest.snackRequested && !guest.snackSatisfied && state.heldItem === guest.wantedSnack) {
       const quality = state.heldQuality;
       guest.snackSatisfied = true;
@@ -1208,12 +1540,11 @@ function performInteractStart() {
       sound.coin(quality === 'perfect');
       showBanner(`🎁 给 ${guest.def.name} 递上「${quality === 'perfect' ? '极品·' : ''}${ITEM_LABELS[state.heldItem]}」小费 +${bonus}`, 2.2);
       setHeldItem(null);
-      return;
     }
   }
 }
 
-// --- Input Handling (Effortless Hover Look + Wiggle Scrub + Hold-to-Brew + Touch) ---
+// --- Input Handling (Playing + First-Person DIY Decorate Mode!) ---
 const keys = new Set();
 let hoverLookReady = false;
 let lastLookX = 0;
@@ -1229,15 +1560,23 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const code = e.code;
   keys.add(code);
+
   if (state.phase === 'playing') {
     if (code === 'KeyE' || code === 'Space') performInteractStart();
     if (code === 'KeyQ') setHeldItem(null);
-    if (code === 'KeyH' || code === 'Tab') {
-      e.preventDefault();
-      openHireModal();
-    }
+    if (code === 'KeyF') enterDecorateMode('decor');
+    if (code === 'KeyH' || code === 'Tab') { e.preventDefault(); openHireModal(); }
     if (code === 'KeyB') openCodexModal();
     if (code === 'KeyM') toggleMute();
+  } else if (state.phase === 'decorate') {
+    if (code === 'KeyE' || code === 'Space') performDecorateAction();
+    if (code === 'KeyR') { state.decorRotY += Math.PI / 2; sound.pickup(); }
+    if (code === 'KeyX') {
+      state.decorPickupMode = !state.decorPickupMode;
+      renderDecorDock();
+      sound.pickup();
+    }
+    if (code === 'KeyF' || code === 'Escape') exitDecorateMode();
   } else if (state.phase === 'hire' && (code === 'Escape' || code === 'KeyH' || code === 'Tab')) {
     e.preventDefault();
     closeHireModal();
@@ -1248,16 +1587,22 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
-  if (state.brewing.active && (e.code === 'KeyE' || e.code === 'Space')) {
-    finishBrewing();
-  }
+  if (state.brewing.active && (e.code === 'KeyE' || e.code === 'Space')) finishBrewing();
 });
 
 canvas.addEventListener('mousedown', (e) => {
-  if (state.phase !== 'playing') return;
+  if (state.phase !== 'playing' && state.phase !== 'decorate') return;
   sound.ensureContext();
-  if (e.button === 0) performInteractStart();
-  else if (e.button === 2) setHeldItem(null);
+  if (e.button === 0) {
+    performInteractStart();
+  } else if (e.button === 2) {
+    if (state.phase === 'decorate') {
+      state.decorRotY += Math.PI / 2;
+      sound.pickup();
+    } else {
+      setHeldItem(null);
+    }
+  }
 });
 
 window.addEventListener('mouseup', (e) => {
@@ -1265,7 +1610,7 @@ window.addEventListener('mouseup', (e) => {
 });
 
 function isAimingScrubbable() {
-  if (!currentTarget) return false;
+  if (state.phase !== 'playing' || !currentTarget) return false;
   if (currentTarget.type === 'puddle') return true;
   const tub = currentTarget.type === 'tub' ? currentTarget.data : currentTarget.data?.targetTub;
   const guest = currentTarget.type === 'guest' ? currentTarget.data : currentTarget.data?.occupant;
@@ -1275,12 +1620,11 @@ function isAimingScrubbable() {
 }
 
 window.addEventListener('mousemove', (e) => {
-  if (state.phase !== 'playing' || state.touchMode) {
+  if ((state.phase !== 'playing' && state.phase !== 'decorate') || state.touchMode) {
     hoverLookReady = false;
     return;
   }
-  cursorOverHud = Boolean(e.target && e.target.closest && e.target.closest('#top-hud, button'));
-
+  cursorOverHud = Boolean(e.target && e.target.closest && e.target.closest('#top-hud, #decor-dock, button'));
   if (!hoverLookReady) {
     hoverLookReady = true;
     lastLookX = e.clientX;
@@ -1292,18 +1636,12 @@ window.addEventListener('mousemove', (e) => {
   const dy = e.clientY - lastLookY;
   lastLookX = e.clientX;
   lastLookY = e.clientY;
-
   if (Math.abs(dx) > 180 || Math.abs(dy) > 180) return;
 
   if (!cursorOverHud) {
-    // Tactile Wiggle-to-Scrub! Swishing mouse left-right while aiming at dirty tub/boss/puddle scrubs briskly!
     if (isAimingScrubbable() && Math.abs(dx) >= 6) {
       const sign = Math.sign(dx);
-      if (lastWiggleSign !== 0 && sign !== lastWiggleSign) {
-        scrubWiggleAccum += Math.abs(dx) * 1.4;
-      } else {
-        scrubWiggleAccum += Math.abs(dx) * 0.55;
-      }
+      scrubWiggleAccum += lastWiggleSign !== 0 && sign !== lastWiggleSign ? Math.abs(dx) * 1.4 : Math.abs(dx) * 0.55;
       lastWiggleSign = sign;
       if (scrubWiggleAccum >= 46) {
         scrubWiggleAccum = 0;
@@ -1311,19 +1649,16 @@ window.addEventListener('mousemove', (e) => {
       }
     }
     player.yaw -= dx * 0.0052;
-    player.pitch = Math.max(-0.95, Math.min(0.82, player.pitch - dy * 0.0036));
+    player.pitch = Math.max(-0.98, Math.min(0.82, player.pitch - dy * 0.0036));
   }
 });
 
-window.addEventListener('mouseleave', () => {
-  hoverLookReady = false;
-});
+window.addEventListener('mouseleave', () => { hoverLookReady = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // Touch Virtual Joystick & Swipe Look
 const joyZone = document.getElementById('joy-zone');
 const joyKnob = document.getElementById('joy-knob');
-
 joyZone.addEventListener('touchstart', (e) => {
   e.preventDefault();
   const t = e.changedTouches[0];
@@ -1333,9 +1668,7 @@ joyZone.addEventListener('touchstart', (e) => {
 });
 joyZone.addEventListener('touchmove', (e) => {
   e.preventDefault();
-  for (const t of e.changedTouches) {
-    if (t.identifier === touchJoy.id) updateJoystick(t);
-  }
+  for (const t of e.changedTouches) if (t.identifier === touchJoy.id) updateJoystick(t);
 });
 const resetJoy = (e) => {
   for (const t of e.changedTouches) {
@@ -1359,17 +1692,14 @@ function updateJoystick(touch) {
   let dx = touch.clientX - cx;
   let dy = touch.clientY - cy;
   const dist = Math.hypot(dx, dy);
-  if (dist > maxR) {
-    dx = (dx / dist) * maxR;
-    dy = (dy / dist) * maxR;
-  }
+  if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
   touchJoy.dx = dx / maxR;
   touchJoy.dy = dy / maxR;
   joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
 }
 
 canvas.addEventListener('touchstart', (e) => {
-  if (state.phase !== 'playing') return;
+  if (state.phase !== 'playing' && state.phase !== 'decorate') return;
   sound.ensureContext();
   for (const t of e.changedTouches) {
     if (touchLookId === null && t.identifier !== touchJoy.id) {
@@ -1380,7 +1710,7 @@ canvas.addEventListener('touchstart', (e) => {
   }
 });
 canvas.addEventListener('touchmove', (e) => {
-  if (state.phase !== 'playing') return;
+  if (state.phase !== 'playing' && state.phase !== 'decorate') return;
   for (const t of e.changedTouches) {
     if (t.identifier === touchLookId) {
       const dx = t.clientX - lastLookX;
@@ -1389,45 +1719,25 @@ canvas.addEventListener('touchmove', (e) => {
       lastLookY = t.clientY;
       if (isAimingScrubbable() && Math.abs(dx) >= 5) {
         scrubWiggleAccum += Math.abs(dx);
-        if (scrubWiggleAccum >= 40) {
-          scrubWiggleAccum = 0;
-          applyScrubStroke(0.24);
-        }
+        if (scrubWiggleAccum >= 40) { scrubWiggleAccum = 0; applyScrubStroke(0.24); }
       }
       player.yaw -= dx * 0.0052;
-      player.pitch = Math.max(-0.95, Math.min(0.82, player.pitch - dy * 0.0046));
+      player.pitch = Math.max(-0.98, Math.min(0.82, player.pitch - dy * 0.0046));
     }
   }
 });
 canvas.addEventListener('touchend', (e) => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === touchLookId) touchLookId = null;
-  }
+  for (const t of e.changedTouches) if (t.identifier === touchLookId) touchLookId = null;
 });
 
-document.getElementById('touch-interact').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  performInteractStart();
-});
-document.getElementById('touch-interact').addEventListener('pointerup', (e) => {
-  e.preventDefault();
-  if (state.brewing.active) finishBrewing();
-});
-document.getElementById('touch-drop').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  setHeldItem(null);
-});
-document.getElementById('touch-sprint').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  touchSprinting = true;
-});
-window.addEventListener('pointerup', () => {
-  touchSprinting = false;
-  if (state.brewing.active) finishBrewing();
-});
+document.getElementById('touch-interact').addEventListener('pointerdown', (e) => { e.preventDefault(); performInteractStart(); });
+document.getElementById('touch-interact').addEventListener('pointerup', (e) => { e.preventDefault(); if (state.brewing.active) finishBrewing(); });
+document.getElementById('touch-drop').addEventListener('pointerdown', (e) => { e.preventDefault(); setHeldItem(null); });
+document.getElementById('touch-sprint').addEventListener('pointerdown', (e) => { e.preventDefault(); touchSprinting = true; });
+window.addEventListener('pointerup', () => { touchSprinting = false; if (state.brewing.active) finishBrewing(); });
 
 function syncTouchModeUI() {
-  if (state.phase === 'playing' && state.touchMode) {
+  if ((state.phase === 'playing' || state.phase === 'decorate') && state.touchMode) {
     elTouchControls.classList.remove('hidden');
     elPcTips.classList.add('hidden');
   } else {
@@ -1440,12 +1750,7 @@ function syncTouchModeUI() {
 function tryMovePlayer(dx, dz) {
   const tryAxis = (nx, nz) => {
     for (const c of world.colliders) {
-      if (
-        nx + player.radius > c.minX &&
-        nx - player.radius < c.maxX &&
-        nz + player.radius > c.minZ &&
-        nz - player.radius < c.maxZ
-      ) {
+      if (nx + player.radius > c.minX && nx - player.radius < c.maxX && nz + player.radius > c.minZ && nz - player.radius < c.maxZ) {
         return false;
       }
     }
@@ -1457,17 +1762,12 @@ function tryMovePlayer(dx, dz) {
 }
 
 function updatePlayer(dt) {
-  let fwd = 0;
-  let right = 0;
+  let fwd = 0, right = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) fwd += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) fwd -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) right += 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) right -= 1;
-
-  if (touchJoy.active) {
-    fwd -= touchJoy.dy;
-    right += touchJoy.dx;
-  }
+  if (touchJoy.active) { fwd -= touchJoy.dy; right += touchJoy.dx; }
 
   const mag = Math.hypot(fwd, right);
   const moving = mag > 0.08;
@@ -1489,7 +1789,6 @@ function updatePlayer(dt) {
     const sinY = Math.sin(player.yaw);
     const cosY = Math.cos(player.yaw);
     tryMovePlayer((-sinY * nf + cosY * nr) * speed * dt, (-cosY * nf - sinY * nr) * speed * dt);
-
     player.stepAccum += speed * dt;
     if (player.stepAccum > (sprinting ? 1.65 : 1.45)) {
       player.stepAccum = 0;
@@ -1503,14 +1802,13 @@ function updatePlayer(dt) {
   fpHand.update(dt, moving ? Math.min(1, mag) : 0, sprinting);
 }
 
-// --- Policy Picker (3-Choice Strategy Before Every Night!) ---
+// --- Policy Picker ---
 function openPolicyModal() {
   state.phase = 'policy';
   elStartOverlay.classList.add('hidden');
   elSummaryModal.classList.add('hidden');
   elPolicyBadge.textContent = `🎴 第 ${state.night} 晚经营策略`;
 
-  // Pick 3 distinct options; from Night 2+, guarantee BOSS night appears frequently so player experiences it!
   const pool = [...NIGHT_POLICIES];
   const chosen = [];
   if (state.night >= 2) {
@@ -1518,8 +1816,7 @@ function openPolicyModal() {
     if (bossIdx >= 0) chosen.push(pool.splice(bossIdx, 1)[0]);
   }
   while (chosen.length < 3 && pool.length > 0) {
-    const idx = Math.floor(Math.random() * pool.length);
-    chosen.push(pool.splice(idx, 1)[0]);
+    chosen.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   }
 
   elPolicyGrid.innerHTML = '';
@@ -1544,7 +1841,7 @@ function openPolicyModal() {
   elPolicyModal.classList.remove('hidden');
 }
 
-// --- Shop, Multi-Level Workers (Lv.1~3) & Expansions Modal ---
+// --- Staff & Utility Upgrades Modal ---
 function renderHireList() {
   elHireCoins.textContent = String(state.coins);
   elHireList.innerHTML = '';
@@ -1552,6 +1849,7 @@ function renderHireList() {
   for (const item of SHOP_CATALOG) {
     const card = document.createElement('div');
     let isMaxed = false;
+    let lockedByStage = false;
     let cost = item.cost;
     let title = item.title;
     let desc = item.desc;
@@ -1560,13 +1858,21 @@ function renderHireList() {
     if (item.kind === 'worker') {
       const lv = state.workerLevels[item.role] || 0;
       isMaxed = lv >= 3;
+      const reqStage = lv === 0 ? 1 : lv === 1 ? 2 : 3;
+      lockedByStage = !isMaxed && state.shopStage < reqStage;
       cost = isMaxed ? 0 : item.costs[lv];
       title = `${item.title} ${lv > 0 ? `· Lv.${lv}` : ''}`;
       desc = isMaxed ? `已满级！${item.levelDescs[2]}` : item.levelDescs[lv];
-      btnLabel = isMaxed ? '🌟 已满级在岗' : lv === 0 ? `🪙 ${cost} 妖币雇佣` : `⬆️ ${cost} 妖币升 Lv.${lv + 1}`;
+      btnLabel = isMaxed
+        ? '🌟 已满级在岗'
+        : lockedByStage
+        ? `🔒 需扩建到阶段 ${reqStage}`
+        : lv === 0
+        ? `🪙 ${cost} 妖币雇佣`
+        : `⬆️ ${cost} 妖币升 Lv.${lv + 1}`;
     } else {
       isMaxed = state.owned.has(item.id);
-      btnLabel = isMaxed ? '✅ 已建成生效' : `🪙 ${cost} 妖币解锁`;
+      btnLabel = isMaxed ? '✅ 已拥有生效' : `🪙 ${cost} 妖币解锁`;
     }
 
     card.className = `hire-item ${isMaxed ? 'owned' : ''}`;
@@ -1575,14 +1881,13 @@ function renderHireList() {
         <div class="hire-title">${title}</div>
         <div class="hire-desc">${desc}</div>
       </div>
-      <button class="hire-buy-btn" ${isMaxed || state.coins < cost ? 'disabled' : ''}>${btnLabel}</button>
+      <button class="hire-buy-btn" ${isMaxed || lockedByStage || state.coins < cost ? 'disabled' : ''}>${btnLabel}</button>
     `;
     card.querySelector('button').addEventListener('click', () => {
-      if (isMaxed || state.coins < cost) return;
+      if (isMaxed || lockedByStage || state.coins < cost) return;
       state.coins -= cost;
       elCoins.textContent = String(state.coins);
       sound.bellStart();
-
       if (item.kind === 'worker') {
         const nextLv = (state.workerLevels[item.role] || 0) + 1;
         state.workerLevels[item.role] = nextLv;
@@ -1594,13 +1899,7 @@ function renderHireList() {
         }
       } else {
         state.owned.add(item.id);
-        if (item.id === 'luxuryTub') {
-          world.unlockLuxuryTub();
-          showBanner('🏗️ 4号豪华金边大池扩建落成！汤费+50%、客流增至6位！', 3.6);
-        } else if (item.id === 'deluxe') {
-          world.unlockDeluxeDecor();
-          showBanner('🏮 汤屋豪华扩装完成！玄关樱花与大堂灯笼璀璨亮起！', 3.6);
-        } else if (item.id === 'bigBoiler') {
+        if (item.id === 'bigBoiler') {
           state.boilerTemp = 100;
           showBanner('🔥 紫铜保温大锅炉升级完成，水温更稳更暖啦！', 3.0);
         } else {
@@ -1615,6 +1914,7 @@ function renderHireList() {
 }
 
 function openHireModal() {
+  if (state.phase === 'decorate') exitDecorateMode();
   state.returnPhase = state.phase === 'summary' ? 'summary' : 'playing';
   state.phase = 'hire';
   renderHireList();
@@ -1633,7 +1933,7 @@ function closeHireModal() {
   }
 }
 
-// --- Yokai Compendium & 3D Souvenir Shelf Modal ---
+// --- Codex Modal ---
 function renderCodex() {
   elCodexCount.textContent = `${state.souvenirs.size}/${Object.keys(YOKAI_CATALOG).length}`;
   elCodexList.innerHTML = '';
@@ -1655,6 +1955,7 @@ function renderCodex() {
 }
 
 function openCodexModal() {
+  if (state.phase === 'decorate') exitDecorateMode();
   state.returnPhase = state.phase;
   state.phase = 'codex';
   renderCodex();
@@ -1668,7 +1969,7 @@ function closeCodexModal() {
   syncTouchModeUI();
 }
 
-// --- Night-End Settlement & Funny Review Wall ---
+// --- Night Summary ---
 function openSummaryModal() {
   state.phase = 'summary';
   state.brewing.active = false;
@@ -1678,32 +1979,21 @@ function openSummaryModal() {
   const isVictoryNight = state.night === 10;
   document.getElementById('summary-badge').textContent = isVictoryNight ? '🏆 荣登「百鬼第一名汤」通关庆典！' : '🌙 午夜打烊结算';
   document.getElementById('summary-title').textContent = isVictoryNight
-    ? '第 10 晚圆满通关！已解锁无尽名汤模式'
+    ? '第 10 晚圆满通关！已解锁无尽自由装修模式'
     : `第 ${state.night} 晚营业结束`;
   document.getElementById('sum-guests').textContent = `${state.nightGuestsServed} 位`;
   document.getElementById('sum-earned').textContent = `+${state.nightEarned} 妖币`;
   document.getElementById('sum-combo').textContent = `x${state.maxComboThisNight}`;
 
   const reviews = [];
-  if (state.purifiedBossCount > 0) {
-    reviews.push({ who: '金光河神', text: '“洗净千年淤泥浑身轻了八百斤，舒坦得想飞升！满地金元宝老板收好！” ★★★★★' });
-  }
-  if (state.caughtTanukiCount > 0) {
-    reviews.push({ who: '贪吃狸猫', text: '“老板眼睛太毒了，树叶假钱一眼看穿，下次老实带真钱来吃团子！” ★★★★☆' });
-  }
-  if (state.servedInariCount > 0) {
-    reviews.push({ who: '稻荷狐神', text: '“极品抹茶配樱花暖汤，本神极满意，已降下招财祝福！” ★★★★★' });
-  }
-  if (state.boilerWentCold) {
-    reviews.push({ who: '提灯小鬼', text: '“中间水凉得我灯笼芯都打哆嗦啦，幸好老板赶紧添了煤！” ★★★☆☆' });
-  }
-  reviews.push({ who: '河童', text: '“晃动刷池子起泡太解压啦！就是毛巾小了点盖不住我头顶水碟～” ★★★★★' });
-  reviews.push({ who: '雪女', text: '“朱红木桥夜景绝美，泡完冷泉再喝一口热抹茶或冰牛奶太幸福了！” ★★★★★' });
+  if (state.purifiedBossCount > 0) reviews.push({ who: '金光河神', text: '“洗净千年淤泥浑身轻了八百斤，舒坦得想飞升！满地金元宝老板收好！” ★★★★★' });
+  if (state.elegance >= 30) reviews.push({ who: '雪女', text: `“老板亲手布置的汤屋雅致度高达 ${state.elegance}，灯笼屏风配樱花太绝了！” ★★★★★` });
+  if (state.caughtTanukiCount > 0) reviews.push({ who: '贪吃狸猫', text: '“老板眼睛太毒了，树叶假钱一眼看穿，下次老实带真钱来吃团子！” ★★★★☆' });
+  if (state.servedInariCount > 0) reviews.push({ who: '稻荷狐神', text: '“极品抹茶配樱花暖汤，本神极满意，已降下招财祝福！” ★★★★★' });
+  if (state.boilerWentCold) reviews.push({ who: '提灯小鬼', text: '“中间水凉得我灯笼芯都打哆嗦啦，幸好老板赶紧添了煤！” ★★★☆☆' });
+  reviews.push({ who: '河童', text: '“晃动刷池子起泡太解压啦！快多摆点长椅和石灯笼呀～” ★★★★★' });
 
-  document.getElementById('review-list').innerHTML = reviews
-    .slice(0, 3)
-    .map((r) => `<div class="review-item"><strong>${r.who}：</strong>${r.text}</div>`)
-    .join('');
+  document.getElementById('review-list').innerHTML = reviews.slice(0, 3).map((r) => `<div class="review-item"><strong>${r.who}：</strong>${r.text}</div>`).join('');
 
   state.night += 1;
   saveProgress();
@@ -1743,9 +2033,7 @@ function startNight(nightNum) {
     if (guests[i].targetTub) guests[i].targetTub.occupant = null;
     removeGuest(guests[i]);
   }
-  for (let i = world.puddles.length - 1; i >= 0; i--) {
-    world.removePuddle(world.puddles[i]);
-  }
+  for (let i = world.puddles.length - 1; i >= 0; i--) world.removePuddle(world.puddles[i]);
   for (const t of world.tubs) {
     t.occupant = null;
     t.dirty = false;
@@ -1766,7 +2054,6 @@ function startNight(nightNum) {
   syncTouchModeUI();
 
   setHeldItem('yuzu', 'normal');
-  // Opening guest immediately soaking + 2 strolling in across foyer & red bridge!
   spawnGuest('kappa');
   const firstKappa = guests[guests.length - 1];
   if (firstKappa && world.tubs[0]) {
@@ -1783,7 +2070,7 @@ function startNight(nightNum) {
     firstKappa.root.rotation.y = 0.72;
     if (firstKappa.extras.headTowel) firstKappa.extras.headTowel.visible = true;
   }
-  spawnGuest(state.activePolicy?.id === 'tanuki_prank' ? 'tanuki' : 'tanuki');
+  spawnGuest('tanuki');
   const firstTanuki = guests[guests.length - 1];
   if (firstTanuki) firstTanuki.root.position.set(0.5, 0, -7.8);
   spawnGuest('lantern');
@@ -1794,27 +2081,60 @@ function startNight(nightNum) {
   sound.ensureContext();
   sound.bellStart();
   sound.startAmbientChimes();
-  showBanner(`🏮 ${state.activePolicy.icon} ${state.activePolicy.name}开张！妖怪们正踏桥进来～`, 3.6);
+  showBanner(`🏮 ${state.activePolicy.icon} ${state.activePolicy.name}开张！随时按 F 进入「自由装修模式」布置汤屋～`, 4.0);
 }
 
 // --- UI Button Wiring ---
-document.getElementById('btn-start').addEventListener('click', () => {
-  sound.ensureContext();
-  openPolicyModal();
-});
-elResetSaveBtn.addEventListener('click', () => {
-  localStorage.removeItem(SAVE_KEY);
-  window.location.reload();
-});
+document.getElementById('btn-start').addEventListener('click', () => { sound.ensureContext(); openPolicyModal(); });
+elResetSaveBtn.addEventListener('click', () => { localStorage.removeItem(SAVE_KEY); window.location.reload(); });
 document.getElementById('btn-hire').addEventListener('click', openHireModal);
 document.getElementById('btn-close-hire').addEventListener('click', closeHireModal);
+document.getElementById('btn-goto-decor').addEventListener('click', () => {
+  elHireModal.classList.add('hidden');
+  enterDecorateMode('decor');
+});
 document.getElementById('btn-codex').addEventListener('click', openCodexModal);
 document.getElementById('btn-close-codex').addEventListener('click', closeCodexModal);
+document.getElementById('btn-summary-decor').addEventListener('click', () => enterDecorateMode('decor'));
 document.getElementById('btn-summary-hire').addEventListener('click', () => {
   elSummaryModal.classList.add('hidden');
   openHireModal();
 });
 document.getElementById('btn-next-night').addEventListener('click', openPolicyModal);
+
+elDecorBtn.addEventListener('click', () => {
+  if (state.phase === 'decorate') exitDecorateMode();
+  else if (state.phase === 'playing' || state.phase === 'summary') enterDecorateMode('decor');
+});
+
+document.querySelectorAll('.decor-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.decorTab = btn.dataset.tab;
+    state.decorPickupMode = false;
+    if (state.decorTab === 'decor' || state.decorTab === 'tub') {
+      const first = DECOR_CATALOG.find((d) => d.category === state.decorTab);
+      if (first) {
+        state.decorSelectedId = first.id;
+        rebuildDecorGhost(first.id);
+      }
+    } else {
+      rebuildDecorGhost(null);
+    }
+    renderDecorDock();
+    sound.pickup();
+  });
+});
+
+document.getElementById('btn-decor-rotate').addEventListener('click', () => {
+  state.decorRotY += Math.PI / 2;
+  sound.pickup();
+});
+elDecorPickupBtn.addEventListener('click', () => {
+  state.decorPickupMode = !state.decorPickupMode;
+  renderDecorDock();
+  sound.pickup();
+});
+document.getElementById('btn-decor-exit').addEventListener('click', exitDecorateMode);
 
 document.getElementById('btn-touch-toggle').addEventListener('click', () => {
   state.touchMode = !state.touchMode;
@@ -1836,7 +2156,6 @@ window.addEventListener('resize', () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Load any saved progress before spawning title backdrop cast
 loadProgress();
 
 (function spawnTitleBackdropCast() {
@@ -1850,18 +2169,10 @@ loadProgress();
   }
   spawnGuest('tanuki');
   const t = guests[guests.length - 1];
-  if (t) {
-    t.root.position.set(1.8, 0, -0.4);
-    t.root.rotation.y = -0.35;
-    t.bubble.visible = false;
-  }
+  if (t) { t.root.position.set(1.8, 0, -0.4); t.root.rotation.y = -0.35; t.bubble.visible = false; }
   spawnGuest('lantern');
   const l = guests[guests.length - 1];
-  if (l) {
-    l.root.position.set(-1.2, 0, -6.2);
-    l.root.rotation.y = 0.4;
-    l.bubble.visible = false;
-  }
+  if (l) { l.root.position.set(-1.2, 0, -6.2); l.root.rotation.y = 0.4; l.bubble.visible = false; }
 })();
 
 // --- Main Loop ---
@@ -1872,23 +2183,26 @@ function animate(now) {
   lastTime = now;
   const elapsed = now / 1000;
 
+  if (state.bannerTimer > 0) {
+    state.bannerTimer -= dt;
+    if (state.bannerTimer <= 0) elBanner.classList.add('hidden');
+  }
+
   if (state.phase === 'title' || state.phase === 'policy') {
     camera.position.set(2.4, 1.65, 5.8);
     camera.lookAt(-2.0, 1.3, -2.8);
+  } else if (state.phase === 'decorate') {
+    // Walk freely in first-person while peacefully placing & arranging your dream bathhouse!
+    updatePlayer(dt);
+    updateDecorateRaycast();
   } else if (state.phase === 'playing') {
     updatePlayer(dt);
     updateRaycast();
 
-    // Update Hold-to-Brew Precision Timing Cursor!
     if (state.brewing.active) {
       state.brewing.value += dt * 0.85 * state.brewing.dir;
-      if (state.brewing.value >= 1) {
-        state.brewing.value = 1;
-        state.brewing.dir = -1;
-      } else if (state.brewing.value <= 0) {
-        state.brewing.value = 0;
-        state.brewing.dir = 1;
-      }
+      if (state.brewing.value >= 1) { state.brewing.value = 1; state.brewing.dir = -1; }
+      else if (state.brewing.value <= 0) { state.brewing.value = 0; state.brewing.dir = 1; }
       elBrewCursor.style.left = `${Math.round(state.brewing.value * 97)}%`;
     }
 
@@ -1897,7 +2211,6 @@ function animate(now) {
     const secs = String(Math.floor(state.timeLeft % 60)).padStart(2, '0');
     elClock.textContent = `${mins}:${secs}`;
 
-    // Mid-night Boiler Clog Mini-Event (adds lively variety!)
     if (!state.boilerClogged && state.timeLeft > 25) {
       state.clogCooldown -= dt;
       if (state.clogCooldown <= 0) {
@@ -1930,12 +2243,6 @@ function animate(now) {
 
     elVignette.className = state.blessingTimer > 0 ? 'blessed' : tempPct < 35 ? 'cold' : '';
 
-    if (state.bannerTimer > 0) {
-      state.bannerTimer -= dt;
-      if (state.bannerTimer <= 0) elBanner.classList.add('hidden');
-    }
-
-    // Spawn regular, VIP Inari Fox & Mud River God BOSS!
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0 && state.timeLeft > 20) {
       const wantsBoss = (state.activePolicy?.bossGuarantee || state.night >= 3) && !state.bossSpawnedThisNight && state.spawnedThisNight >= 4;

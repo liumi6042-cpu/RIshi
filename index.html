@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>百鬼汤屋 · 第一视角体素模拟经营</title>
+    <title>百鬼汤屋 · 第一视角自由装修经营</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
@@ -23,8 +23,12 @@
         <div class="pill pill-policy hidden" id="pill-policy">🌸 樱花悠闲夜</div>
         <div class="pill pill-coins">
           <span>🪙</span>
-          <strong id="hud-coins">20</strong>
+          <strong id="hud-coins">60</strong>
           <span class="unit">妖币</span>
+        </div>
+        <div class="pill pill-elegance" id="pill-elegance" title="装修家具提升雅致度：每10点收益+4%，并解锁店铺扩建！">
+          <span>✨ 雅致</span>
+          <strong id="hud-elegance">0</strong>
         </div>
         <div class="pill pill-boiler" id="pill-boiler">
           <span>🔥 水温</span>
@@ -38,14 +42,15 @@
       </div>
 
       <div class="hud-right">
-        <button id="btn-codex" class="hud-btn">📖 妖怪图鉴</button>
-        <button id="btn-hire" class="hud-btn accent">🏗️ 扩建与雇人</button>
+        <button id="btn-decor" class="hud-btn gold">🪑 装修扩建</button>
+        <button id="btn-hire" class="hud-btn accent">👥 员工设施</button>
+        <button id="btn-codex" class="hud-btn">📖 图鉴</button>
         <button id="btn-touch-toggle" class="hud-btn" title="切换手机触屏按键预览">📱 手机键位</button>
         <button id="btn-mute" class="hud-btn" title="开关音乐音效">🔊</button>
       </div>
     </header>
 
-    <!-- Toast banner for BOSS / VIP arrivals & events -->
+    <!-- Toast banner for BOSS / VIP / Decor events -->
     <div id="event-banner" class="hidden"></div>
 
     <!-- Center Crosshair, Contextual Hint & Precision Hold-to-Brew Timing Meter -->
@@ -75,8 +80,27 @@
 
     <!-- Desktop Quick Tips -->
     <div id="pc-tips" class="hidden">
-      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动(按住冲泡抹茶/神明汤 · 晃动搓澡) · <b>Q</b> 放下 · <b>H</b> 扩建
+      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>F</b> 自由装修 · <b>H</b> 雇人 · <b>Q</b> 放下
     </div>
+
+    <!-- First-Person DIY Decorate Mode Dock (Bottom drawer while walking freely in 3D!) -->
+    <section id="decor-dock" class="hidden">
+      <div class="decor-bar-top">
+        <div class="decor-tabs">
+          <button class="decor-tab active" data-tab="decor">🪑 家具饰品</button>
+          <button class="decor-tab" data-tab="tub">♨️ 自由汤池</button>
+          <button class="decor-tab" data-tab="skins">🎨 墙地换肤</button>
+          <button class="decor-tab" data-tab="expand">🏗️ 店铺扩建</button>
+        </div>
+        <div class="decor-tools">
+          <span class="decor-quota" id="decor-quota">阶段1 · 家具 0/10 · 汤池 2/2</span>
+          <button id="btn-decor-rotate" class="tool-btn">🔄 旋转 90° (R)</button>
+          <button id="btn-decor-pickup" class="tool-btn">📦 收回挪动 (X)</button>
+          <button id="btn-decor-exit" class="tool-btn done">✅ 完成装修 (F)</button>
+        </div>
+      </div>
+      <div id="decor-items-row" class="decor-items-row"></div>
+    </section>
 
     <!-- Mobile Touch Controls -->
     <div id="touch-controls" class="hidden">
@@ -95,16 +119,16 @@
     <!-- Welcome Start Overlay -->
     <div id="start-overlay" class="modal-backdrop">
       <div class="wood-card start-card">
-        <div class="lantern-badge">🏮 第一视角 3D 体素经营 · 自动存档</div>
+        <div class="lantern-badge">🏮 第一视角 3D 自由装修 · 自动存档</div>
         <h1>百鬼汤屋</h1>
-        <p class="subtitle">朱红木桥灯笼亮起，冲刺 10 个夜晚拿下「百鬼第一名汤」！</p>
+        <p class="subtitle">从简陋空木屋起步，亲自摆家具、招妖怪帮手、扩建露天樱花庭院！</p>
         <ul class="guide-list">
-          <li><b>精准冲泡小玩法</b>：按住左键/E 调配<b>现沏热抹茶</b>或<b>秘制神明汤</b>，松手停在金色区做出极品，小费飙升 +80%！</li>
-          <li><b>真实搓澡手感</b>：对准脏池或浑身黑泥的<b>淤泥河神 BOSS</b>，直接左右晃动鼠标狂刷起泡，洗净变身金光河神爆满地金币！</li>
-          <li><b>每晚三选一策略</b>：自由挑选暴雨夜、茶道夜、狸猫捣蛋夜、百神夜，搭配三级技能帮手和 3D 纪念品陈列架！</li>
+          <li><b>自由 DIY 装修</b>：随时按 <b>F</b>（或点右上角「🪑 装修扩建」），花妖币买红毯、长椅、屏风、宫灯、樱花盆景和额外汤池，绿光对齐自由摆放、旋转与免费收回！</li>
+          <li><b>雅致度联动扩建</b>：摆家具涨<b>✨ 雅致度</b>，解锁 4 阶段店铺扩建，最终打通西侧雕花木门直通<b>露天樱花星空庭院</b>！</li>
+          <li><b>手感与深度拉满</b>：精准控温冲泡抹茶/秘制神明汤、晃动鼠标搓澡、淤泥河神 BOSS 爆金币雨、每晚营业策略牌与三级员工养成！</li>
         </ul>
         <button id="btn-start" class="big-btn">🔔 挑选今夜策略并开张</button>
-        <button id="btn-reset-save" class="text-link-btn hidden">重置本地存档，从第 1 晚重新开始</button>
+        <button id="btn-reset-save" class="text-link-btn hidden">重置本地存档，从毛坯第 1 晚重新开始</button>
         <p class="hint-small">电脑直接挪动鼠标转视角，也可点右上角切出手机触屏按键</p>
       </div>
     </div>
@@ -114,21 +138,22 @@
       <div class="wood-card policy-card">
         <div class="lantern-badge" id="policy-night-badge">🎴 第 1 晚经营策略</div>
         <h2>挑选今夜的「营业木牌」</h2>
-        <p class="subtitle">不同营业牌会改变今晚的天气、妖怪客群与收益倍率，按你的帮手阵容挑一张吧！</p>
+        <p class="subtitle">不同营业牌会改变今晚的天气、妖怪客群与收益倍率，按你的汤屋阵容挑一张吧！</p>
         <div id="policy-grid" class="policy-grid"></div>
       </div>
     </div>
 
-    <!-- Hire, Staff Lv.1-3 & Bathhouse Expansion Drawer -->
+    <!-- Staff Lv.1-3 & Utility Upgrades Modal -->
     <div id="hire-modal" class="modal-backdrop hidden">
       <div class="wood-card hire-card">
         <div class="modal-header">
-          <h2>🏗️ 汤屋扩建 · 员工升级 · 设施</h2>
+          <h2>👥 妖怪员工养成 &amp; 基础设备</h2>
           <div class="modal-coins">当前：🪙 <strong id="hire-coins">0</strong> 妖币</div>
         </div>
         <div id="hire-list" class="hire-grid"></div>
-        <div class="modal-footer">
-          <button id="btn-close-hire" class="big-btn secondary">返回大堂继续干活</button>
+        <div class="modal-footer two-col">
+          <button id="btn-goto-decor" class="big-btn">🪑 去买家具与扩建汤屋</button>
+          <button id="btn-close-hire" class="big-btn secondary">返回大堂</button>
         </div>
       </div>
     </div>
@@ -162,9 +187,10 @@
           <h3>📜 今晚的妖怪好评墙</h3>
           <div id="review-list"></div>
         </div>
-        <div class="summary-actions">
-          <button id="btn-summary-hire" class="big-btn secondary">🏗️ 扩建与升级</button>
-          <button id="btn-next-night" class="big-btn">🎴 选下一晚营业牌</button>
+        <div class="summary-actions three-col">
+          <button id="btn-summary-decor" class="big-btn secondary">🪑 装修扩建</button>
+          <button id="btn-summary-hire" class="big-btn secondary">👥 雇人升级</button>
+          <button id="btn-next-night" class="big-btn">🎴 下一晚</button>
         </div>
       </div>
     </div>

@@ -3,7 +3,6 @@ import { buildSharedTextures, createBox, createPixelTexture, getVoxelMaterial } 
 import { VoxelGrid } from './voxelEngine.js';
 import {
   buildAnimatedManekiNeko,
-  buildBathDeckProps,
   buildDetailedApothecaryCabinet,
   buildDetailedBalcony,
   buildDetailedBridge,
@@ -14,73 +13,22 @@ import {
   buildDetailedShojiWall,
   buildDetailedVermilionPillar,
   buildEntranceArchBeam,
-  buildEntryWelcomeCarpet,
-  buildExpansionSitePlaceholder,
   buildFineSakuraTree,
-  buildFoyerWaitingSet,
-  buildIndoorSakuraBonsai,
   buildReceptionDeskProps,
   buildSouvenirDisplayShelf,
   createSoftGlowHalo,
 } from './voxelArchitecture.js';
+import { getDecorDef } from './decorCatalog.js';
 
 export const HERB_STYLES = {
-  clear: {
-    name: '清水',
-    color: 0x5cc4c9,
-    emissive: 0x2c8a96,
-    emissiveIntensity: 0.72,
-    floatKind: null,
-  },
-  yuzu: {
-    name: '柚子汤',
-    color: 0xffc024,
-    emissive: 0xff8d00,
-    emissiveIntensity: 1.15,
-    floatKind: 'yuzu',
-  },
-  mugwort: {
-    name: '艾草汤',
-    color: 0x56bd59,
-    emissive: 0x2b8f3a,
-    emissiveIntensity: 0.9,
-    floatKind: 'mugwort',
-  },
-  sakura: {
-    name: '樱花汤',
-    color: 0xff9ec2,
-    emissive: 0xe0588d,
-    emissiveIntensity: 1.0,
-    floatKind: 'sakura',
-  },
-  elixir: {
-    name: '秘制神明汤',
-    color: 0xc278ff,
-    emissive: 0x9b4dff,
-    emissiveIntensity: 1.25,
-    floatKind: 'elixir',
-  },
-  cold: {
-    name: '清凉冷泉',
-    color: 0x54d9c8,
-    emissive: 0x289e9c,
-    emissiveIntensity: 0.88,
-    floatKind: 'ice',
-  },
-  dirty: {
-    name: '浑浊脏水',
-    color: 0x4a3f28,
-    emissive: 0x1b150c,
-    emissiveIntensity: 0.18,
-    floatKind: 'mud',
-  },
-  muddyBoss: {
-    name: '河神黑泥池',
-    color: 0x262014,
-    emissive: 0x141008,
-    emissiveIntensity: 0.12,
-    floatKind: 'mud',
-  },
+  clear: { name: '清水', color: 0x5cc4c9, emissive: 0x2c8a96, emissiveIntensity: 0.72, floatKind: null },
+  yuzu: { name: '柚子汤', color: 0xffc024, emissive: 0xff8d00, emissiveIntensity: 1.15, floatKind: 'yuzu' },
+  mugwort: { name: '艾草汤', color: 0x56bd59, emissive: 0x2b8f3a, emissiveIntensity: 0.9, floatKind: 'mugwort' },
+  sakura: { name: '樱花汤', color: 0xff9ec2, emissive: 0xe0588d, emissiveIntensity: 1.0, floatKind: 'sakura' },
+  elixir: { name: '秘制神明汤', color: 0xc278ff, emissive: 0x9b4dff, emissiveIntensity: 1.25, floatKind: 'elixir' },
+  cold: { name: '清凉冷泉', color: 0x54d9c8, emissive: 0x289e9c, emissiveIntensity: 0.88, floatKind: 'ice' },
+  dirty: { name: '浑浊脏水', color: 0x4a3f28, emissive: 0x1b150c, emissiveIntensity: 0.18, floatKind: 'mud' },
+  muddyBoss: { name: '河神黑泥池', color: 0x262014, emissive: 0x141008, emissiveIntensity: 0.12, floatKind: 'mud' },
 };
 
 function buildVoxelLantern(scale = 1.0) {
@@ -95,16 +43,11 @@ function buildVoxelLantern(scale = 1.0) {
   g.box(-4, 1, -4, 4, 1, 4, trim);
   g.box(-4, 10, -4, 4, 10, 4, trim);
   g.box(-3, 11, -3, 3, 11, 3, darkWood);
-
   g.box(-4, 2, -4, 4, 9, 4, paper, true);
   g.box(-3, 3, -3, 3, 8, 3, paperHot, true);
-
   for (const cx of [-4, 4]) {
-    for (const cz of [-4, 4]) {
-      g.box(cx, 2, cz, cx, 9, cz, trim);
-    }
+    for (const cz of [-4, 4]) g.box(cx, 2, cz, cx, 9, cz, trim);
   }
-
   const pattern = [
     [0, 3], [-1, 4], [1, 4], [-2, 5], [2, 5], [-2, 6], [2, 6],
     [-1, 7], [1, 7], [0, 8], [0, 5], [0, 6],
@@ -115,39 +58,24 @@ function buildVoxelLantern(scale = 1.0) {
     g.set(4, y, u, motif, false);
     g.set(-4, y, u, motif, false);
   }
-
   g.box(0, 12, 0, 0, 26, 0, darkWood);
-
-  return g.compile({
-    voxelSize: 0.072 * scale,
-    emissiveBoost: 1.45,
-    castShadow: false,
-    receiveShadow: false,
-  });
+  return g.compile({ voxelSize: 0.072 * scale, emissiveBoost: 1.45, castShadow: false, receiveShadow: false });
 }
 
 function buildVoxelBoilerFurnace() {
   const g = new VoxelGrid();
-  const s1 = 0xa89b90;
-  const s2 = 0x918378;
-  const s3 = 0xb8aa9e;
-  const darkBrick = 0x5c4d44;
-  const fireBright = 0xffcf40;
-  const fireOrange = 0xff6212;
-  const fireRed = 0xd9320a;
-
+  const s1 = 0xa89b90, s2 = 0x918378, s3 = 0xb8aa9e, darkBrick = 0x5c4d44;
+  const fireBright = 0xffcf40, fireOrange = 0xff6212, fireRed = 0xd9320a;
   const pickStone = (x, y, z) => {
     const h = Math.abs(x * 7 + y * 13 + z * 5) % 4;
     return h === 0 ? s3 : h === 1 ? s1 : h === 2 ? s2 : 0x9c8e82;
   };
-
   for (let x = -7; x <= 7; x++) {
     for (let z = -8; z <= 8; z++) {
       g.set(x, 0, z, pickStone(x, 0, z));
       if (x >= -6 && z >= -7 && z <= 7) g.set(x, 1, z, pickStone(x, 1, z));
     }
   }
-
   for (let y = 2; y <= 14; y++) {
     for (let x = -5; x <= 6; x++) {
       for (let z = -6; z <= 6; z++) {
@@ -162,22 +90,15 @@ function buildVoxelBoilerFurnace() {
       }
     }
   }
-
   for (let x = -6; x <= 6; x++) {
-    for (let z = -7; z <= 7; z++) {
-      g.set(x, 15, z, pickStone(x, 15, z));
-    }
+    for (let z = -7; z <= 7; z++) g.set(x, 15, z, pickStone(x, 15, z));
   }
-
   for (let y = 16; y <= 40; y++) {
     const shrink = y < 22 ? 1 : y < 28 ? 2 : 3;
     for (let x = -5 + shrink; x <= 6; x++) {
-      for (let z = -6 + shrink; z <= 6 - shrink; z++) {
-        g.set(x, y, z, pickStone(x, y, z));
-      }
+      for (let z = -6 + shrink; z <= 6 - shrink; z++) g.set(x, y, z, pickStone(x, y, z));
     }
   }
-
   for (let x = -3; x <= 0; x++) {
     for (let z = -2; z <= 2; z++) {
       g.set(x, 2, z, fireRed, true);
@@ -187,30 +108,18 @@ function buildVoxelBoilerFurnace() {
   g.box(-2, 4, -1, 0, 5, 1, fireOrange, true);
   g.box(-1, 4, -1, 0, 6, 1, fireBright, true);
   g.set(-1, 7, 0, fireBright, true);
-
-  return g.compile({
-    voxelSize: 0.155,
-    roughness: 0.88,
-    jitter: 0.055,
-    emissiveBoost: 1.9,
-  });
+  return g.compile({ voxelSize: 0.155, roughness: 0.88, jitter: 0.055, emissiveBoost: 1.9 });
 }
 
 function buildVoxelPagoda() {
   const g = new VoxelGrid();
-  const roof = 0x2b263d;
-  const roofEdge = 0x453b59;
-  const wood = 0x7a2b1c;
-  const glow = 0xffc864;
-
+  const roof = 0x2b263d, roofEdge = 0x453b59, wood = 0x7a2b1c, glow = 0xffc864;
   for (let tier = 0; tier < 3; tier++) {
     const baseY = tier * 9;
     const halfW = 7 - tier;
     g.box(-halfW + 2, baseY + 1, -halfW + 2, halfW - 2, baseY + 6, halfW - 2, glow, true);
     for (const sx of [-halfW + 2, halfW - 2]) {
-      for (const sz of [-halfW + 2, halfW - 2]) {
-        g.box(sx, baseY + 1, sz, sx, baseY + 6, sz, wood);
-      }
+      for (const sz of [-halfW + 2, halfW - 2]) g.box(sx, baseY + 1, sz, sx, baseY + 6, sz, wood);
     }
     const rw = halfW + 2;
     g.box(-rw, baseY + 7, -rw, rw, baseY + 7, rw, roof);
@@ -224,30 +133,6 @@ function buildVoxelPagoda() {
   }
   g.box(0, 27, 0, 0, 34, 0, 0xffcc52, true);
   return g.compile({ voxelSize: 0.34, emissiveBoost: 1.4, castShadow: false, receiveShadow: false });
-}
-
-function buildVoxelManekiNeko() {
-  const g = new VoxelGrid();
-  const white = 0xfff8f0;
-  const red = 0xd93026;
-  const gold = 0xffd23f;
-  const eye = 0x221612;
-  const pink = 0xffa6be;
-
-  g.box(-3, 0, -2, 3, 5, 2, white);
-  g.box(-4, 0, -1, 4, 4, 2, white);
-  g.box(-3, 5, -2, 3, 5, 3, red);
-  g.box(-1, 4, 3, 1, 5, 3, gold, true);
-  g.box(-3, 6, -2, 3, 10, 2, white);
-  g.box(-4, 7, -1, 4, 9, 2, white);
-  g.box(-3, 11, -1, -2, 12, 1, white);
-  g.set(-2, 11, 1, red);
-  g.box(2, 11, -1, 3, 12, 1, white);
-  g.set(2, 11, 1, red);
-  g.set(-2, 8, 3, eye); g.set(2, 8, 3, eye);
-  g.set(0, 7, 3, pink);
-  g.box(4, 5, 1, 5, 9, 2, white);
-  return g.compile({ voxelSize: 0.048, emissiveBoost: 1.35 });
 }
 
 function buildVoxelYuzuFloater() {
@@ -270,13 +155,7 @@ function buildVoxelSteamPuff() {
     roughness: 1.0,
     depthWrite: false,
   });
-  const cubes = [
-    [0, 0, 0, 0.36],
-    [0.2, 0.16, 0.08, 0.28],
-    [-0.18, 0.18, -0.06, 0.26],
-    [0.04, 0.34, 0.02, 0.22],
-  ];
-  for (const [x, y, z, s] of cubes) {
+  for (const [x, y, z, s] of [[0, 0, 0, 0.36], [0.2, 0.16, 0.08, 0.28], [-0.18, 0.18, -0.06, 0.26], [0.04, 0.34, 0.02, 0.22]]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat);
     m.position.set(x, y, z);
     group.add(m);
@@ -299,8 +178,36 @@ export function buildBathhouseScene(scene) {
   tex.woodFloorMap.repeat.set(11, 12);
   tex.woodFloorRoughness.repeat.set(11, 12);
 
+  // Additional Floor Skin Textures (Redwood & Japanese Hot-Spring Stone!)
+  const redwoodFloorMap = createPixelTexture('redwoodFloorMap', 64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#5e1f14';
+    ctx.fillRect(0, 0, w, h);
+    const cols = ['#6b2416', '#591c11', '#75291a', '#4f180f'];
+    for (let row = 0; row < 4; row++) {
+      const y = row * 16;
+      ctx.fillStyle = cols[row % cols.length];
+      ctx.fillRect(0, y, w, 15);
+      ctx.fillStyle = '#2b0b06';
+      ctx.fillRect(0, y + 15, w, 1);
+      ctx.fillRect((row * 19 + 11) % w, y, 1, 15);
+    }
+  }, 11, 12, true);
+
+  const stoneFloorMap = createPixelTexture('stoneFloorMap', 64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#5c5852';
+    ctx.fillRect(0, 0, w, h);
+    const cols = ['#6e6961', '#635e57', '#787269', '#5a554f'];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = cols[(r * 3 + c) % cols.length];
+        ctx.fillRect(c * 16 + 1, r * 16 + 1, 14, 14);
+      }
+    }
+  }, 11, 12, true);
+
   const colliders = [];
   const interactables = [];
+  const placedDecorItems = []; // { uid, defId, group, collider, proxy, tub?, pawPivot? }
   const animated = {
     lanternLights: [],
     lanternMeshes: [],
@@ -315,11 +222,17 @@ export function buildBathhouseScene(scene) {
     bubbles: [],
     puddles: [],
     riverStrips: [],
+    extraPaws: [],
   };
   let weatherMode = 'clear';
   let boilerCloggedVisual = false;
+  let currentShopStage = 1;
 
-  const addCollider = (minX, maxX, minZ, maxZ) => colliders.push({ minX, maxX, minZ, maxZ });
+  const addCollider = (minX, maxX, minZ, maxZ, tag = 'static') => {
+    const c = { minX, maxX, minZ, maxZ, tag };
+    colliders.push(c);
+    return c;
+  };
 
   const woodFloorBump = createPixelTexture('woodFloorBump', 64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#c8c8c8';
@@ -328,10 +241,6 @@ export function buildBathhouseScene(scene) {
       const y = row * 16;
       ctx.fillStyle = '#e0e0e0';
       ctx.fillRect(0, y + 1, w, 13);
-      for (let gx = 0; gx < w; gx += 4) {
-        ctx.fillStyle = (gx + row * 5) % 8 === 0 ? '#f0f0f0' : '#cccccc';
-        ctx.fillRect(gx, y + 3 + ((gx + row * 3) % 8), 4, 2);
-      }
       ctx.fillStyle = '#181818';
       ctx.fillRect(0, y + 15, w, 1);
       ctx.fillRect((row * 19 + 11) % w, y, 1, 15);
@@ -340,13 +249,10 @@ export function buildBathhouseScene(scene) {
 
   // --- 100% ALL-WARM SOFT ATMOSPHERIC LIGHTING RIG ---
   scene.background = new THREE.Color(0x16142e);
-  scene.fog = new THREE.FogExp2(0x28130a, 0.0135);
+  scene.fog = new THREE.FogExp2(0x28130a, 0.013);
 
-  const ambientWarm = new THREE.AmbientLight(0xff9234, 0.5);
-  scene.add(ambientWarm);
-
-  const hemiLight = new THREE.HemisphereLight(0xffb554, 0x732d0d, 1.05);
-  scene.add(hemiLight);
+  scene.add(new THREE.AmbientLight(0xff9234, 0.5));
+  scene.add(new THREE.HemisphereLight(0xffb554, 0x732d0d, 1.05));
 
   const warmRimDir = new THREE.DirectionalLight(0xff963d, 0.45);
   warmRimDir.position.set(-12, 16, -24);
@@ -357,15 +263,15 @@ export function buildBathhouseScene(scene) {
   warmShadowLight.castShadow = true;
   warmShadowLight.shadow.mapSize.set(2048, 2048);
   warmShadowLight.shadow.camera.near = 1;
-  warmShadowLight.shadow.camera.far = 36;
-  warmShadowLight.shadow.camera.left = -13;
-  warmShadowLight.shadow.camera.right = 13;
-  warmShadowLight.shadow.camera.top = 13;
-  warmShadowLight.shadow.camera.bottom = -13;
+  warmShadowLight.shadow.camera.far = 40;
+  warmShadowLight.shadow.camera.left = -18;
+  warmShadowLight.shadow.camera.right = 14;
+  warmShadowLight.shadow.camera.top = 14;
+  warmShadowLight.shadow.camera.bottom = -14;
   warmShadowLight.shadow.bias = -0.0008;
   scene.add(warmShadowLight);
 
-  // Warm twilight twinkling voxel stars outside
+  // Twinkling twilight stars
   const starGroup = new THREE.Group();
   const starWarmMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.45, 0.85), toneMapped: false });
   const starSoftMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.25, 1.05), toneMapped: false });
@@ -375,11 +281,7 @@ export function buildBathhouseScene(scene) {
     const r = 48;
     const s = 0.14 + Math.random() * 0.18;
     const star = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), i % 2 === 0 ? starWarmMat : starSoftMat);
-    star.position.set(
-      Math.cos(theta) * Math.cos(phi) * r,
-      Math.sin(phi) * r + 2,
-      Math.sin(theta) * Math.cos(phi) * r
-    );
+    star.position.set(Math.cos(theta) * Math.cos(phi) * r, Math.sin(phi) * r + 2, Math.sin(theta) * Math.cos(phi) * r);
     starGroup.add(star);
   }
   scene.add(starGroup);
@@ -401,23 +303,22 @@ export function buildBathhouseScene(scene) {
     metalness: 0.02,
   });
 
-  // --- GRAND SPACIOUS BATHHOUSE FLOOR (18.8m x 19.6m, x: -9.4..+9.4, z: -10.8..+8.8) ---
+  // --- MAIN BATHHOUSE FLOOR (Raycastable for DIY Placement!) ---
   const floor = createBox(19.0, 0.4, 19.8, floorMat, 0, -0.2, -1.0, { receiveShadow: true });
+  floor.userData.surfaceType = 'floor';
   scene.add(floor);
 
-  // Outer perimeter wall colliders (ZERO interior pillars blocking the floor!)
-  addCollider(-10.0, -9.0, -11.4, 9.2);  // West scenic wall
-  addCollider(9.0, 10.0, -11.4, 9.2);    // East wall
-  addCollider(-9.5, 9.5, 8.2, 9.2);      // South back wall
-  addCollider(-9.5, -2.7, -11.3, -10.4); // North wall left of portal
-  addCollider(2.7, 9.5, -11.3, -10.4);   // North wall right of portal
-  addCollider(-2.8, 2.8, -15.6, -14.8);  // Bridge overlook limit
+  const westWallCollider = addCollider(-10.0, -9.0, -11.4, 9.2, 'westWall');
+  addCollider(9.0, 10.0, -11.4, 9.2);
+  addCollider(-9.5, 9.5, 8.2, 9.2);
+  addCollider(-9.5, -2.7, -11.3, -10.4);
+  addCollider(2.7, 9.5, -11.3, -10.4);
+  addCollider(-2.8, 2.8, -15.6, -14.8);
 
-  // --- EXQUISITE PERIMETER-ONLY VOXEL ARCHITECTURE (100% OPEN UNOBSTRUCTED HALL!) ---
+  // --- PERIMETER VOXEL ARCHITECTURE (Clean Open Hall ready for DIY!) ---
   const hallGroup = new THREE.Group();
   scene.add(hallGroup);
 
-  // Only clean perimeter corner & portal pillars — ALL obstructing middle pillars removed!
   const thickPillarTemplate = buildDetailedVermilionPillar(6.4, true);
   const slimPillarTemplate = buildDetailedVermilionPillar(6.4, false);
   const perimeterPillars = [
@@ -432,62 +333,44 @@ export function buildBathhouseScene(scene) {
     hallGroup.add(p);
   }
 
-  // 3D Recessed Shoji Lattice Perimeter Walls
+  // Shoji perimeter walls (tracked so Wall Skins can tint their glowing paper live!)
+  const shojiWallGroups = [];
   const shoji60 = buildDetailedShojiWall(6.2, 3.85);
   const shoji64 = buildDetailedShojiWall(6.4, 3.85);
-
   const placeWall = (tpl, x, z, rotY = 0) => {
     const w = tpl.clone();
     w.position.set(x, 0, z);
     w.rotation.y = rotY;
     hallGroup.add(w);
+    shojiWallGroups.push(w);
   };
-  // North facade flanks (wide 5.5m central bridge entrance portal!)
   placeWall(shoji60, -5.9, -10.75, 0);
   placeWall(shoji60, 5.9, -10.75, 0);
   const entryArch = buildEntranceArchBeam();
   entryArch.position.set(0, 3.25, -10.62);
   hallGroup.add(entryArch);
 
-  // East wall
   placeWall(shoji64, 9.22, -7.5, -Math.PI / 2);
   placeWall(shoji64, 9.22, -1.1, -Math.PI / 2);
   placeWall(shoji64, 9.22, 5.3, -Math.PI / 2);
 
-  // South wall
   placeWall(shoji60, -6.0, 8.6, Math.PI);
   placeWall(shoji60, 0, 8.6, Math.PI);
   placeWall(shoji60, 6.0, 8.6, Math.PI);
 
-  // West Open Scenic Colonnade looking out onto our new FINE-VOXEL Cherry Blossom Trees & Pagoda!
+  // West Open Scenic Colonnade (opens wide into the Stage 4 Outdoor Cherry Blossom Terrace!)
   const westColonnade = buildDetailedOpenColonnade(19.0);
   westColonnade.position.set(-9.18, 0, -1.0);
   hallGroup.add(westColonnade);
 
-  // Second-Floor Ornate Mezzanine Gallery ringing the spacious 18.8m x 19.6m grand hall!
+  // Second-Floor Gallery & Ceiling Rafters
   const balWide = buildDetailedBalcony(17.6);
   const balLong = buildDetailedBalcony(18.2);
+  const bNorth = balWide.clone(); bNorth.position.set(0, 3.7, -9.9); hallGroup.add(bNorth);
+  const bSouth = balWide.clone(); bSouth.position.set(0, 3.7, 7.8); bSouth.rotation.y = Math.PI; hallGroup.add(bSouth);
+  const bWest = balLong.clone(); bWest.position.set(-8.35, 3.7, -1.0); bWest.rotation.y = Math.PI / 2; hallGroup.add(bWest);
+  const bEast = balLong.clone(); bEast.position.set(8.35, 3.7, -1.0); bEast.rotation.y = -Math.PI / 2; hallGroup.add(bEast);
 
-  const bNorth = balWide.clone();
-  bNorth.position.set(0, 3.7, -9.9);
-  hallGroup.add(bNorth);
-
-  const bSouth = balWide.clone();
-  bSouth.position.set(0, 3.7, 7.8);
-  bSouth.rotation.y = Math.PI;
-  hallGroup.add(bSouth);
-
-  const bWest = balLong.clone();
-  bWest.position.set(-8.35, 3.7, -1.0);
-  bWest.rotation.y = Math.PI / 2;
-  hallGroup.add(bWest);
-
-  const bEast = balLong.clone();
-  bEast.position.set(8.35, 3.7, -1.0);
-  bEast.rotation.y = -Math.PI / 2;
-  hallGroup.add(bEast);
-
-  // Warm glowing upper gallery 3D shoji corridor walls
   const upperWall = buildDetailedShojiWall(6.4, 2.35);
   for (const [ux, uz, rot] of [
     [-6.0, -10.85, 0], [0, -10.85, 0], [6.0, -10.85, 0],
@@ -499,9 +382,9 @@ export function buildBathhouseScene(scene) {
     uw.position.set(ux, 3.95, uz);
     uw.rotation.y = rot;
     hallGroup.add(uw);
+    shojiWallGroups.push(uw);
   }
 
-  // Coffered timber ceiling rafters spanning the entire grand hall
   hallGroup.add(createBox(19.8, 0.3, 20.6, darkTimberMat, 0, 6.45, -1.0));
   for (let rz = -9.6; rz <= 7.8; rz += 1.9) {
     hallGroup.add(createBox(18.6, 0.3, 0.24, darkTimberMat, 0, 6.1, rz));
@@ -510,19 +393,36 @@ export function buildBathhouseScene(scene) {
     hallGroup.add(createBox(0.26, 0.24, 19.2, darkTimberMat, rx, 6.24, -1.0));
   }
 
-  // --- SPACIOUS ENTRY FOYER (玄关迎宾大厅: z = -10.8 .. -4.2, generous welcoming buffer before bath tubs!) ---
-  const welcomeCarpet = buildEntryWelcomeCarpet(6.0);
-  welcomeCarpet.position.set(0, 0.005, -7.4);
-  hallGroup.add(welcomeCarpet);
+  // --- STAGE 4 PHYSICAL EXPANSION: OUTDOOR STARRY CHERRY-BLOSSOM GARDEN TERRACE! ---
+  const terraceGroup = new THREE.Group();
+  terraceGroup.visible = false;
+  scene.add(terraceGroup);
 
-  // Left foyer waiting bench + glowing palace floor lantern!
-  const foyerBench = buildFoyerWaitingSet();
-  foyerBench.position.set(-5.8, 0, -7.8);
-  foyerBench.rotation.y = Math.PI / 5;
-  hallGroup.add(foyerBench);
-  addCollider(-7.5, -4.0, -8.8, -6.8);
+  const terraceFloor = createBox(6.8, 0.36, 15.6, floorMat, -12.8, -0.2, -0.6, { receiveShadow: true });
+  terraceFloor.userData.surfaceType = 'terrace';
+  terraceGroup.add(terraceFloor);
+  // Low carved outdoor veranda railings around outer 3 edges of the terrace
+  const railMat = darkTimberMat;
+  terraceGroup.add(createBox(0.24, 0.78, 15.6, railMat, -16.1, 0.39, -0.6));
+  terraceGroup.add(createBox(6.8, 0.78, 0.24, railMat, -12.8, 0.39, -8.3));
+  terraceGroup.add(createBox(6.8, 0.78, 0.24, railMat, -12.8, 0.39, 7.1));
+  // Glowing veranda deck lanterns on corners
+  for (const [lx, lz] of [[-15.8, -8.0], [-15.8, 6.8], [-15.8, -0.6]]) {
+    const lpost = buildVoxelLantern(0.62);
+    lpost.position.set(lx, 0.75, lz);
+    terraceGroup.add(lpost);
+    const halo = createSoftGlowHalo(2.2, 0.4, 0xffaa44);
+    halo.position.set(lx, 1.05, lz);
+    terraceGroup.add(halo);
+    animated.glowHalos.push({ sprite: halo, baseOpacity: 0.4, phase: Math.random() * 6 });
+  }
+  const terraceLight = new THREE.PointLight(0xff9436, 5.8, 15, 1.3);
+  terraceLight.position.set(-12.8, 3.0, -0.6);
+  terraceGroup.add(terraceLight);
 
-  // --- Hanging Voxel Lanterns + Silky Dual-Layer Soft Warm Halos ---
+  const terraceColliders = [];
+
+  // --- Hanging Lanterns & Stage 3 Festoon Upgrade ---
   const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 5.6, parent = scene) => {
     const g = buildVoxelLantern(scale);
     g.position.set(x, y, z);
@@ -547,57 +447,90 @@ export function buildBathhouseScene(scene) {
     }
   };
 
-  // Foyer entrance lanterns
   addHangingLantern(-1.75, 2.7, -10.2, 0.95, true, 5.2);
   addHangingLantern(1.75, 2.7, -10.2, 0.95, false);
   addHangingLantern(0, 4.0, -7.0, 1.32, true, 6.4);
-  // Main bath hall warm lantern grid
   addHangingLantern(-5.2, 3.8, 2.6, 1.2, true, 6.2);
   addHangingLantern(-3.0, 3.9, -1.8, 1.3, true, 6.4);
   addHangingLantern(5.2, 3.8, 2.2, 1.18, true, 5.8);
   addHangingLantern(1.5, 4.0, 5.2, 1.12, true, 5.6);
-  addHangingLantern(5.4, 3.6, -4.6, 0.95, false);
 
-  // Very subtle sparse warm dust specks drifting high near ceiling lanterns (eye-level stays crystal clear!)
-  const moteMat = new THREE.MeshBasicMaterial({
-    color: 0xffd088,
-    transparent: true,
-    opacity: 0.34,
-  });
+  // Stage 3 Extra Festive Lanterns Group
+  const stage3DecorGroup = new THREE.Group();
+  stage3DecorGroup.visible = false;
+  scene.add(stage3DecorGroup);
+  addHangingLantern(-5.6, 3.6, -6.4, 1.08, false, 0, stage3DecorGroup);
+  addHangingLantern(5.2, 3.6, -6.4, 1.08, false, 0, stage3DecorGroup);
+  addHangingLantern(-0.4, 3.9, 2.6, 1.25, false, 0, stage3DecorGroup);
+  addHangingLantern(-5.2, 3.7, 6.0, 1.02, false, 0, stage3DecorGroup);
+
+  const setShopStage = (stage) => {
+    currentShopStage = stage;
+    stage3DecorGroup.visible = stage >= 3;
+    const openTerrace = stage >= 4;
+    terraceGroup.visible = openTerrace;
+    westColonnade.visible = !openTerrace;
+
+    // Remove previous terrace colliders
+    while (terraceColliders.length > 0) {
+      const tc = terraceColliders.pop();
+      const idx = colliders.indexOf(tc);
+      if (idx >= 0) colliders.splice(idx, 1);
+    }
+
+    if (openTerrace) {
+      // Shift West boundary outward to the Outdoor Cherry Blossom Terrace rails!
+      westWallCollider.minX = -16.6;
+      westWallCollider.maxX = -15.8;
+      terraceColliders.push(addCollider(-16.4, -9.2, -9.0, -8.1, 'terrace'));
+      terraceColliders.push(addCollider(-16.4, -9.2, 6.9, 7.8, 'terrace'));
+    } else {
+      westWallCollider.minX = -10.0;
+      westWallCollider.maxX = -9.0;
+    }
+  };
+
+  // Floor & Wall Live Skin Switching!
+  const applyFloorSkin = (skinId) => {
+    if (skinId === 'redwood') {
+      floorMat.map = redwoodFloorMap;
+      floorMat.roughness = 0.54;
+    } else if (skinId === 'stone') {
+      floorMat.map = stoneFloorMap;
+      floorMat.roughness = 0.72;
+    } else {
+      floorMat.map = tex.woodFloorMap;
+      floorMat.roughness = 0.65;
+    }
+    floorMat.needsUpdate = true;
+  };
+
+  const applyWallSkin = (skinId) => {
+    const tintHex = skinId === 'sakura' ? 0xffb8d4 : skinId === 'gold' ? 0xffd268 : 0xffffff;
+    for (const grp of shojiWallGroups) {
+      grp.traverse((child) => {
+        if (child.isMesh && child.material && child.material.isMeshBasicMaterial) {
+          child.material.color.setHex(tintHex);
+        }
+      });
+    }
+  };
+
+  // Sparse subtle warm dust motes high near ceiling
+  const moteMat = new THREE.MeshBasicMaterial({ color: 0xffd088, transparent: true, opacity: 0.34 });
   for (let i = 0; i < 14; i++) {
     const s = 0.026 + Math.random() * 0.022;
-    const mote = createBox(
-      s,
-      s,
-      s,
-      moteMat,
-      (Math.random() - 0.5) * 15.0,
-      2.6 + Math.random() * 2.6,
-      -8.5 + Math.random() * 15.0
-    );
+    const mote = createBox(s, s, s, moteMat, (Math.random() - 0.5) * 15.0, 2.6 + Math.random() * 2.6, -8.5 + Math.random() * 15.0);
     scene.add(mote);
-    animated.warmMotes.push({
-      mesh: mote,
-      baseX: mote.position.x,
-      baseZ: mote.position.z,
-      speedY: 0.08 + Math.random() * 0.1,
-      phase: Math.random() * 6.28,
-    });
+    animated.warmMotes.push({ mesh: mote, baseX: mote.position.x, baseZ: mote.position.z, speedY: 0.08 + Math.random() * 0.1, phase: Math.random() * 6.28 });
   }
 
-  // --- Outside World: Extended Vermilion Bridge, Fine-Voxel Cherry Blossom Trees & Pagoda ---
+  // --- Outside World: River, Vermilion Arched Bridge, Fine Sakura Trees, Pagoda & Rain ---
   const outsideGroup = new THREE.Group();
   scene.add(outsideGroup);
 
-  const riverMat = new THREE.MeshPhysicalMaterial({
-    color: 0x1b2447,
-    emissive: 0x1a152e,
-    emissiveIntensity: 0.45,
-    roughness: 0.22,
-    metalness: 0.2,
-    clearcoat: 0.8,
-  });
-  outsideGroup.add(createBox(64, 0.3, 34, riverMat, 0, -1.25, -24));
+  const riverMat = new THREE.MeshPhysicalMaterial({ color: 0x1b2447, emissive: 0x1a152e, emissiveIntensity: 0.45, roughness: 0.22, metalness: 0.2, clearcoat: 0.8 });
+  outsideGroup.add(createBox(68, 0.3, 36, riverMat, -2, -1.25, -24));
 
   for (let i = 0; i < 20; i++) {
     const strip = createBox(
@@ -613,20 +546,20 @@ export function buildBathhouseScene(scene) {
     animated.riverStrips.push({ mesh: strip, baseX: strip.position.x, phase: Math.random() * 6.28 });
   }
 
-  // Sculpted Vermilion Arched Bridge starting cleanly at z = -10.8!
   outsideGroup.add(buildDetailedBridge(-10.8));
 
   const bridgeLight = new THREE.PointLight(0xff8e2b, 8.0, 20, 1.3);
   bridgeLight.position.set(0, 2.5, -14.8);
   scene.add(bridgeLight);
 
-  // HIGH-DETAIL FINE-VOXEL CHERRY BLOSSOM TREES! (built once and instanced cleanly!)
+  // Fine-Voxel Cherry Blossom Trees positioned neatly framing bridge & the Stage 4 Outdoor Terrace!
   const fineSakuraTemplate = buildFineSakuraTree();
   const treePositions = [
     [-6.6, -0.7, -14.8, 1.08, 0.2],
     [6.6, -0.7, -15.2, 1.02, -0.7],
-    [-12.6, -0.5, -3.5, 1.22, 1.1],
-    [-12.4, -0.5, 4.2, 1.12, 2.3],
+    [-18.8, -0.5, -4.5, 1.25, 1.1],
+    [-18.5, -0.5, 4.4, 1.18, 2.3],
+    [-12.6, -0.5, -11.4, 1.1, 0.5],
     [-6.4, -0.7, -23.8, 1.28, -1.4],
     [7.4, -0.7, -23.2, 1.18, 0.8],
   ];
@@ -638,46 +571,23 @@ export function buildBathhouseScene(scene) {
     outsideGroup.add(tree);
   }
 
-  // Keep falling cherry blossom petals strictly OUTSIDE around the bridge & river
   const petalMat = new THREE.MeshBasicMaterial({ color: 0xffb3d1, transparent: true, opacity: 0.85 });
-  for (let i = 0; i < 28; i++) {
-    const petal = createBox(
-      0.09,
-      0.035,
-      0.09,
-      petalMat,
-      (Math.random() - 0.5) * 22,
-      1 + Math.random() * 5.8,
-      -12.5 - Math.random() * 13
-    );
+  for (let i = 0; i < 32; i++) {
+    const petal = createBox(0.09, 0.035, 0.09, petalMat, -4 + (Math.random() - 0.5) * 24, 1 + Math.random() * 5.8, -12.5 - Math.random() * 13);
     scene.add(petal);
-    animated.petals.push({
-      mesh: petal,
-      speedY: 0.24 + Math.random() * 0.2,
-      driftX: 0.22 + Math.random() * 0.25,
-      phase: Math.random() * 6.28,
-    });
+    animated.petals.push({ mesh: petal, speedY: 0.24 + Math.random() * 0.2, driftX: 0.22 + Math.random() * 0.25, phase: Math.random() * 6.28 });
   }
 
   const pagoda = buildVoxelPagoda();
-  pagoda.position.set(-12.8, -0.8, -26.0);
+  pagoda.position.set(-14.5, -0.8, -26.0);
   outsideGroup.add(pagoda);
 
-  // Dynamic Voxel Rain System (visible outside during 🌧️ 暴雨雷电夜!)
   const rainGroup = new THREE.Group();
   rainGroup.visible = false;
   outsideGroup.add(rainGroup);
   const rainMat = new THREE.MeshBasicMaterial({ color: 0x99d6ff, transparent: true, opacity: 0.55 });
   for (let i = 0; i < 85; i++) {
-    const drop = createBox(
-      0.04,
-      0.55,
-      0.04,
-      rainMat,
-      (Math.random() - 0.5) * 26,
-      Math.random() * 9.0,
-      -11.5 - Math.random() * 14
-    );
+    const drop = createBox(0.04, 0.55, 0.04, rainMat, (Math.random() - 0.5) * 28, Math.random() * 9.0, -11.5 - Math.random() * 14);
     rainGroup.add(drop);
     animated.rainDrops.push({ mesh: drop, speed: 9.5 + Math.random() * 3.5 });
   }
@@ -686,12 +596,12 @@ export function buildBathhouseScene(scene) {
     rainGroup.visible = mode === 'rain';
   };
 
-  // --- SPACIOUS BATH TUB ZONE (3 Starter Tubs + 1 Unlockable 4th Luxury Gold-Trimmed Tub!) ---
+  // --- BATH TUB FACTORY (Used for 2 Starter Tubs AND Player-Placed Custom DIY Tubs!) ---
   const tubs = [];
-  const createBathTub = ({ id, name, x, z, w, d, isCold = false, isLuxury = false, initialHerb = 'yuzu', unlocked = true }) => {
+  const createBathTub = ({ id, name, x, z, rotY = 0, w = 3.3, d = 2.7, isCold = false, isHerb = false, isLuxury = false, initialHerb = 'yuzu', isCustom = false }) => {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    g.visible = unlocked;
+    g.rotation.y = rotY;
     scene.add(g);
 
     g.add(buildDetailedHinokiTub(w, d, isCold, isLuxury));
@@ -712,57 +622,41 @@ export function buildBathhouseScene(scene) {
     waterMesh.position.set(0, 0.55, 0);
     g.add(waterMesh);
 
-    const waterLight = new THREE.PointLight(
-      isCold ? 0x66dec8 : style.color,
-      unlocked ? (isCold ? 1.1 : 3.2) : 0,
-      isCold ? 3.2 : 5.8,
-      1.6
-    );
+    const waterLight = new THREE.PointLight(isCold ? 0x66dec8 : style.color, isCold ? 1.1 : 3.2, isCold ? 3.2 : 5.8, 1.6);
     waterLight.position.set(0, 1.0, 0);
     g.add(waterLight);
 
     const floaters = [];
     for (let i = 0; i < 6; i++) {
       const f = buildVoxelYuzuFloater();
-      f.position.set(
-        (Math.random() - 0.5) * (w - 1.15),
-        0.56,
-        (Math.random() - 0.5) * (d - 1.05)
-      );
+      f.position.set((Math.random() - 0.5) * (w - 1.15), 0.56, (Math.random() - 0.5) * (d - 1.05));
       f.userData = { phase: Math.random() * 6.28, baseScale: 0.85 + Math.random() * 0.3 };
       g.add(f);
       floaters.push(f);
     }
 
     const tubSteam = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       const puff = buildVoxelSteamPuff();
-      puff.position.set(
-        (Math.random() - 0.5) * (w - 0.9),
-        0.78 + Math.random() * 1.9,
-        (Math.random() - 0.5) * (d - 0.9)
-      );
+      puff.position.set((Math.random() - 0.5) * (w - 0.9), 0.78 + Math.random() * 1.9, (Math.random() - 0.5) * (d - 0.9));
       g.add(puff);
-      const entry = {
-        mesh: puff,
-        baseY: 0.72,
-        maxY: 2.8,
-        speed: 0.34 + Math.random() * 0.24,
-        phase: Math.random() * 6.28,
-        isCold,
-      };
+      const entry = { mesh: puff, baseY: 0.72, maxY: 2.8, speed: 0.34 + Math.random() * 0.24, phase: Math.random() * 6.28, isCold };
       tubSteam.push(entry);
       animated.steamCubes.push(entry);
     }
 
-    const hitProxy = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.16, 1.25, d + 0.16),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
+    const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 1.25, d + 0.16), new THREE.MeshBasicMaterial({ visible: false }));
     hitProxy.position.set(0, 0.62, 0);
     g.add(hitProxy);
 
-    addCollider(x - w / 2 - 0.12, x + w / 2 + 0.12, z - d / 2 - 0.12, z + d / 2 + 0.12);
+    const rot90 = Math.abs(Math.round(rotY / (Math.PI / 2))) % 2 === 1;
+    const effW = rot90 ? d : w;
+    const effD = rot90 ? w : d;
+    const collider = addCollider(x - effW / 2 - 0.1, x + effW / 2 + 0.1, z - effD / 2 - 0.1, z + effD / 2 + 0.1, isCustom ? 'custom' : 'tub');
+
+    // Compute accessible entryPoint facing toward the central aisle (x=0)
+    const entryDirX = x <= 0 ? 1 : -1;
+    const entryPoint = new THREE.Vector3(x + entryDirX * (effW / 2 + 0.72), 0, z);
 
     const tub = {
       id,
@@ -770,13 +664,16 @@ export function buildBathhouseScene(scene) {
       group: g,
       x,
       z,
-      w,
-      d,
+      w: effW,
+      d: effD,
       isCold,
+      isHerb,
       isLuxury,
-      unlocked,
+      isCustom,
+      unlocked: true,
       herb: isCold ? 'cold' : initialHerb,
       dirty: false,
+      muddyBoss: false,
       scrubProgress: 0,
       occupant: null,
       waterMesh,
@@ -784,49 +681,19 @@ export function buildBathhouseScene(scene) {
       waterLight,
       floaters,
       tubSteam,
-      entryPoint: new THREE.Vector3(x + w / 2 + 0.78, 0, z),
+      entryPoint,
       soakPoint: new THREE.Vector3(x, 0.14, z),
       hitProxy,
+      collider,
     };
 
-    if (unlocked) {
-      interactables.push({ mesh: hitProxy, type: 'tub', id, data: tub });
-    }
+    const inter = { mesh: hitProxy, type: 'tub', id, data: tub };
+    interactables.push(inter);
+    tub._interactable = inter;
     tubs.push(tub);
+    applyTubVisual(tub);
     return tub;
   };
-
-  createBathTub({ id: 'tub1', name: '1号木汤池', x: -5.6, z: 2.8, w: 3.4, d: 2.7, isCold: false, initialHerb: 'yuzu', unlocked: true });
-  createBathTub({ id: 'tub2', name: '2号药草池', x: -5.6, z: -1.6, w: 3.4, d: 2.7, isCold: false, initialHerb: 'mugwort', unlocked: true });
-  createBathTub({ id: 'tub3', name: '3号清凉冷泉池', x: -0.6, z: -1.6, w: 3.2, d: 2.6, isCold: true, initialHerb: 'cold', unlocked: true });
-
-  // 4th Luxury Tub spot: starts as a tidy Tatami Rest Lounge & transforms into a Gold-Rimmed Tub on upgrade!
-  const luxuryTub = createBathTub({
-    id: 'tub4',
-    name: '4号豪华金边大池',
-    x: -0.6,
-    z: 2.8,
-    w: 3.4,
-    d: 2.7,
-    isCold: false,
-    isLuxury: true,
-    initialHerb: 'sakura',
-    unlocked: false,
-  });
-
-  const expansionPlaceholder = buildExpansionSitePlaceholder();
-  expansionPlaceholder.position.set(-0.6, 0, 2.8);
-  scene.add(expansionPlaceholder);
-
-  // Wooden bath stools & pouring buckets tucked neatly beside the tubs
-  const props1 = buildBathDeckProps();
-  props1.position.set(-3.4, 0, 4.1);
-  props1.rotation.y = 0.5;
-  scene.add(props1);
-  const props2 = buildBathDeckProps();
-  props2.position.set(-3.5, 0, -0.3);
-  props2.rotation.y = -0.6;
-  scene.add(props2);
 
   const applyTubVisual = (tub) => {
     const key = tub.muddyBoss ? 'muddyBoss' : tub.dirty ? 'dirty' : tub.isCold ? 'cold' : tub.herb;
@@ -835,72 +702,48 @@ export function buildBathhouseScene(scene) {
     tub.waterMat.emissive.setHex(st.emissive);
     tub.waterMat.emissiveIntensity = st.emissiveIntensity;
     tub.waterLight.color.setHex(tub.isCold ? 0x66dec8 : st.color);
-    tub.waterLight.intensity = !tub.unlocked ? 0 : tub.muddyBoss || tub.dirty ? 0.3 : tub.isCold ? 1.1 : 3.2;
+    tub.waterLight.intensity = tub.muddyBoss || tub.dirty ? 0.3 : tub.isCold ? 1.1 : 3.2;
 
     tub.floaters.forEach((f) => {
       f.visible = key === 'yuzu' || key === 'sakura' || key === 'mugwort' || key === 'elixir' || key === 'dirty' || key === 'muddyBoss';
       f.scale.setScalar(key === 'yuzu' ? f.userData.baseScale : 0.65);
     });
   };
-  tubs.forEach(applyTubVisual);
 
-  const unlockLuxuryTub = () => {
-    if (luxuryTub.unlocked) return;
-    luxuryTub.unlocked = true;
-    expansionPlaceholder.visible = false;
-    luxuryTub.group.visible = true;
-    applyTubVisual(luxuryTub);
-    interactables.push({ mesh: luxuryTub.hitProxy, type: 'tub', id: luxuryTub.id, data: luxuryTub });
-    spawnScrubBubbles(luxuryTub.x, 1.1, luxuryTub.z, 0xffe066, 22);
-  };
+  // Barebones Starter: ONLY 2 Core Starter Tubs (rest of hall & foyer wide open for player DIY!)
+  createBathTub({ id: 'tub1', name: '1号木汤池', x: -5.6, z: 2.8, w: 3.4, d: 2.7, isCold: false, initialHerb: 'yuzu' });
+  createBathTub({ id: 'tub2', name: '2号清凉冷泉池', x: -5.6, z: -1.6, w: 3.2, d: 2.6, isCold: true, initialHerb: 'cold' });
 
-  // --- DELUXE BATHHOUSE EXPANSION DECOR GROUP (Visible when upgraded!) ---
-  const deluxeDecorGroup = new THREE.Group();
-  deluxeDecorGroup.visible = false;
-  scene.add(deluxeDecorGroup);
-  const bonsai1 = buildIndoorSakuraBonsai();
-  bonsai1.position.set(-3.2, 0, -9.2);
-  deluxeDecorGroup.add(bonsai1);
-  const bonsai2 = buildIndoorSakuraBonsai();
-  bonsai2.position.set(2.4, 0, -9.2);
-  bonsai2.rotation.y = Math.PI;
-  deluxeDecorGroup.add(bonsai2);
-  addHangingLantern(-0.6, 3.8, 2.8, 1.25, false, 0, deluxeDecorGroup);
-  addHangingLantern(-5.6, 3.6, -6.4, 1.05, false, 0, deluxeDecorGroup);
-  addHangingLantern(5.2, 3.6, -6.4, 1.05, false, 0, deluxeDecorGroup);
-
-  const unlockDeluxeDecor = () => {
-    deluxeDecorGroup.visible = true;
-    spawnScrubBubbles(0, 1.5, -8.8, 0xffa8cc, 24);
-  };
-
-  // --- EXQUISITE RECEPTION COUNTER WITH WAVING MANEKI-NEKO, ABACUS, LEDGER, BELL & COIN BOX ---
+  // --- EXQUISITE RECEPTION COUNTER (With Waving Maneki-Neko + Tabletop Placement Surface!) ---
   const receptionGroup = new THREE.Group();
   receptionGroup.position.set(4.8, 0, -8.2);
   scene.add(receptionGroup);
   receptionGroup.add(buildDetailedCounter(2.55, 1.12, 0.96));
 
+  // Invisible tabletop raycast surface so Daruma/Maneki-Neko can be placed right on the desk!
+  const receptionTop = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.04, 1.12), new THREE.MeshBasicMaterial({ visible: false }));
+  receptionTop.position.set(0, 1.0, 0);
+  receptionTop.userData.surfaceType = 'table';
+  receptionGroup.add(receptionTop);
+
   const coinGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.35, 0.35), toneMapped: false });
 
-  // Detailed front-desk prop suite (carved coin box with stacked koban coins, abacus, ledger + brush, brass bell, sakura vase, desk lamp!)
   const deskProps = buildReceptionDeskProps();
   deskProps.position.set(0, 0.99, 0);
   receptionGroup.add(deskProps);
 
-  // Soft warm glow halo for reception desk lamp
   const recLampHalo = createSoftGlowHalo(1.3, 0.35, 0xffaa44);
   recLampHalo.position.set(-1.05, 1.18, -0.28);
   receptionGroup.add(recLampHalo);
   animated.glowHalos.push({ sprite: recLampHalo, baseOpacity: 0.35, phase: 2.3 });
 
-  // High-detail animated Maneki-Neko sitting on silk cushion waving its beckoning paw!
   const nekoRig = buildAnimatedManekiNeko();
   nekoRig.group.position.set(0.66, 0.99, 0.06);
   nekoRig.group.rotation.y = -0.32;
   receptionGroup.add(nekoRig.group);
   addCollider(3.4, 6.2, -8.9, -7.5);
 
-  // 3D Souvenir Trophy Display Shelf behind the Reception Counter (神明纪念品陈列架!)
+  // 3D Souvenir Trophy Display Shelf behind Reception Counter
   const souvenirShelf = buildSouvenirDisplayShelf();
   souvenirShelf.group.position.set(8.45, 0, -8.2);
   souvenirShelf.group.rotation.y = -Math.PI / 2;
@@ -912,7 +755,7 @@ export function buildBathhouseScene(scene) {
     if (withBurst) spawnScrubBubbles(8.1, 1.4, -8.2, 0xffe066, 14);
   };
 
-  // --- SERVICE COUNTER: HERBAL TOKENS, TOWELS, MATCHA, DANGO & APOTHECARY CABINET (East wall x: 7.75, z: 2.8) ---
+  // --- SERVICE COUNTER (4 Herbal Slots, Towels, Milk, Dango, Matcha) ---
   const serviceGroup = new THREE.Group();
   serviceGroup.position.set(7.75, 0, 2.8);
   scene.add(serviceGroup);
@@ -937,52 +780,30 @@ export function buildBathhouseScene(scene) {
     const sg = new THREE.Group();
     sg.position.set(-0.2, 0.99, zLocal);
     buildVisualFn(sg);
-    const proxy = new THREE.Mesh(
-      new THREE.BoxGeometry(0.98, 0.76, 0.72),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.76, 0.72), new THREE.MeshBasicMaterial({ visible: false }));
     proxy.position.set(0, 0.26, 0);
     sg.add(proxy);
     serviceGroup.add(sg);
-    interactables.push({
-      mesh: proxy,
-      type: skillBrew ? 'brew' : 'pickup',
-      id: itemId,
-      label,
-      data: { itemId, label, skillBrew },
-    });
+    interactables.push({ mesh: proxy, type: skillBrew ? 'brew' : 'pickup', id: itemId, label, data: { itemId, label, skillBrew } });
   };
 
-  // All 4 iconic carved wooden herbal slots (Yellow Yuzu, Green Mugwort, Pink Sakura, Purple-Gold Elixir!)
   addPickupStation(-2.22, 'yuzu', '拿取「柚子药牌」', (sg) => {
-    const m = buildVoxelTokenOnTray(0xffbe0b, 0x48b538);
-    m.rotation.y = -Math.PI / 2;
-    sg.add(m);
+    const m = buildVoxelTokenOnTray(0xffbe0b, 0x48b538); m.rotation.y = -Math.PI / 2; sg.add(m);
   });
   addPickupStation(-1.54, 'mugwort', '拿取「艾草药牌」', (sg) => {
-    const m = buildVoxelTokenOnTray(0x45b846, 0x28782d);
-    m.rotation.y = -Math.PI / 2;
-    sg.add(m);
+    const m = buildVoxelTokenOnTray(0x45b846, 0x28782d); m.rotation.y = -Math.PI / 2; sg.add(m);
   });
   addPickupStation(-0.86, 'sakura', '拿取「樱花药牌」', (sg) => {
-    const m = buildVoxelTokenOnTray(0xff87b8, 0xffe066);
-    m.rotation.y = -Math.PI / 2;
-    sg.add(m);
+    const m = buildVoxelTokenOnTray(0xff87b8, 0xffe066); m.rotation.y = -Math.PI / 2; sg.add(m);
   });
   addPickupStation(-0.14, 'elixir', '按住精准调配「秘制神明汤」', (sg) => {
-    const m = buildVoxelTokenOnTray(0xa95eff, 0xffe066);
-    m.rotation.y = -Math.PI / 2;
-    sg.add(m);
+    const m = buildVoxelTokenOnTray(0xa95eff, 0xffe066); m.rotation.y = -Math.PI / 2; sg.add(m);
   }, true);
-
   addPickupStation(0.62, 'towel', '拿取「热毛巾」', (sg) => {
     const tg = new VoxelGrid();
-    for (let layer = 0; layer < 4; layer++) {
-      tg.box(-4, layer * 2, -3, 4, layer * 2 + 1, 3, layer % 2 ? 0xf5efe6 : 0xffffff);
-    }
+    for (let layer = 0; layer < 4; layer++) tg.box(-4, layer * 2, -3, 4, layer * 2 + 1, 3, layer % 2 ? 0xf5efe6 : 0xffffff);
     sg.add(tg.compile({ voxelSize: 0.068, roughness: 0.9 }));
   });
-
   addPickupStation(1.34, 'milk', '拿取「冰牛奶」', (sg) => {
     sg.add(createBox(0.62, 0.06, 0.62, 0x78441f, 0, 0.03, 0));
     for (const [mx, mz] of [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.14], [0.15, 0.14]]) {
@@ -991,7 +812,6 @@ export function buildBathhouseScene(scene) {
       sg.add(createBox(0.13, 0.07, 0.13, 0xe6353b, mx, 0.5, mz));
     }
   });
-
   addPickupStation(2.04, 'dango', '拿取「三色团子」', (sg) => {
     sg.add(createBox(0.64, 0.06, 0.64, 0x78441f, 0, 0.03, 0));
     for (const sz of [-0.15, 0.15]) {
@@ -1001,19 +821,14 @@ export function buildBathhouseScene(scene) {
       sg.add(createBox(0.15, 0.15, 0.15, 0x78c94b, 0.15, 0.14, sz));
     }
   });
-
-  // Interactive Skill-Brew Matcha Ceremony Station!
   addPickupStation(2.68, 'matcha', '按住精准现沏「热抹茶」', (sg) => {
-    const matchaSet = buildDetailedMatchaAndLantern();
-    matchaSet.rotation.y = Math.PI / 2;
-    sg.add(matchaSet);
+    const matchaSet = buildDetailedMatchaAndLantern(); matchaSet.rotation.y = Math.PI / 2; sg.add(matchaSet);
   }, true);
 
-  // --- STONE BRICK BOILER FURNACE (East back-mid x: 7.7, z: -3.2) ---
+  // --- STONE BRICK BOILER FURNACE ---
   const boilerGroup = new THREE.Group();
   boilerGroup.position.set(7.7, 0, -3.2);
   scene.add(boilerGroup);
-
   boilerGroup.add(buildVoxelBoilerFurnace());
 
   for (let i = 0; i < 7; i++) {
@@ -1021,10 +836,7 @@ export function buildBathhouseScene(scene) {
       0.18,
       0.26,
       0.18,
-      new THREE.MeshBasicMaterial({
-        color: i % 2 ? new THREE.Color(2.2, 1.35, 0.28) : new THREE.Color(2.2, 0.58, 0.14),
-        toneMapped: false,
-      }),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? new THREE.Color(2.2, 1.35, 0.28) : new THREE.Color(2.2, 0.58, 0.14), toneMapped: false }),
       -0.78,
       0.56 + Math.random() * 0.35,
       (Math.random() - 0.5) * 0.72
@@ -1032,13 +844,11 @@ export function buildBathhouseScene(scene) {
     boilerGroup.add(fc);
     animated.fireCubes.push({ mesh: fc, baseY: fc.position.y, phase: Math.random() * 6.28 });
   }
-
   const fireHalo = createSoftGlowHalo(3.4, 0.48, 0xff6e1a);
   fireHalo.position.set(-1.15, 0.9, 0);
   boilerGroup.add(fireHalo);
   animated.glowHalos.push({ sprite: fireHalo, baseOpacity: 0.48, phase: 3.1 });
 
-  // Dark smoke puffs when boiler flue clogs mid-night!
   const clogSmokeGroup = new THREE.Group();
   clogSmokeGroup.visible = false;
   boilerGroup.add(clogSmokeGroup);
@@ -1075,39 +885,133 @@ export function buildBathhouseScene(scene) {
   }
   addCollider(6.6, 9.0, -4.55, -1.9);
 
-  const boilerProxy = new THREE.Mesh(
-    new THREE.BoxGeometry(2.5, 2.4, 2.9),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
+  const boilerProxy = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.4, 2.9), new THREE.MeshBasicMaterial({ visible: false }));
   boilerProxy.position.set(-0.35, 1.1, 0.15);
   boilerGroup.add(boilerProxy);
-  interactables.push({
-    mesh: boilerProxy,
-    type: 'boiler',
-    id: 'boiler',
-    label: '往锅炉添煤升温',
-    data: { group: boilerGroup, light: boilerLight },
-  });
+  interactables.push({ mesh: boilerProxy, type: 'boiler', id: 'boiler', label: '往锅炉添煤升温', data: { group: boilerGroup, light: boilerLight } });
 
-  // --- Dynamic Helpers ---
+  // --- DYNAMIC DIY DECORATION PLACEMENT & REMOVAL ENGINE ---
+  const placementSurfaces = [floor, terraceFloor, receptionTop];
+
+  const canPlaceAt = (def, x, y, z, rotY) => {
+    const rot90 = Math.abs(Math.round(rotY / (Math.PI / 2))) % 2 === 1;
+    const hw = (rot90 ? def.footprint.d : def.footprint.w) / 2;
+    const hd = (rot90 ? def.footprint.w : def.footprint.d) / 2;
+
+    // Tabletop items placed on counter skip floor collider checks!
+    if (y > 0.5) {
+      return def.allowTabletop;
+    }
+
+    // Must be inside hall OR inside Stage 4 Outdoor Terrace
+    const inHall = x - hw >= -8.8 && x + hw <= 8.8 && z - hd >= -10.2 && z + hd <= 7.9;
+    const inTerrace = currentShopStage >= 4 && x - hw >= -15.6 && x + hw <= -9.1 && z - hd >= -7.8 && z + hd <= 6.6;
+    if (!inHall && !inTerrace) return false;
+
+    // Pathway safety guard: never block front bridge portal entrance corridor!
+    if (!def.walkable && Math.abs(x) < 2.2 + hw && z - hd < -8.8) return false;
+
+    // Check overlap with existing colliders (skip for walkable carpets!)
+    if (!def.walkable) {
+      for (const c of colliders) {
+        if (x + hw > c.minX + 0.08 && x - hw < c.maxX - 0.08 && z + hd > c.minZ + 0.08 && z - hd < c.maxZ - 0.08) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  const placeDecorItem = ({ uid, defId, x, y = 0, z, rotY = 0 }) => {
+    const def = getDecorDef(defId);
+    if (!def) return null;
+
+    if (def.isTub) {
+      const tubNum = tubs.length + 1;
+      const isLuxury = def.tubKind === 'luxury';
+      const tub = createBathTub({
+        id: uid,
+        name: isLuxury ? `${tubNum}号豪华金边大池` : `${tubNum}号药草热池`,
+        x,
+        z,
+        rotY,
+        w: def.footprint.w,
+        d: def.footprint.d,
+        isCold: false,
+        isHerb: !isLuxury,
+        isLuxury,
+        initialHerb: isLuxury ? 'sakura' : 'mugwort',
+        isCustom: true,
+      });
+      const rec = { uid, defId, x, y: 0, z, rotY, group: tub.group, collider: tub.collider, proxy: tub.hitProxy, tub };
+      placedDecorItems.push(rec);
+      return rec;
+    }
+
+    const mesh = def.buildMesh();
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = rotY;
+    scene.add(mesh);
+
+    const rot90 = Math.abs(Math.round(rotY / (Math.PI / 2))) % 2 === 1;
+    const effW = rot90 ? def.footprint.d : def.footprint.w;
+    const effD = rot90 ? def.footprint.w : def.footprint.d;
+    const collider = !def.walkable && y < 0.5
+      ? addCollider(x - effW / 2, x + effW / 2, z - effD / 2, z + effD / 2, 'custom')
+      : null;
+
+    const proxy = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(0.7, effW), Math.max(0.65, y > 0.5 ? 0.65 : 1.3), Math.max(0.7, effD)),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    proxy.position.set(0, y > 0.5 ? 0.32 : 0.65, 0);
+    mesh.add(proxy);
+
+    const pawPivot = mesh.userData?.pawPivot || null;
+    if (pawPivot) animated.extraPaws.push({ pivot: pawPivot, group: mesh, phase: Math.random() * 6 });
+
+    const rec = { uid, defId, x, y, z, rotY, group: mesh, collider, proxy, tub: null, pawPivot };
+    proxy.userData.placedDecorUid = uid;
+    placedDecorItems.push(rec);
+    return rec;
+  };
+
+  const removeDecorItem = (uid) => {
+    const idx = placedDecorItems.findIndex((it) => it.uid === uid);
+    if (idx < 0) return null;
+    const rec = placedDecorItems[idx];
+    if (rec.tub) {
+      if (rec.tub.occupant) return { blocked: true, reason: '还有妖怪正在这个池子里泡澡，等它出来再挪哦！' };
+      const tIdx = tubs.indexOf(rec.tub);
+      if (tIdx >= 0) tubs.splice(tIdx, 1);
+      const iIdx = interactables.indexOf(rec.tub._interactable);
+      if (iIdx >= 0) interactables.splice(iIdx, 1);
+      for (const s of rec.tub.tubSteam) {
+        const sIdx = animated.steamCubes.indexOf(s);
+        if (sIdx >= 0) animated.steamCubes.splice(sIdx, 1);
+      }
+    }
+    if (rec.collider) {
+      const cIdx = colliders.indexOf(rec.collider);
+      if (cIdx >= 0) colliders.splice(cIdx, 1);
+    }
+    if (rec.pawPivot) {
+      const pIdx = animated.extraPaws.findIndex((p) => p.pivot === rec.pawPivot);
+      if (pIdx >= 0) animated.extraPaws.splice(pIdx, 1);
+    }
+    scene.remove(rec.group);
+    placedDecorItems.splice(idx, 1);
+    return { removed: true, defId: rec.defId };
+  };
+
+  // --- Dynamic Helpers: Puddles, Scrub Bubbles, Coin Bursts ---
   const spawnPuddle = (x, z) => {
     const g = new THREE.Group();
     g.position.set(x, 0.015, z);
-    const pMat = new THREE.MeshPhysicalMaterial({
-      color: 0x62d6e8,
-      emissive: 0x1a7fa6,
-      emissiveIntensity: 0.35,
-      transparent: true,
-      opacity: 0.72,
-      roughness: 0.12,
-      clearcoat: 0.8,
-    });
+    const pMat = new THREE.MeshPhysicalMaterial({ color: 0x62d6e8, emissive: 0x1a7fa6, emissiveIntensity: 0.35, transparent: true, opacity: 0.72, roughness: 0.12, clearcoat: 0.8 });
     g.add(createBox(0.92, 0.03, 0.68, pMat, 0, 0, 0));
     g.add(createBox(0.45, 0.03, 0.85, pMat, 0.12, 0.002, 0.05));
-    const hit = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.45, 1.05),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 1.05), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, 0.2, 0);
     g.add(hit);
     scene.add(g);
@@ -1129,31 +1033,12 @@ export function buildBathhouseScene(scene) {
 
   const spawnScrubBubbles = (x, y, z, color = 0xffffff, count = 8) => {
     const c = new THREE.Color(color);
-    const mat = new THREE.MeshBasicMaterial({
-      color: c.multiplyScalar(1.3),
-      transparent: true,
-      opacity: 0.88,
-      toneMapped: false,
-    });
+    const mat = new THREE.MeshBasicMaterial({ color: c.multiplyScalar(1.3), transparent: true, opacity: 0.88, toneMapped: false });
     for (let i = 0; i < count; i++) {
       const s = 0.11 + Math.random() * 0.12;
-      const b = createBox(
-        s,
-        s,
-        s,
-        mat,
-        x + (Math.random() - 0.5) * 1.15,
-        y + Math.random() * 0.25,
-        z + (Math.random() - 0.5) * 1.15
-      );
+      const b = createBox(s, s, s, mat, x + (Math.random() - 0.5) * 1.15, y + Math.random() * 0.25, z + (Math.random() - 0.5) * 1.15);
       scene.add(b);
-      animated.bubbles.push({
-        mesh: b,
-        vy: 0.95 + Math.random() * 1.1,
-        vx: (Math.random() - 0.5) * 0.85,
-        vz: (Math.random() - 0.5) * 0.85,
-        life: 0.55 + Math.random() * 0.35,
-      });
+      animated.bubbles.push({ mesh: b, vy: 0.95 + Math.random() * 1.1, vx: (Math.random() - 0.5) * 0.85, vz: (Math.random() - 0.5) * 0.85, life: 0.55 + Math.random() * 0.35 });
     }
   };
 
@@ -1161,13 +1046,7 @@ export function buildBathhouseScene(scene) {
     for (let i = 0; i < count; i++) {
       const c = createBox(0.18, 0.18, 0.06, coinGlowMat, x, y + 0.6, z);
       scene.add(c);
-      animated.floatingCoins.push({
-        mesh: c,
-        vx: (Math.random() - 0.5) * 2.4,
-        vy: 2.3 + Math.random() * 1.8,
-        vz: (Math.random() - 0.5) * 2.4,
-        age: 0,
-      });
+      animated.floatingCoins.push({ mesh: c, vx: (Math.random() - 0.5) * 2.4, vy: 2.3 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 2.4, age: 0 });
     }
   };
 
@@ -1185,20 +1064,19 @@ export function buildBathhouseScene(scene) {
       l.light.intensity = l.base * (0.8 + warmth * 0.26) * flicker * (blessingActive ? 1.15 : 1);
       l.light.color.copy(curLanternColor);
     }
-
     for (const h of animated.glowHalos) {
       const breathe = 1 + Math.sin(elapsed * 2.6 + h.phase) * 0.09;
       h.sprite.material.opacity = h.baseOpacity * (0.72 + warmth * 0.32) * breathe;
     }
-
     for (const lm of animated.lanternMeshes) {
       lm.group.rotation.z = Math.sin(elapsed * 1.15 + lm.phase) * 0.022;
     }
-
-    // Beckoning Maneki-Neko rhythmic paw wave + gentle happy bob!
     if (nekoRig && nekoRig.pawPivot) {
       nekoRig.pawPivot.rotation.x = 0.25 + Math.sin(elapsed * 4.4) * 0.42;
       nekoRig.group.rotation.z = Math.sin(elapsed * 2.2) * 0.025;
+    }
+    for (const ep of animated.extraPaws) {
+      ep.pivot.rotation.x = 0.25 + Math.sin(elapsed * 4.4 + ep.phase) * 0.42;
     }
 
     boilerLight.intensity = (boilerCloggedVisual ? 1.2 : 2.6 + warmth * 6.5) + Math.sin(elapsed * 10) * 0.65;
@@ -1219,16 +1097,13 @@ export function buildBathhouseScene(scene) {
         if (rd.mesh.position.y < -1.0) rd.mesh.position.y = 8.8;
       }
     }
-
     for (const m of animated.warmMotes) {
       m.mesh.position.y += dt * m.speedY;
       m.mesh.position.x = m.baseX + Math.sin(elapsed * 0.9 + m.phase) * 0.35;
       m.mesh.position.z = m.baseZ + Math.cos(elapsed * 0.8 + m.phase) * 0.35;
       if (m.mesh.position.y > 5.4) m.mesh.position.y = 2.6;
     }
-
     for (const tub of tubs) {
-      if (!tub.unlocked) continue;
       tub.waterMesh.position.y = 0.55 + Math.sin(elapsed * 2.2 + tub.x) * 0.015;
       for (const f of tub.floaters) {
         if (!f.visible) continue;
@@ -1236,7 +1111,6 @@ export function buildBathhouseScene(scene) {
         f.rotation.y += dt * 0.35;
       }
     }
-
     for (const s of animated.steamCubes) {
       const steamRate = s.isCold ? 0.5 : 0.35 + warmth * 0.88;
       s.mesh.position.y += dt * s.speed * steamRate;
@@ -1245,7 +1119,6 @@ export function buildBathhouseScene(scene) {
       const norm = (s.mesh.position.y - s.baseY) / (s.maxY - s.baseY);
       s.mesh.scale.setScalar(Math.max(0.12, (1 - norm * 0.52) * (s.isCold ? 0.72 : 0.45 + warmth * 0.72)));
     }
-
     for (const p of animated.petals) {
       p.mesh.position.y -= dt * p.speedY;
       p.mesh.position.x += Math.sin(elapsed * 1.4 + p.phase) * dt * p.driftX;
@@ -1253,11 +1126,9 @@ export function buildBathhouseScene(scene) {
       p.mesh.rotation.y += dt * 1.1;
       if (p.mesh.position.y < -0.5) p.mesh.position.y = 5.8;
     }
-
     for (const rs of animated.riverStrips) {
       rs.mesh.position.x = rs.baseX + Math.sin(elapsed * 1.6 + rs.phase) * 0.28;
     }
-
     for (let i = animated.bubbles.length - 1; i >= 0; i--) {
       const b = animated.bubbles[i];
       b.life -= dt;
@@ -1270,7 +1141,6 @@ export function buildBathhouseScene(scene) {
         animated.bubbles.splice(i, 1);
       }
     }
-
     for (let i = animated.floatingCoins.length - 1; i >= 0; i--) {
       const c = animated.floatingCoins[i];
       c.age += dt;
@@ -1295,6 +1165,8 @@ export function buildBathhouseScene(scene) {
     colliders,
     interactables,
     tubs,
+    placedDecorItems,
+    placementSurfaces,
     puddles: animated.puddles,
     bridgeStartZ: -10.8,
     foyerEntryPoint: new THREE.Vector3(0, 0, -6.2),
@@ -1302,8 +1174,12 @@ export function buildBathhouseScene(scene) {
     foxClerkPos: new THREE.Vector3(4.8, 0, -9.15),
     boilerPoint: new THREE.Vector3(6.1, 0, -3.2),
     applyTubVisual,
-    unlockLuxuryTub,
-    unlockDeluxeDecor,
+    setShopStage,
+    applyFloorSkin,
+    applyWallSkin,
+    canPlaceAt,
+    placeDecorItem,
+    removeDecorItem,
     unlockSouvenirVisual,
     setWeather,
     setBoilerClogged,
