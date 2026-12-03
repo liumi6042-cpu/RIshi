@@ -201,6 +201,9 @@ const elCodexCount = document.getElementById('codex-count');
 const elSoundModal = document.getElementById('sound-modal');
 const elSoundList = document.getElementById('sound-list');
 const elSoundMuteSync = document.getElementById('btn-sound-mute-sync');
+const elVolumeBtn = document.getElementById('btn-volume');
+const elVolumePopover = document.getElementById('volume-popover');
+const elPointerLockHint = document.getElementById('pointer-lock-hint');
 const elFullscreenBtn = document.getElementById('btn-fullscreen');
 const elStartFullscreenBtn = document.getElementById('btn-start-fullscreen');
 const elSummaryModal = document.getElementById('summary-modal');
@@ -630,6 +633,8 @@ function enterDecorateMode(defaultTab = 'decor') {
   state.decorTab = defaultTab;
   state.decorPickupMode = false;
   hoverLookReady = false;
+  exitGamePointerLock();
+  elVolumePopover.classList.add('hidden');
 
   elSummaryModal.classList.add('hidden');
   elHireModal.classList.add('hidden');
@@ -673,10 +678,12 @@ function exitDecorateMode() {
     state.phase = 'summary';
     elSummaryModal.classList.remove('hidden');
     elTouchControls.classList.add('hidden');
+    syncPointerLockUI();
   } else {
     state.phase = 'playing';
     elBottomStatus.classList.remove('hidden');
     syncTouchModeUI();
+    requestGamePointerLock();
   }
 }
 
@@ -1550,7 +1557,7 @@ function performInteractStart() {
   }
 }
 
-// --- Input Handling (Playing + First-Person DIY Decorate Mode!) ---
+// --- Input Handling & True First-Person Pointer Lock (Hides OS Mouse Cursor!) ---
 const keys = new Set();
 let hoverLookReady = false;
 let lastLookX = 0;
@@ -1558,9 +1565,82 @@ let lastLookY = 0;
 let cursorOverHud = false;
 let scrubWiggleAccum = 0;
 let lastWiggleSign = 0;
+let pointerLockUnavailable = typeof canvas.requestPointerLock !== 'function';
 const touchJoy = { active: false, id: null, dx: 0, dy: 0 };
 let touchLookId = null;
 let touchSprinting = false;
+
+function isPointerLocked() {
+  return document.pointerLockElement === canvas;
+}
+
+function syncPointerLockUI() {
+  if (state.touchMode) {
+    canvas.classList.remove('cursor-hidden');
+    elPointerLockHint.classList.add('hidden');
+    return;
+  }
+  if (state.phase === 'playing') {
+    if (isPointerLocked()) {
+      canvas.classList.add('cursor-hidden');
+      elPointerLockHint.classList.add('hidden');
+      elVolumePopover.classList.add('hidden');
+    } else if (pointerLockUnavailable) {
+      // Fallback if embedded environment blocks Pointer Lock: still hide system arrow over 3D canvas!
+      canvas.classList.add('cursor-hidden');
+      elPointerLockHint.classList.add('hidden');
+    } else {
+      canvas.classList.remove('cursor-hidden');
+      elPointerLockHint.classList.remove('hidden');
+    }
+  } else if (state.phase === 'decorate') {
+    // Decorate mode lets you click bottom furniture cards freely while hiding cursor on the 3D floor!
+    canvas.classList.add('cursor-hidden');
+    elPointerLockHint.classList.add('hidden');
+  } else {
+    canvas.classList.remove('cursor-hidden');
+    elPointerLockHint.classList.add('hidden');
+  }
+}
+
+function requestGamePointerLock() {
+  if (state.touchMode || state.phase !== 'playing' || isPointerLocked() || pointerLockUnavailable) {
+    syncPointerLockUI();
+    return;
+  }
+  try {
+    const res = canvas.requestPointerLock();
+    if (res && typeof res.catch === 'function') {
+      res.catch(() => {
+        syncPointerLockUI();
+      });
+    }
+  } catch {
+    pointerLockUnavailable = true;
+    syncPointerLockUI();
+  }
+}
+
+function exitGamePointerLock() {
+  if (document.pointerLockElement && document.exitPointerLock) {
+    try {
+      document.exitPointerLock();
+    } catch {
+      // Ignore exit errors
+    }
+  }
+  syncPointerLockUI();
+}
+
+document.addEventListener('pointerlockchange', () => {
+  hoverLookReady = false;
+  syncPointerLockUI();
+});
+
+document.addEventListener('pointerlockerror', () => {
+  pointerLockUnavailable = true;
+  syncPointerLockUI();
+});
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
@@ -1568,11 +1648,17 @@ window.addEventListener('keydown', (e) => {
   keys.add(code);
 
   if (state.phase === 'playing') {
+    if (code === 'AltLeft' || code === 'AltRight') {
+      e.preventDefault();
+      if (isPointerLocked()) exitGamePointerLock();
+      return;
+    }
     if (code === 'KeyE' || code === 'Space') performInteractStart();
     if (code === 'KeyQ') setHeldItem(null);
     if (code === 'KeyF') enterDecorateMode('decor');
     if (code === 'KeyH' || code === 'Tab') { e.preventDefault(); openHireModal(); }
     if (code === 'KeyB') openCodexModal();
+    if (code === 'KeyV') openSoundModal();
     if (code === 'KeyM') toggleMute();
   } else if (state.phase === 'decorate') {
     if (code === 'KeyE' || code === 'Space') performDecorateAction();
@@ -1588,7 +1674,7 @@ window.addEventListener('keydown', (e) => {
     closeHireModal();
   } else if (state.phase === 'codex' && (code === 'Escape' || code === 'KeyB')) {
     closeCodexModal();
-  } else if (state.phase === 'sound' && code === 'Escape') {
+  } else if (state.phase === 'sound' && (code === 'Escape' || code === 'KeyV')) {
     closeSoundModal();
   }
 });
@@ -1601,6 +1687,14 @@ window.addEventListener('keyup', (e) => {
 canvas.addEventListener('mousedown', (e) => {
   if (state.phase !== 'playing' && state.phase !== 'decorate') return;
   sound.ensureContext();
+  elVolumePopover.classList.add('hidden');
+
+  if (state.phase === 'playing' && !state.touchMode && !isPointerLocked() && !pointerLockUnavailable) {
+    // Re-hide system cursor and re-engage pure crosshair control on first click back into the 3D view
+    requestGamePointerLock();
+    return;
+  }
+
   if (e.button === 0) {
     performInteractStart();
   } else if (e.button === 2) {
@@ -1627,12 +1721,43 @@ function isAimingScrubbable() {
   return false;
 }
 
+function applyMouseLookDelta(dx, dy, yawSens, pitchSens) {
+  if (isAimingScrubbable() && Math.abs(dx) >= 5) {
+    const sign = Math.sign(dx);
+    scrubWiggleAccum += lastWiggleSign !== 0 && sign !== lastWiggleSign ? Math.abs(dx) * 1.4 : Math.abs(dx) * 0.55;
+    lastWiggleSign = sign;
+    if (scrubWiggleAccum >= 46) {
+      scrubWiggleAccum = 0;
+      applyScrubStroke(0.22);
+    }
+  }
+  player.yaw -= dx * yawSens;
+  player.pitch = Math.max(-0.98, Math.min(0.82, player.pitch - dy * pitchSens));
+}
+
 window.addEventListener('mousemove', (e) => {
   if ((state.phase !== 'playing' && state.phase !== 'decorate') || state.touchMode) {
     hoverLookReady = false;
     return;
   }
-  cursorOverHud = Boolean(e.target && e.target.closest && e.target.closest('#top-hud, #decor-dock, button'));
+
+  // 1) Locked first-person mode: system mouse is completely hidden, unlimited 360° smooth turning!
+  if (state.phase === 'playing' && isPointerLocked()) {
+    const dx = e.movementX || 0;
+    const dy = e.movementY || 0;
+    if (Math.abs(dx) > 220 || Math.abs(dy) > 220) return;
+    applyMouseLookDelta(dx, dy, 0.0030, 0.0024);
+    return;
+  }
+
+  // 2) Unlocked in playing mode (when Pointer Lock IS supported): keep camera still so player can click HUD/volume cleanly!
+  if (state.phase === 'playing' && !pointerLockUnavailable) {
+    hoverLookReady = false;
+    return;
+  }
+
+  // 3) Decorate mode (or fallback if Pointer Lock is blocked by browser): hover look over 3D canvas while keeping cursor hidden
+  cursorOverHud = Boolean(e.target && e.target.closest && e.target.closest('#top-hud, #decor-dock, button, input'));
   if (!hoverLookReady) {
     hoverLookReady = true;
     lastLookX = e.clientX;
@@ -1647,17 +1772,7 @@ window.addEventListener('mousemove', (e) => {
   if (Math.abs(dx) > 180 || Math.abs(dy) > 180) return;
 
   if (!cursorOverHud) {
-    if (isAimingScrubbable() && Math.abs(dx) >= 6) {
-      const sign = Math.sign(dx);
-      scrubWiggleAccum += lastWiggleSign !== 0 && sign !== lastWiggleSign ? Math.abs(dx) * 1.4 : Math.abs(dx) * 0.55;
-      lastWiggleSign = sign;
-      if (scrubWiggleAccum >= 46) {
-        scrubWiggleAccum = 0;
-        applyScrubStroke(0.22);
-      }
-    }
-    player.yaw -= dx * 0.0052;
-    player.pitch = Math.max(-0.98, Math.min(0.82, player.pitch - dy * 0.0036));
+    applyMouseLookDelta(dx, dy, 0.0046, 0.0032);
   }
 });
 
@@ -1813,6 +1928,8 @@ function updatePlayer(dt) {
 // --- Policy Picker ---
 function openPolicyModal() {
   state.phase = 'policy';
+  exitGamePointerLock();
+  elVolumePopover.classList.add('hidden');
   elStartOverlay.classList.add('hidden');
   elSummaryModal.classList.add('hidden');
   elPolicyBadge.textContent = `🎴 第 ${state.night} 晚经营策略`;
@@ -1925,6 +2042,8 @@ function openHireModal() {
   if (state.phase === 'decorate') exitDecorateMode();
   state.returnPhase = state.phase === 'summary' ? 'summary' : 'playing';
   state.phase = 'hire';
+  exitGamePointerLock();
+  elVolumePopover.classList.add('hidden');
   renderHireList();
   elHireModal.classList.remove('hidden');
 }
@@ -1935,9 +2054,11 @@ function closeHireModal() {
   if (state.returnPhase === 'summary' || state.timeLeft <= 0) {
     state.phase = 'summary';
     elSummaryModal.classList.remove('hidden');
+    syncPointerLockUI();
   } else {
     state.phase = 'playing';
     syncTouchModeUI();
+    requestGamePointerLock();
   }
 }
 
@@ -1966,6 +2087,8 @@ function openCodexModal() {
   if (state.phase === 'decorate') exitDecorateMode();
   state.returnPhase = state.phase;
   state.phase = 'codex';
+  exitGamePointerLock();
+  elVolumePopover.classList.add('hidden');
   renderCodex();
   elCodexModal.classList.remove('hidden');
 }
@@ -1975,14 +2098,46 @@ function closeCodexModal() {
   hoverLookReady = false;
   state.phase = state.returnPhase === 'summary' ? 'summary' : 'playing';
   syncTouchModeUI();
+  if (state.phase === 'playing') requestGamePointerLock();
+  else syncPointerLockUI();
 }
 
-// --- Sound Audition & 3-Variant Picker Modal ---
+// --- Sound Audition, Volume Controls & 3-Variant Picker Modal ---
+const volInputs = {
+  master: [document.getElementById('vol-master'), document.getElementById('modal-vol-master')],
+  bgm: [document.getElementById('vol-bgm'), document.getElementById('modal-vol-bgm')],
+  sfx: [document.getElementById('vol-sfx'), document.getElementById('modal-vol-sfx')],
+};
+const volLabels = {
+  master: [document.getElementById('vol-master-val'), document.getElementById('modal-vol-master-val')],
+  bgm: [document.getElementById('vol-bgm-val'), document.getElementById('modal-vol-bgm-val')],
+  sfx: [document.getElementById('vol-sfx-val'), document.getElementById('modal-vol-sfx-val')],
+};
+
 function syncMuteButtons() {
-  btnMute.textContent = sound.muted ? '🔇' : '🔊';
-  if (elSoundMuteSync) {
-    elSoundMuteSync.textContent = sound.muted ? '🔇 当前静音（点此开启）' : '🔊 声音已开';
+  const vols = sound.getVolumes();
+  const masterPct = Math.round(vols.master * 100);
+  const bgmPct = Math.round(vols.bgm * 100);
+  const sfxPct = Math.round(vols.sfx * 100);
+  const isSilent = vols.muted || masterPct === 0;
+
+  if (elVolumeBtn) {
+    const icon = isSilent ? '🔇' : masterPct < 35 ? '🔈' : masterPct < 70 ? '🔉' : '🔊';
+    elVolumeBtn.textContent = isSilent ? '🔇 静音' : `${icon} ${masterPct}%`;
   }
+  if (btnMute) {
+    btnMute.textContent = vols.muted ? '🔊 恢复声音 (M)' : '🔇 一键静音 (M)';
+  }
+  if (elSoundMuteSync) {
+    elSoundMuteSync.textContent = vols.muted ? '🔇 当前静音（点此开启）' : `🔊 总音量 ${masterPct}%`;
+  }
+
+  for (const el of volInputs.master) if (el) el.value = String(masterPct);
+  for (const el of volInputs.bgm) if (el) el.value = String(bgmPct);
+  for (const el of volInputs.sfx) if (el) el.value = String(sfxPct);
+  for (const el of volLabels.master) if (el) el.textContent = `${masterPct}%`;
+  for (const el of volLabels.bgm) if (el) el.textContent = `${bgmPct}%`;
+  for (const el of volLabels.sfx) if (el) el.textContent = `${sfxPct}%`;
 }
 
 function renderSoundPicker() {
@@ -2032,6 +2187,8 @@ function openSoundModal() {
     state.returnPhase = state.phase;
   }
   state.phase = 'sound';
+  exitGamePointerLock();
+  elVolumePopover.classList.add('hidden');
   sound.preloadAllVariants();
   renderSoundPicker();
   elSoundModal.classList.remove('hidden');
@@ -2042,13 +2199,17 @@ function closeSoundModal() {
   hoverLookReady = false;
   if (state.returnPhase === 'title') {
     state.phase = 'title';
+    syncPointerLockUI();
   } else if (state.returnPhase === 'summary') {
     state.phase = 'summary';
+    syncPointerLockUI();
   } else if (state.returnPhase === 'policy') {
     state.phase = 'policy';
+    syncPointerLockUI();
   } else {
     state.phase = 'playing';
     syncTouchModeUI();
+    requestGamePointerLock();
   }
 }
 
@@ -2094,6 +2255,8 @@ async function toggleFullscreen() {
 // --- Night Summary ---
 function openSummaryModal() {
   state.phase = 'summary';
+  exitGamePointerLock();
+  elVolumePopover.classList.add('hidden');
   state.brewing.active = false;
   elBrewMeter.classList.add('hidden');
   elTouchControls.classList.add('hidden');
@@ -2204,7 +2367,8 @@ function startNight(nightNum) {
   sound.ensureContext();
   sound.bellStart();
   sound.startAmbientChimes();
-  showBanner(`🏮 ${state.activePolicy.icon} ${state.activePolicy.name}开张！随时按 F 进入「自由装修模式」布置汤屋～`, 4.0);
+  requestGamePointerLock();
+  showBanner(`🏮 ${state.activePolicy.icon} ${state.activePolicy.name}开张！已隐藏系统鼠标，按 Alt/Esc 可呼出鼠标点顶部按钮～`, 4.0);
 }
 
 // --- UI Button Wiring ---
@@ -2278,8 +2442,10 @@ document.getElementById('btn-decor-exit').addEventListener('click', exitDecorate
 
 document.getElementById('btn-touch-toggle').addEventListener('click', () => {
   state.touchMode = !state.touchMode;
+  if (state.touchMode) exitGamePointerLock();
   syncTouchModeUI();
-  showBanner(state.touchMode ? '📱 已开启手机触屏键位预览' : '🖥️ 已切回电脑键鼠提示', 1.8);
+  syncPointerLockUI();
+  showBanner(state.touchMode ? '📱 已开启手机触屏键位预览' : '🖥️ 已切回电脑键鼠模式', 1.8);
 });
 
 const btnMute = document.getElementById('btn-mute');
@@ -2288,6 +2454,50 @@ function toggleMute() {
   syncMuteButtons();
 }
 btnMute.addEventListener('click', toggleMute);
+
+// Volume popover button & 3-band volume sliders (HUD + Sound Modal synced)
+elVolumeBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.ensureContext();
+  syncMuteButtons();
+  elVolumePopover.classList.toggle('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!elVolumePopover.classList.contains('hidden') && !e.target.closest('.volume-anchor')) {
+    elVolumePopover.classList.add('hidden');
+  }
+});
+
+for (const el of volInputs.master) {
+  if (!el) continue;
+  el.addEventListener('input', () => {
+    sound.ensureContext();
+    sound.setMasterVolume(Number(el.value) / 100);
+    syncMuteButtons();
+  });
+}
+for (const el of volInputs.bgm) {
+  if (!el) continue;
+  el.addEventListener('input', () => {
+    sound.ensureContext();
+    sound.setBgmVolume(Number(el.value) / 100);
+    syncMuteButtons();
+  });
+}
+for (const el of volInputs.sfx) {
+  if (!el) continue;
+  el.addEventListener('input', () => {
+    sound.ensureContext();
+    sound.setSfxVolume(Number(el.value) / 100);
+    syncMuteButtons();
+  });
+  el.addEventListener('change', () => {
+    sound.pickup();
+  });
+}
+
+syncMuteButtons();
 syncFullscreenButtons();
 
 window.addEventListener('resize', resizeViewport);

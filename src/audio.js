@@ -1,5 +1,6 @@
 // Studio Audio Engine powered by sound-skills (15 categories x 3 variants = 45 handcrafted MP3 clips)
 const CHOICE_STORAGE_KEY = 'yokai_bathhouse_sound_choices_v1';
+const VOLUME_STORAGE_KEY = 'yokai_bathhouse_volume_v1';
 
 export const SOUND_CATEGORIES = [
   {
@@ -210,10 +211,75 @@ class BathhouseAudio {
     this.bgmSource = null;
     this.activeBgmVariant = null;
     this.muted = false;
+    this.volumes = this._loadVolumes();
     this.stepToggle = 0;
     this.lastScrubTime = 0;
     this._wantsBgm = false;
     this.choices = this._loadChoices();
+  }
+
+  _loadVolumes() {
+    const defaults = { master: 0.85, bgm: 0.70, sfx: 0.90 };
+    try {
+      const raw = localStorage.getItem(VOLUME_STORAGE_KEY);
+      if (!raw) return defaults;
+      const p = JSON.parse(raw);
+      return {
+        master: typeof p.master === 'number' ? Math.max(0, Math.min(1, p.master)) : defaults.master,
+        bgm: typeof p.bgm === 'number' ? Math.max(0, Math.min(1, p.bgm)) : defaults.bgm,
+        sfx: typeof p.sfx === 'number' ? Math.max(0, Math.min(1, p.sfx)) : defaults.sfx,
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  _saveVolumes() {
+    try {
+      localStorage.setItem(VOLUME_STORAGE_KEY, JSON.stringify(this.volumes));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  _applyGains(smooth = true) {
+    if (!this.ctx || !this.masterGain || !this.bgmGain || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const masterTarget = this.muted ? 0 : this.volumes.master;
+    const bgmTarget = 0.62 * this.volumes.bgm;
+    const sfxTarget = 1.0 * this.volumes.sfx;
+    if (smooth) {
+      this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.03);
+      this.bgmGain.gain.setTargetAtTime(bgmTarget, now, 0.03);
+      this.sfxGain.gain.setTargetAtTime(sfxTarget, now, 0.03);
+    } else {
+      this.masterGain.gain.value = masterTarget;
+      this.bgmGain.gain.value = bgmTarget;
+      this.sfxGain.gain.value = sfxTarget;
+    }
+  }
+
+  getVolumes() {
+    return { ...this.volumes, muted: this.muted };
+  }
+
+  setMasterVolume(v) {
+    this.volumes.master = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.volumes.master > 0 && this.muted) this.muted = false;
+    this._saveVolumes();
+    this._applyGains(true);
+  }
+
+  setBgmVolume(v) {
+    this.volumes.bgm = Math.max(0, Math.min(1, Number(v) || 0));
+    this._saveVolumes();
+    this._applyGains(true);
+  }
+
+  setSfxVolume(v) {
+    this.volumes.sfx = Math.max(0, Math.min(1, Number(v) || 0));
+    this._saveVolumes();
+    this._applyGains(true);
   }
 
   _loadChoices() {
@@ -277,16 +343,15 @@ class BathhouseAudio {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 1;
       this.masterGain.connect(this.ctx.destination);
 
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = 0.42;
       this.bgmGain.connect(this.masterGain);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 0.88;
       this.sfxGain.connect(this.masterGain);
+
+      this._applyGains(false);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -345,9 +410,7 @@ class BathhouseAudio {
 
   setMuted(muted) {
     this.muted = muted;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.04);
-    }
+    this._applyGains(true);
   }
 
   _playDecodedBuffer(buf, { volume = 1.0, rate = 1.0, jitter = 0.0 } = {}) {

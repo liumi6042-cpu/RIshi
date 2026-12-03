@@ -45,10 +45,30 @@
         <button id="btn-decor" class="hud-btn gold">🪑 装修扩建</button>
         <button id="btn-hire" class="hud-btn accent">👥 员工设施</button>
         <button id="btn-codex" class="hud-btn">📖 图鉴</button>
-        <button id="btn-sound-picker" class="hud-btn" title="试听并自由挑选全套 3 选 1 音效与音乐">🎵 选音效</button>
+        <button id="btn-sound-picker" class="hud-btn" title="试听并自由挑选全套 3 选 1 音效与音乐 (V)">🎵 选音效</button>
+        <div class="volume-anchor">
+          <button id="btn-volume" class="hud-btn" title="调节总音量、音乐与音效大小">🔊 85%</button>
+          <div id="volume-popover" class="volume-popover hidden">
+            <div class="vol-row">
+              <label for="vol-master">🔊 总音量</label>
+              <input id="vol-master" type="range" min="0" max="100" value="85" />
+              <span id="vol-master-val">85%</span>
+            </div>
+            <div class="vol-row">
+              <label for="vol-bgm">🎵 背景音乐</label>
+              <input id="vol-bgm" type="range" min="0" max="100" value="70" />
+              <span id="vol-bgm-val">70%</span>
+            </div>
+            <div class="vol-row">
+              <label for="vol-sfx">✨ 游戏音效</label>
+              <input id="vol-sfx" type="range" min="0" max="100" value="90" />
+              <span id="vol-sfx-val">90%</span>
+            </div>
+            <button id="btn-mute" class="vol-mute-btn" title="一键静音或恢复 (M)">🔇 一键静音 (M)</button>
+          </div>
+        </div>
         <button id="btn-fullscreen" class="hud-btn" title="切换全屏游玩">⛶ 全屏</button>
         <button id="btn-touch-toggle" class="hud-btn" title="切换手机触屏按键预览">📱 手机键位</button>
-        <button id="btn-mute" class="hud-btn" title="开关音乐音效">🔊</button>
       </div>
     </header>
 
@@ -80,9 +100,14 @@
       </div>
     </div>
 
+    <!-- Pointer Lock Re-engage Hint (shown only when mouse cursor is unlocked during gameplay) -->
+    <div id="pointer-lock-hint" class="hidden">
+      🖱️ 点击画面隐藏鼠标并转动视角 · 此时可点击顶部按钮或调节音量
+    </div>
+
     <!-- Desktop Quick Tips -->
     <div id="pc-tips" class="hidden">
-      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>F</b> 自由装修 · <b>H</b> 雇人 · <b>Q</b> 放下
+      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Alt/Esc</b> 呼出鼠标 · <b>F</b> 装修 · <b>H</b> 雇人 · <b>V</b> 音效
     </div>
 
     <!-- First-Person DIY Decorate Mode Dock (Bottom drawer while walking freely in 3D!) -->
@@ -187,6 +212,23 @@
           <button id="btn-sound-mute-sync" class="hud-btn">🔊 声音已开</button>
         </div>
         <p class="subtitle">点击任意方案按钮即可<strong>立刻试听并实时生效</strong>，所有选择都会自动记住！</p>
+        <div class="modal-volume-strip">
+          <div class="vol-row compact">
+            <label for="modal-vol-master">🔊 总音量</label>
+            <input id="modal-vol-master" type="range" min="0" max="100" value="85" />
+            <span id="modal-vol-master-val">85%</span>
+          </div>
+          <div class="vol-row compact">
+            <label for="modal-vol-bgm">🎵 音乐</label>
+            <input id="modal-vol-bgm" type="range" min="0" max="100" value="70" />
+            <span id="modal-vol-bgm-val">70%</span>
+          </div>
+          <div class="vol-row compact">
+            <label for="modal-vol-sfx">✨ 音效</label>
+            <input id="modal-vol-sfx" type="range" min="0" max="100" value="90" />
+            <span id="modal-vol-sfx-val">90%</span>
+          </div>
+        </div>
         <div class="sound-preset-bar">
           <button class="preset-btn" data-preset="a">🏮 全套 A · 温润和风</button>
           <button class="preset-btn" data-preset="b">✨ 全套 B · 清脆灵动</button>
