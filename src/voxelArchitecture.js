@@ -266,26 +266,26 @@ export function buildDetailedBalcony(lengthMeters = 13.6) {
 
 /**
  * Exquisite 1:1 Hinoki Wooden Bath Tub built from individual vertical timber staves,
- * corner posts, bamboo spring spout on river stones, plus wooden bath stool & bucket!
+ * corner posts, bamboo spring spout on river stones! Supports standard, cold, and gold-trimmed luxury tiers.
  */
-export function buildDetailedHinokiTub(wMeters = 3.3, dMeters = 2.7, isCold = false) {
+export function buildDetailedHinokiTub(wMeters = 3.3, dMeters = 2.7, isCold = false, isLuxury = false) {
   const g = new VoxelGrid();
   const vs = 0.085;
   const hw = Math.round(wMeters / vs / 2);
   const hd = Math.round(dMeters / vs / 2);
   const rimH = 8; // ~0.68m
 
-  const stave1 = isCold ? 0x996942 : 0xbd793d;
-  const stave2 = isCold ? 0x875a36 : 0xa86832;
-  const stave3 = isCold ? 0xa6744b : 0xc98547;
-  const seam = 0x5c3315;
-  const cap = 0x7a421c;
-  const capLight = 0xd69654;
+  const stave1 = isLuxury ? 0xa3321f : isCold ? 0x996942 : 0xbd793d;
+  const stave2 = isLuxury ? 0x8a2616 : isCold ? 0x875a36 : 0xa86832;
+  const stave3 = isLuxury ? 0xb83c25 : isCold ? 0xa6744b : 0xc98547;
+  const seam = isLuxury ? 0x4f180e : 0x5c3315;
+  const cap = isLuxury ? 0xd99e26 : 0x7a421c;
+  const capLight = isLuxury ? 0xf2c144 : 0xd69654;
   const stone = 0x6b6763;
   const stoneLight = 0x85807b;
   const bamboo = 0x628f3d;
   const bambooDark = 0x486e2b;
-  const innerFloor = isCold ? 0x265e66 : 0x613a1c;
+  const innerFloor = isCold ? 0x265e66 : isLuxury ? 0x592616 : 0x613a1c;
 
   const pickStave = (idx) => (idx % 4 === 0 ? seam : idx % 3 === 0 ? stave3 : idx % 2 === 0 ? stave1 : stave2);
 
@@ -299,7 +299,6 @@ export function buildDetailedHinokiTub(wMeters = 3.3, dMeters = 2.7, isCold = fa
       g.box(x, y, hd - 2, x, y, hd, col);
       g.box(x, y, -hd, x, y, -hd + 2, col);
     }
-    // Overhanging beveled hinoki top rim!
     g.box(x, rimH, hd - 3, x, rimH, hd + 1, Math.abs(x) % 6 === 0 ? cap : capLight);
     g.box(x, rimH, -hd - 1, x, rimH, -hd + 3, Math.abs(x) % 6 === 0 ? cap : capLight);
   }
@@ -315,32 +314,31 @@ export function buildDetailedHinokiTub(wMeters = 3.3, dMeters = 2.7, isCold = fa
     g.box(hw - 3, rimH, z, hw + 1, rimH, z, Math.abs(z) % 6 === 0 ? cap : capLight);
   }
 
-  // Stepped corner timber posts & dark iron binding bands around outer tub wall
+  // Stepped corner timber posts & binding bands
   for (const cx of [-hw, hw]) {
     for (const cz of [-hd, hd]) {
       g.box(cx - 1, 0, cz - 1, cx + 1, rimH + 1, cz + 1, cap);
+      if (isLuxury) g.set(cx, rimH + 2, cz, 0xffe066, true);
     }
   }
-  // Horizontal wooden hoop band wrapping outside mid-height
-  g.box(-hw - 1, 3, hd + 1, hw + 1, 3, hd + 1, seam);
-  g.box(-hw - 1, 3, -hd - 1, hw + 1, 3, -hd - 1, seam);
-  g.box(-hw - 1, 3, -hd - 1, -hw - 1, 3, hd + 1, seam);
-  g.box(hw + 1, 3, -hd - 1, hw + 1, 3, hd + 1, seam);
+  const hoopCol = isLuxury ? 0xe0a528 : seam;
+  g.box(-hw - 1, 3, hd + 1, hw + 1, 3, hd + 1, hoopCol);
+  g.box(-hw - 1, 3, -hd - 1, hw + 1, 3, -hd - 1, hoopCol);
+  g.box(-hw - 1, 3, -hd - 1, -hw - 1, 3, hd + 1, hoopCol);
+  g.box(hw + 1, 3, -hd - 1, hw + 1, 3, hd + 1, hoopCol);
 
   // Traditional Bamboo Hot-Spring Water Spout mounted on natural stacked river stones!
   g.box(-4, 0, -hd - 2, 4, 8, -hd + 1, stone);
   g.box(-3, 9, -hd - 1, 3, 11, -hd + 1, stoneLight);
   g.box(-2, 12, -hd - 1, 2, 13, -hd, stone);
-  // Bamboo pipe extending forward over the bath water
   g.box(-1, 10, -hd + 1, 1, 11, -hd + 7, bamboo);
-  g.box(-1, 10, -hd + 4, 1, 11, -hd + 4, bambooDark); // bamboo node ring
-  // Animated-look falling shimmering water stream into tub
+  g.box(-1, 10, -hd + 4, 1, 11, -hd + 4, bambooDark);
   const waterCol = isCold ? 0x62ede4 : 0xffdf78;
   g.box(0, 6, -hd + 7, 0, 10, -hd + 7, waterCol, true);
 
   return g.compile({
     voxelSize: vs,
-    roughness: 0.66,
+    roughness: 0.64,
     emissiveBoost: 1.25,
     jitter: 0.035,
   });
@@ -393,7 +391,7 @@ export function buildForegroundRailing() {
  * Exquisite Stepped-Voxel Vermilion Bridge Segment with plank seams,
  * red lattice railings, brass Giboshi finials (拟宝珠), and sculpted stone-base lanterns!
  */
-export function buildDetailedBridge() {
+export function buildDetailedBridge(startZ = -10.8) {
   const group = new THREE.Group();
   const g = new VoxelGrid();
   const vs = 0.125;
@@ -461,14 +459,14 @@ export function buildDetailedBridge() {
     emissiveBoost: 1.55,
     jitter: 0.03,
   });
-  mesh.position.set(0, -0.05, -6.5);
+  mesh.position.set(0, -0.05, startZ);
   group.add(mesh);
 
   // Add soft warm radiating glow halos on the bridge lanterns!
   for (const zi of [24, 48, 72, 96]) {
     const t = zi / totalZ;
     const ay = Math.sin(t * Math.PI) * 5.5 * vs + 11.5 * vs;
-    const az = -6.5 - zi * vs;
+    const az = startZ - zi * vs;
     for (const sx of [-halfW * vs, halfW * vs]) {
       const halo = createSoftGlowHalo(1.9, 0.42, 0xff9b38);
       halo.position.set(sx, ay, az);
@@ -611,3 +609,219 @@ export function buildEntranceArchBeam() {
 
   return g.compile({ voxelSize: vs, roughness: 0.65, emissiveBoost: 1.25 });
 }
+
+/**
+ * Fine-Voxel Sculpted Japanese Cherry Blossom Tree (2x finer voxel density, graceful twisting limbs,
+ * airy lacy multi-tone sakura blossom sprays & warm lantern-kissed petal clusters!).
+ */
+export function buildFineSakuraTree() {
+  const g = new VoxelGrid();
+  const vs = 0.115; // 2x finer than before!
+  const bark = 0x4d2a1b;
+  const barkDark = 0x381d11;
+  const barkLight = 0x633723;
+  const pinks = [0xf06b9e, 0xff8ab8, 0xffa8cc, 0xffc6df, 0xffe0ee];
+
+  // Flared gnarled root base + gracefully curving multi-stepped trunk
+  g.box(-4, 0, -4, 4, 2, 4, barkDark);
+  g.box(-5, 0, -2, 5, 1, 2, bark);
+  g.box(-2, 0, -5, 2, 1, 5, bark);
+  for (let y = 2; y <= 24; y++) {
+    const leanX = Math.round(Math.sin(y * 0.14) * 2.2);
+    const leanZ = Math.round(Math.cos(y * 0.11) * 1.4);
+    const r = y < 8 ? 3 : y < 18 ? 2 : 1;
+    g.box(leanX - r, y, leanZ - r, leanX + r, y, leanZ + r, y % 4 === 0 ? barkLight : bark);
+  }
+
+  // Sweeping graceful primary & secondary branches arching outward
+  const drawBranch = (x0, y0, z0, x1, y1, z1, thick = 1) => {
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / Math.max(1, steps);
+      const bx = Math.round(x0 + (x1 - x0) * t);
+      const by = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 2.2);
+      const bz = Math.round(z0 + (z1 - z0) * t);
+      const r = t < 0.5 ? thick : Math.max(0, thick - 1);
+      g.box(bx - r, by - r, bz - r, bx + r, by + r, bz + r, bark);
+    }
+  };
+  drawBranch(1, 18, 0, -14, 27, 5, 1);
+  drawBranch(1, 20, 0, 14, 29, -4, 1);
+  drawBranch(0, 21, 0, -6, 31, -13, 1);
+  drawBranch(0, 19, 1, 9, 26, 12, 1);
+  drawBranch(0, 23, 0, 1, 35, 1, 1);
+
+  // Delicate airy multi-layered sakura blossom clouds with drooping weeping petal fringes!
+  const sprays = [
+    [-14, 29, 5, 9.5, 4.5, 8.5],
+    [-8, 32, 9, 7.5, 4.0, 7.5],
+    [14, 31, -4, 10.0, 4.8, 8.8],
+    [9, 28, 11, 8.5, 4.2, 8.0],
+    [-6, 33, -12, 9.0, 4.4, 8.5],
+    [1, 37, 1, 10.5, 5.2, 10.5],
+    [7, 35, 4, 7.5, 3.8, 7.5],
+    [-8, 35, -3, 8.0, 4.0, 7.5],
+    [15, 27, 5, 6.8, 3.6, 6.5],
+    [-15, 25, -4, 7.0, 3.6, 6.8],
+  ];
+
+  for (const [cx, cy, cz, rx, ry, rz] of sprays) {
+    const x0 = Math.floor(cx - rx), x1 = Math.ceil(cx + rx);
+    const y0 = Math.floor(cy - ry), y1 = Math.ceil(cy + ry);
+    const z0 = Math.floor(cz - rz), z1 = Math.ceil(cz + rz);
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) {
+        for (let z = z0; z <= z1; z++) {
+          const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2;
+          const h = Math.abs((x * 37 + y * 17 + z * 53) % 100) / 100;
+          // Lacy organic silhouette with crisp air pockets at outer edges!
+          if (d < 0.58 || (d < 0.96 && h > 0.34)) {
+            // Gradient: deeper rose underneath, pale blush & glowing petal tips on top!
+            const heightRatio = (y - (cy - ry)) / Math.max(1, ry * 2);
+            const shadeIdx = Math.min(4, Math.max(0, Math.floor(heightRatio * 4.2 + (h - 0.5) * 1.4)));
+            const isSunlitTip = shadeIdx === 4 && h > 0.78;
+            g.set(x, y, z, pinks[shadeIdx], isSunlitTip);
+          }
+        }
+      }
+    }
+    // Delicate drooping cherry blossom tendrils hanging under the edges
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.25 + cx * 0.3;
+      const tx = Math.round(cx + Math.cos(a) * (rx * 0.72));
+      const tz = Math.round(cz + Math.sin(a) * (rz * 0.72));
+      const dropLen = 2 + (k % 3);
+      for (let dy = 0; dy < dropLen; dy++) {
+        g.set(tx, Math.round(cy - ry + 1 - dy), tz, pinks[2 + (dy % 2)]);
+      }
+    }
+  }
+
+  return g.compile({
+    voxelSize: vs,
+    roughness: 0.82,
+    emissiveBoost: 1.08,
+    jitter: 0.025,
+    castShadow: false,
+    receiveShadow: false,
+  });
+}
+
+/**
+ * Entry Foyer Waiting Bench + Cushion + Floor Palace Lantern (玄关候客长椅与落地宫灯).
+ */
+export function buildFoyerWaitingSet() {
+  const group = new THREE.Group();
+  const g = new VoxelGrid();
+  const vs = 0.072;
+  const dark = 0x472311;
+  const cedar = 0x7d4320;
+  const redCushion = 0xb82e22;
+  const goldTrim = 0xde9e32;
+  const paper = 0xffe49e;
+
+  // Traditional Japanese wooden bench with red seat cushion
+  g.box(-14, 0, -4, -12, 6, 4, dark);
+  g.box(12, 0, -4, 14, 6, 4, dark);
+  g.box(-15, 6, -5, 15, 7, 5, cedar);
+  g.box(-13, 8, -4, 13, 9, 4, redCushion);
+  g.box(-14, 8, -4, -14, 8, 4, goldTrim);
+  g.box(14, 8, -4, 14, 8, 4, goldTrim);
+
+  // Standing Wooden Floor Palace Lantern (落地木宫灯) beside bench
+  const lx = 21;
+  g.box(lx - 3, 0, -3, lx + 3, 1, 3, dark);
+  g.box(lx - 2, 2, -2, lx + 2, 13, 2, cedar);
+  g.box(lx - 3, 14, -3, lx + 3, 15, 3, dark);
+  g.box(lx - 3, 16, -3, lx + 3, 23, 3, paper, true);
+  for (const cx of [lx - 3, lx + 3]) {
+    for (const cz of [-3, 3]) {
+      g.box(cx, 16, cz, cx, 23, cz, dark);
+    }
+  }
+  g.box(lx - 4, 24, -4, lx + 4, 24, 4, dark);
+  g.box(lx - 2, 25, -2, lx + 2, 25, 2, dark);
+
+  group.add(g.compile({ voxelSize: vs, roughness: 0.72, emissiveBoost: 1.4 }));
+  const halo = createSoftGlowHalo(2.0, 0.36, 0xffaa44);
+  halo.position.set(1.5, 1.45, 0);
+  group.add(halo);
+  return group;
+}
+
+/**
+ * Cozy Entry Red-Gold Tatami Welcome Runner Carpet (玄关红毡迎宾踏道).
+ */
+export function buildEntryWelcomeCarpet(lengthMeters = 6.2) {
+  const g = new VoxelGrid();
+  const vs = 0.085;
+  const halfL = Math.round(lengthMeters / vs / 2);
+  const red = 0x9c241b;
+  const redLight = 0xb52d22;
+  const gold = 0xd99b2e;
+  const border = 0x4f1810;
+
+  for (let z = -halfL; z <= halfL; z++) {
+    for (let x = -14; x <= 14; x++) {
+      let col = (Math.abs(x) + Math.abs(z)) % 6 === 0 ? redLight : red;
+      if (Math.abs(x) === 14 || Math.abs(z) === halfL) col = border;
+      else if (Math.abs(x) === 12 || Math.abs(z) === halfL - 2) col = gold;
+      g.set(x, 0, z, col);
+    }
+  }
+  return g.compile({ voxelSize: vs, roughness: 0.88, castShadow: false, receiveShadow: true, jitter: 0.015 });
+}
+
+/**
+ * Tidy Roped-Off Tatami Lounge Placeholder before Player Buys the 4th Luxury Bath Expansion!
+ */
+export function buildExpansionSitePlaceholder() {
+  const g = new VoxelGrid();
+  const vs = 0.085;
+  const tatami = 0xb8a363;
+  const border = 0x4f3a1e;
+  const post = 0x6b3a1b;
+  const gold = 0xe6ab38;
+  // Low tatami mat deck with 4 corner wooden posts ready to become the 4th luxury tub!
+  g.box(-17, 0, -13, 17, 1, 13, tatami);
+  for (let x = -17; x <= 17; x++) {
+    g.set(x, 1, -13, border);
+    g.set(x, 1, 13, border);
+  }
+  for (let z = -13; z <= 13; z++) {
+    g.set(-17, 1, z, border);
+    g.set(17, 1, z, border);
+  }
+  for (const cx of [-16, 16]) {
+    for (const cz of [-12, 12]) {
+      g.box(cx, 2, cz, cx, 9, cz, post);
+      g.set(cx, 10, cz, gold, true);
+    }
+  }
+  // Low wooden tea table in center of resting area
+  g.box(-5, 2, -4, 5, 4, 4, 0x5c3016);
+  g.box(-6, 5, -5, 6, 5, 5, 0x99582a);
+  return g.compile({ voxelSize: vs, roughness: 0.78, emissiveBoost: 1.3 });
+}
+
+/**
+ * Indoor Decorative Blooming Sakura Bonsai Pot (unlocked with Deluxe Bathhouse Expansion!).
+ */
+export function buildIndoorSakuraBonsai() {
+  const g = new VoxelGrid();
+  const vs = 0.068;
+  // Glazed ceramic pot
+  g.box(-5, 0, -5, 5, 5, 5, 0x3a2e2b);
+  g.box(-6, 5, -6, 6, 6, 6, 0x57423a);
+  g.box(-4, 6, -4, 4, 6, 4, 0x3b2416);
+  // Twisting bonsai trunk
+  g.box(-1, 7, -1, 1, 16, 1, 0x4d2a1b);
+  g.box(-5, 13, 0, 0, 16, 1, 0x4d2a1b);
+  g.box(0, 15, -1, 6, 18, 1, 0x4d2a1b);
+  // Pink sakura blossom tufts
+  g.ellipsoid(-5, 19, 1, 4.5, 3.0, 4.0, 0xff94be);
+  g.ellipsoid(6, 21, 0, 4.8, 3.2, 4.2, 0xffb3d1);
+  g.ellipsoid(0, 23, -1, 5.2, 3.2, 4.5, 0xffd1e6, true);
+  return g.compile({ voxelSize: vs, roughness: 0.76, emissiveBoost: 1.15 });
+}
+

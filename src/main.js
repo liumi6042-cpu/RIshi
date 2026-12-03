@@ -16,30 +16,51 @@ const HIRE_ITEMS = [
   {
     id: 'shoes',
     title: '👟 轻便木屐草鞋',
-    desc: '跑腿速度提升 30%，冲刺体力恢复快一倍！',
-    cost: 50,
+    desc: '跑腿速度提升 28%，冲刺体力恢复快一倍！',
+    cost: 80,
     isUpgrade: true,
   },
   {
     id: 'soot',
     title: '⚫ 小煤球（烧水帮手）',
-    desc: '一蹦一跳往砖炉添发光煤块，再也不用担心水温变凉！',
-    cost: 60,
+    desc: '两只毛茸茸小煤球自动往砖炉添发光煤块，守住全屋水温！',
+    cost: 120,
     role: 'soot',
+  },
+  {
+    id: 'bigBoiler',
+    title: '🔥 紫铜保温大锅炉',
+    desc: '全店水温散失速度减半，单次添煤保温更持久！',
+    cost: 160,
+    isUpgrade: true,
   },
   {
     id: 'frog',
     title: '🐸 青蛙伙计（刷池保洁）',
     desc: '系着围裙扛大木刷，自动刷净浑浊汤池、擦干河童水渍！',
-    cost: 100,
+    cost: 220,
     role: 'frog',
+  },
+  {
+    id: 'luxuryTub',
+    title: '🏗️ 扩建：4号豪华金边大池',
+    desc: '把大堂榻榻米空位扩建为金边大池！该池汤费 +50%，同时接待客流上限增至 6 位！',
+    cost: 300,
+    isExpansion: true,
   },
   {
     id: 'foxClerk',
     title: '🦊 狐狸账房（迎客收银）',
-    desc: '守在门口收银台自动结账，还能一眼识破狸猫的树叶假钱！',
-    cost: 140,
+    desc: '守在玄关收银台自动结账、识破狸猫树叶假钱，且全店小费 +15%！',
+    cost: 360,
     role: 'foxClerk',
+  },
+  {
+    id: 'deluxe',
+    title: '🏮 汤屋豪华扩装（樱花灯笼）',
+    desc: '玄关添置盛开樱花盆景、大堂加挂喜庆灯笼，全店所有收入再 +25%！',
+    cost: 480,
+    isExpansion: true,
   },
 ];
 
@@ -105,7 +126,7 @@ const state = {
   phase: 'title', // 'title' | 'playing' | 'hire' | 'summary'
   night: 1,
   timeLeft: NIGHT_DURATION,
-  coins: 40,
+  coins: 20,
   nightEarned: 0,
   nightGuestsServed: 0,
   nightReviews: [],
@@ -124,11 +145,11 @@ const state = {
   bannerTimer: 0,
 };
 
-// Player position & look angles (starts overlooking the tubs, red bridge & boiler!)
+// Player starts in the grand open hall overlooking all tubs & spacious red-carpet entry foyer!
 const player = {
-  pos: new THREE.Vector3(1.1, 1.58, 4.1),
-  yaw: 0.22,
-  pitch: -0.08,
+  pos: new THREE.Vector3(2.4, 1.58, 5.8),
+  yaw: 0.28,
+  pitch: -0.06,
   radius: 0.42,
   stepAccum: 0,
 };
@@ -147,16 +168,19 @@ function showBanner(msg, duration = 3.2) {
 }
 
 function addCoins(amount, burstPos = null) {
-  const mult = state.blessingTimer > 0 ? 2 : 1;
-  const total = Math.round(amount * mult);
+  let mult = 1.0;
+  if (state.blessingTimer > 0) mult *= 1.5;
+  if (state.owned.has('foxClerk')) mult *= 1.15;
+  if (state.owned.has('deluxe')) mult *= 1.25;
+  const total = Math.max(1, Math.round(amount * mult));
   state.coins += total;
   state.nightEarned += total;
   elCoins.textContent = String(state.coins);
   elHireCoins.textContent = String(state.coins);
   if (burstPos) {
-    world.spawnCoinBurst(burstPos.x, burstPos.y, burstPos.z, Math.min(12, Math.max(4, Math.floor(total / 10))));
+    world.spawnCoinBurst(burstPos.x, burstPos.y, burstPos.z, Math.min(10, Math.max(3, Math.floor(total / 8))));
   }
-  sound.coin(total >= 50);
+  sound.coin(total >= 36);
   return total;
 }
 
@@ -168,20 +192,21 @@ function setHeldItem(itemId) {
 
 // --- Spawn & AI for Yokai Guests ---
 function getBridgeY(z) {
-  if (z >= -6.5) return 0;
-  const t = Math.max(0, Math.min(1, (-6.9 - z) / (13 * 0.96)));
-  return Math.sin(t * Math.PI) * 0.65;
+  const bz = world.bridgeStartZ ?? -10.8;
+  if (z >= bz) return 0;
+  const t = Math.max(0, Math.min(1, (bz - z) / 13.5));
+  return Math.sin(t * Math.PI) * 0.68;
 }
 
 function spawnGuest(forcedKind = null) {
-  if (guests.length >= 4) return;
+  const maxGuests = state.owned.has('luxuryTub') ? 6 : 4;
+  if (guests.length >= maxGuests) return;
   let kind = forcedKind;
   if (!kind) {
     const pool =
       state.night === 1 && state.spawnedThisNight < 2
         ? ['kappa', 'lantern', 'tanuki']
         : ['kappa', 'tanuki', 'lantern', 'yukionna', 'kappa', 'tanuki'];
-    // Prefer Yuki-onna only if cold spring isn't already taken by Yuki-onna
     const coldTub = world.tubs.find((t) => t.isCold);
     kind = pool[Math.floor(Math.random() * pool.length)];
     if (kind === 'yukionna' && coldTub && coldTub.occupant) {
@@ -191,7 +216,7 @@ function spawnGuest(forcedKind = null) {
 
   const def = YOKAI_CATALOG[kind];
   const visual = buildYokaiMesh(kind);
-  visual.root.position.set((Math.random() - 0.5) * 1.4, getBridgeY(-19.2), -19.2);
+  visual.root.position.set((Math.random() - 0.5) * 1.6, getBridgeY(-23.2), -23.2);
   scene.add(visual.root);
 
   const wantedHerb = def.herbs[Math.floor(Math.random() * def.herbs.length)];
@@ -202,7 +227,7 @@ function spawnGuest(forcedKind = null) {
     kind,
     def,
     ...visual,
-    state: 'entering', // entering | toTub | soaking | toCheckout | checkout | exiting
+    state: 'entering',
     targetTub: null,
     wantedHerb,
     wantedSnack,
@@ -210,15 +235,17 @@ function spawnGuest(forcedKind = null) {
     snackRequested: false,
     snackSatisfied: false,
     soakTimer: 0,
-    soakDuration: def.vip ? 20 : 16,
+    soakDuration: def.vip ? 20 : 17,
     patience: 1,
     tipBonus: 0,
+    chilled: false,
+    usedLuxuryTub: false,
     fakeCoinActive: false,
     fakeCoinCaught: false,
     fakeCoinTimer: 0,
     walkPhase: Math.random() * 6.28,
     slipTimer: 0,
-    speed: def.vip ? 2.15 : 1.9 + Math.random() * 0.3,
+    speed: def.vip ? 2.25 : 2.0 + Math.random() * 0.3,
   };
 
   world.interactables.push({
@@ -237,10 +264,13 @@ function spawnGuest(forcedKind = null) {
 }
 
 function findAvailableTub(guest) {
-  const freeTubs = world.tubs.filter((t) => !t.occupant && !t.dirty);
+  const freeTubs = world.tubs.filter((t) => t.unlocked && !t.occupant && !t.dirty);
   if (freeTubs.length === 0) return null;
   if (guest.def.strictCold) {
     return freeTubs.find((t) => t.isCold) || null;
+  }
+  if (guest.def.vip) {
+    return freeTubs.find((t) => t.isLuxury) || freeTubs.find((t) => !t.isCold) || freeTubs[0];
   }
   if (guest.def.prefersCold) {
     return freeTubs.find((t) => t.isCold) || freeTubs[0];
@@ -275,23 +305,26 @@ function removeGuest(guest) {
 
 function completeGuestCheckout(guest, byWorker = false) {
   if (guest.state !== 'checkout') return;
-  let pay = guest.def.basePay + guest.tipBonus;
+  let base = guest.def.basePay;
+  if (guest.usedLuxuryTub) base = Math.round(base * 1.5);
+  if (guest.chilled) base = Math.round(base * 0.7);
+  let pay = base + guest.tipBonus;
   if (guest.fakeCoinActive) {
-    // Caught Tanuki's fake leaf money!
+    // Caught Tanuki's fake leaf money! Balanced +18 bonus penalty
     guest.fakeCoinCaught = true;
     guest.fakeCoinActive = false;
-    pay = pay * 2;
+    pay += 18;
     state.caughtTanukiCount++;
     sound.catchFake();
     const earned = addCoins(pay, guest.root.position);
-    showBanner(`🍃 拆穿了贪吃狸猫的树叶假钱！它害羞地赔了 ${earned} 妖币！`, 3.2);
+    showBanner(`🍃 拆穿了贪吃狸猫的树叶假钱！它害羞地多赔共 ${earned} 妖币！`, 3.2);
   } else {
     const earned = addCoins(pay, guest.root.position);
     if (guest.def.vip) {
       state.servedInariCount++;
-      state.blessingTimer = 25;
+      state.blessingTimer = 20;
       sound.bellStart();
-      showBanner(`🦊 稻荷狐神心满意足！赏赐 ${earned} 妖币 + 25秒神明双倍祝福！`, 4.2);
+      showBanner(`🦊 稻荷狐神心满意足！赏赐 ${earned} 妖币 + 20秒妖币+50%祝福！`, 4.2);
     } else if (!byWorker) {
       showBanner(`🪙 招待了「${guest.def.name}」，进账 +${earned} 妖币`, 2.0);
     }
@@ -323,7 +356,7 @@ function updateGuests(dt, elapsed) {
     }
 
     if (g.state === 'entering') {
-      const arrived = moveToward(g.root, new THREE.Vector3(0, 0, -4.6), g.speed, dt);
+      const arrived = moveToward(g.root, world.foyerEntryPoint, g.speed, dt);
       g.walkPhase += dt * 9;
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
@@ -335,7 +368,6 @@ function updateGuests(dt, elapsed) {
           g.targetTub = tub;
           g.state = 'toTub';
         } else {
-          // Wait politely near doorway until a tub frees up
           g.patience = Math.max(0.15, g.patience - dt * 0.025);
           updateBubbleSprite(g.bubble, {
             icon: '⏳',
@@ -352,7 +384,6 @@ function updateGuests(dt, elapsed) {
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
 
-      // Check stepping on Kappa water puddle!
       if (!g.def.leavesPuddle) {
         for (const p of world.puddles) {
           if (!p.cleaned && Math.hypot(g.root.position.x - p.x, g.root.position.z - p.z) < 0.65) {
@@ -364,22 +395,22 @@ function updateGuests(dt, elapsed) {
 
       if (arrived) {
         g.state = 'soaking';
+        g.usedLuxuryTub = Boolean(g.targetTub.isLuxury);
         g.root.position.copy(g.targetTub.soakPoint);
         g.root.rotation.y = Math.atan2(player.pos.x - g.root.position.x, player.pos.z - g.root.position.z);
         g.body.position.y = 0;
         g.body.rotation.z = 0;
         if (g.extras.headTowel) g.extras.headTowel.visible = true;
-        // Cold tub doesn't require herb token; hot tub checks if current herb already matches!
         if (g.targetTub.isCold || g.targetTub.herb === g.wantedHerb) {
           g.herbSatisfied = true;
-          g.tipBonus += 8;
+          g.tipBonus += 3;
         }
         sound.splash();
       }
     } else if (g.state === 'soaking') {
       const coldRoom = !g.targetTub.isCold && state.boilerTemp < 35;
       if (coldRoom) {
-        // Shiver visibly when boiler runs cold!
+        g.chilled = true;
         g.body.position.x = Math.sin(elapsed * 42) * 0.04;
         g.patience = Math.max(0.1, g.patience - dt * (g.def.coldSensitive ? 0.09 : 0.04));
         updateBubbleSprite(g.bubble, {
@@ -489,12 +520,12 @@ function updateGuests(dt, elapsed) {
         });
       }
     } else if (g.state === 'exiting') {
-      const wp = g.root.position.z > -6.6 ? new THREE.Vector3(0, 0, -7.2) : new THREE.Vector3(0, 0, -20.5);
+      const wp = g.root.position.z > -10.8 ? new THREE.Vector3(0, 0, -11.4) : new THREE.Vector3(0, 0, -24.4);
       const arrived = moveToward(g.root, wp, g.speed * 1.15, dt);
       g.walkPhase += dt * 9;
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
-      if (arrived && g.root.position.z < -19.5) {
+      if (arrived && g.root.position.z < -23.5) {
         removeGuest(g);
       }
     }
@@ -504,10 +535,9 @@ function updateGuests(dt, elapsed) {
 // --- Spawn & AI for Hired Yokai Workers ---
 function spawnWorker(role) {
   if (role === 'soot') {
-    // Spawn a cute duo of coal-carrying soot-sprites just like concept_01 & 03!
     for (let k = 0; k < 2; k++) {
       const visual = buildWorkerMesh('soot');
-      visual.root.position.set(3.8 + k * 0.65, 0, -1.2 - k * 0.6);
+      visual.root.position.set(5.4 + k * 0.65, 0, -1.8 - k * 0.6);
       scene.add(visual.root);
       world.spawnScrubBubbles(visual.root.position.x, 0.8, visual.root.position.z, 0xffe485, 10);
       workers.push({
@@ -523,10 +553,10 @@ function spawnWorker(role) {
   }
   const visual = buildWorkerMesh(role);
   if (role === 'frog') {
-    visual.root.position.set(-1.5, 0, 0.2);
+    visual.root.position.set(-2.6, 0, 0.6);
   } else if (role === 'foxClerk') {
-    visual.root.position.set(3.9, 0, -5.85);
-    visual.root.rotation.y = 0; // faces hall & reception desk!
+    visual.root.position.copy(world.foxClerkPos);
+    visual.root.rotation.y = 0;
   }
   scene.add(visual.root);
   world.spawnScrubBubbles(visual.root.position.x, 0.8, visual.root.position.z, 0xffe485, 14);
@@ -546,17 +576,16 @@ function updateWorkers(dt, elapsed) {
     if (w.workCooldown > 0) w.workCooldown -= dt;
 
     if (w.role === 'soot') {
-      // Hop happily near boiler; whenever boilerTemp < 84, toss glowing coal in!
       const off = w.homeOffset || 0;
-      const coalBasket = new THREE.Vector3(3.85 + off * 0.45, 0, -1.45 - off * 0.5);
-      const furnaceMouth = new THREE.Vector3(4.35, 0, -2.35 - off * 0.45);
+      const coalBasket = new THREE.Vector3(5.55 + off * 0.45, 0, -2.1 - off * 0.5);
+      const furnaceMouth = new THREE.Vector3(6.1, 0, -3.0 - off * 0.45);
       if (state.boilerTemp < 84) {
         const atFurnace = moveToward(w.root, furnaceMouth, 2.3, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.7)) * 0.22;
         if (w.extras.coal) w.extras.coal.visible = true;
         if (atFurnace && w.workCooldown <= 0) {
           state.boilerTemp = Math.min(100, state.boilerTemp + 22);
-          world.spawnScrubBubbles(4.8, 0.8, -2.55, 0xff7b24, 6);
+          world.spawnScrubBubbles(6.6, 0.8, -3.2, 0xff7b24, 6);
           sound.coalFire();
           w.workCooldown = 2.4;
         }
@@ -565,11 +594,10 @@ function updateWorkers(dt, elapsed) {
         w.body.position.y = Math.abs(Math.sin(w.phase * 0.7)) * 0.08;
       }
     } else if (w.role === 'frog') {
-      // Automatically find dirty tubs or Kappa floor puddles and scrub them sparkling clean!
-      const dirtyTub = world.tubs.find((t) => t.dirty && !t.occupant);
+      const dirtyTub = world.tubs.find((t) => t.unlocked && t.dirty && !t.occupant);
       const puddle = world.puddles.find((p) => !p.cleaned);
       if (dirtyTub) {
-        const arrived = moveToward(w.root, dirtyTub.entryPoint, 2.5, dt);
+        const arrived = moveToward(w.root, dirtyTub.entryPoint, 2.6, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.5)) * 0.2;
         if (arrived) {
           if (w.extras.rightArm) w.extras.rightArm.rotation.x = Math.sin(elapsed * 22) * 0.6;
@@ -594,13 +622,11 @@ function updateWorkers(dt, elapsed) {
           sound.cleanSparkle();
         }
       } else {
-        // Cheerful idle hop near center-left
-        moveToward(w.root, new THREE.Vector3(-1.3, 0, 0.4), 1.5, dt);
+        moveToward(w.root, new THREE.Vector3(-2.6, 0, 0.6), 1.5, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 0.8)) * 0.1;
         if (w.extras.rightArm) w.extras.rightArm.rotation.x = 0;
       }
     } else if (w.role === 'foxClerk') {
-      // Stands behind the reception counter; automatically collects checkout & catches Tanuki fake coins!
       w.body.position.y = Math.sin(elapsed * 2.5) * 0.04;
       const waitingGuest = guests.find((g) => g.state === 'checkout');
       if (waitingGuest && w.workCooldown <= 0) {
@@ -695,9 +721,10 @@ function performInteract() {
   }
 
   if (t.type === 'boiler') {
-    state.boilerTemp = Math.min(100, state.boilerTemp + 32);
+    const add = state.owned.has('bigBoiler') ? 45 : 32;
+    state.boilerTemp = Math.min(100, state.boilerTemp + add);
     fpHand.triggerSwing(false);
-    world.spawnScrubBubbles(4.9, 0.85, -2.55, 0xff8022, 8);
+    world.spawnScrubBubbles(6.6, 0.85, -3.2, 0xff8022, 8);
     sound.coalFire();
     return;
   }
@@ -746,8 +773,8 @@ function performInteract() {
       sound.splash();
       if (guest && guest.state === 'soaking' && !guest.herbSatisfied && guest.wantedHerb === state.heldItem) {
         guest.herbSatisfied = true;
-        guest.tipBonus += 14;
-        showBanner(`✨ ${guest.def.name} 超喜欢这池${HERB_STYLES[tub.herb].name}！小费 +14`, 2.2);
+        guest.tipBonus += 6;
+        showBanner(`✨ ${guest.def.name} 超喜欢这池${HERB_STYLES[tub.herb].name}！小费 +6`, 2.2);
       }
       setHeldItem(null);
       return;
@@ -756,7 +783,7 @@ function performInteract() {
     // 4. Serve snack/towel to soaking guest!
     if (guest && guest.state === 'soaking' && guest.snackRequested && !guest.snackSatisfied && state.heldItem === guest.wantedSnack) {
       guest.snackSatisfied = true;
-      const bonus = state.heldItem === 'dango' ? 28 : state.heldItem === 'milk' ? 22 : 16;
+      const bonus = state.heldItem === 'dango' ? 10 : state.heldItem === 'milk' ? 8 : 6;
       guest.tipBonus += bonus;
       fpHand.triggerSwing(false);
       world.spawnScrubBubbles(guest.root.position.x, 1.35, guest.root.position.z, 0xffd754, 10);
@@ -1045,7 +1072,7 @@ function renderHireList() {
         <div class="hire-desc">${item.desc}</div>
       </div>
       <button class="hire-buy-btn" ${owned || state.coins < item.cost ? 'disabled' : ''}>
-        ${owned ? '✅ 已在岗生效' : `🪙 ${item.cost} 妖币雇佣`}
+        ${owned ? '✅ 已拥有生效' : `🪙 ${item.cost} 妖币解锁`}
       </button>
     `;
     const btn = card.querySelector('button');
@@ -1058,6 +1085,15 @@ function renderHireList() {
       if (item.role) {
         spawnWorker(item.role);
         showBanner(`🎉 ${item.title} 上岗干活啦！`, 3.0);
+      } else if (item.id === 'luxuryTub') {
+        world.unlockLuxuryTub();
+        showBanner(`🏗️ 4号豪华金边大池扩建落成！汤费+50%、客流增至6位！`, 3.6);
+      } else if (item.id === 'deluxe') {
+        world.unlockDeluxeDecor();
+        showBanner(`🏮 汤屋豪华扩装完成！玄关樱花与大堂灯笼璀璨亮起！`, 3.6);
+      } else if (item.id === 'bigBoiler') {
+        state.boilerTemp = 100;
+        showBanner(`🔥 紫铜保温大锅炉升级完成，水温更稳更暖啦！`, 3.0);
       } else {
         showBanner(`👟 换上轻便草鞋，跑腿速度飞起！`, 2.6);
       }
@@ -1180,13 +1216,13 @@ function startNight(nightNum) {
     firstKappa.root.rotation.y = 0.72;
     if (firstKappa.extras.headTowel) firstKappa.extras.headTowel.visible = true;
   }
-  // Also send Tanuki & Chochin-obake walking right into the hall so the bathhouse feels alive immediately!
+  // Also send Tanuki & Chochin-obake strolling through the spacious entry foyer & red bridge!
   spawnGuest('tanuki');
   const firstTanuki = guests[guests.length - 1];
-  if (firstTanuki) firstTanuki.root.position.set(0.6, 0, -4.8);
+  if (firstTanuki) firstTanuki.root.position.set(0.5, 0, -7.8);
   spawnGuest('lantern');
   const firstLantern = guests[guests.length - 1];
-  if (firstLantern) firstLantern.root.position.set(-0.5, 0.25, -8.5);
+  if (firstLantern) firstLantern.root.position.set(-0.5, getBridgeY(-13.5), -13.5);
   state.spawnTimer = 9.5;
 
   sound.ensureContext();
@@ -1226,7 +1262,7 @@ window.addEventListener('resize', () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Preview cast on the title screen so the opening backdrop echoes concept_01 right away!
+// Preview cast on the title screen standing in the spacious open bathhouse!
 (function spawnTitleBackdropCast() {
   spawnGuest('kappa');
   const k = guests[guests.length - 1];
@@ -1239,15 +1275,15 @@ window.addEventListener('resize', () => {
   spawnGuest('tanuki');
   const t = guests[guests.length - 1];
   if (t) {
-    t.root.position.set(1.2, 0, -0.35);
+    t.root.position.set(1.8, 0, -0.4);
     t.root.rotation.y = -0.35;
     t.bubble.visible = false;
   }
   spawnGuest('lantern');
   const l = guests[guests.length - 1];
   if (l) {
-    l.root.position.set(-0.6, 0, 1.4);
-    l.root.rotation.y = 0.5;
+    l.root.position.set(-1.2, 0, -6.2);
+    l.root.rotation.y = 0.4;
     l.bubble.visible = false;
   }
 })();
@@ -1261,8 +1297,8 @@ function animate(now) {
   const elapsed = now / 1000;
 
   if (state.phase === 'title') {
-    camera.position.set(1.1, 1.65, 4.15);
-    camera.lookAt(-1.6, 1.25, -2.2);
+    camera.position.set(2.4, 1.65, 5.8);
+    camera.lookAt(-2.0, 1.3, -2.8);
   } else if (state.phase === 'playing') {
     updatePlayer(dt);
     updateRaycast();
@@ -1273,8 +1309,9 @@ function animate(now) {
     const secs = String(Math.floor(state.timeLeft % 60)).padStart(2, '0');
     elClock.textContent = `${mins}:${secs}`;
 
-    // Boiler cools gradually so players/soot-sprite need to tend it!
-    state.boilerTemp = Math.max(10, state.boilerTemp - dt * 1.65);
+    // Boiler cools gradually (cut in half when upgraded to 紫铜保温大锅炉!)
+    const coolRate = state.owned.has('bigBoiler') ? 0.8 : 1.55;
+    state.boilerTemp = Math.max(10, state.boilerTemp - dt * coolRate);
     if (state.boilerTemp < 35) state.boilerWentCold = true;
     const tempPct = Math.round(state.boilerTemp);
     elBoilerBar.style.width = `${tempPct}%`;
