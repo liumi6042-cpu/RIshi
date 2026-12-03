@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildSharedTextures, createBox, createPixelTexture, getVoxelMaterial } from './voxelBuilder.js';
 import { VoxelGrid } from './voxelEngine.js';
 import {
+  buildAnimatedManekiNeko,
   buildBathDeckProps,
   buildDetailedApothecaryCabinet,
   buildDetailedBalcony,
@@ -18,6 +19,7 @@ import {
   buildFineSakuraTree,
   buildFoyerWaitingSet,
   buildIndoorSakuraBonsai,
+  buildReceptionDeskProps,
   buildSouvenirDisplayShelf,
   createSoftGlowHalo,
 } from './voxelArchitecture.js';
@@ -872,31 +874,30 @@ export function buildBathhouseScene(scene) {
     spawnScrubBubbles(0, 1.5, -8.8, 0xffa8cc, 24);
   };
 
-  // --- RECEPTION COUNTER IN THE SPACIOUS ENTRY FOYER (x: 4.8, z: -8.2) ---
+  // --- EXQUISITE RECEPTION COUNTER WITH WAVING MANEKI-NEKO, ABACUS, LEDGER, BELL & COIN BOX ---
   const receptionGroup = new THREE.Group();
   receptionGroup.position.set(4.8, 0, -8.2);
   scene.add(receptionGroup);
-  receptionGroup.add(buildDetailedCounter(2.5, 1.08, 0.96));
+  receptionGroup.add(buildDetailedCounter(2.55, 1.12, 0.96));
 
-  receptionGroup.add(createBox(0.72, 0.1, 0.56, 0x6e3d1d, -0.55, 1.04, 0.06));
   const coinGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.35, 0.35), toneMapped: false });
-  for (let i = 0; i < 8; i++) {
-    receptionGroup.add(
-      createBox(
-        0.16,
-        0.05,
-        0.16,
-        coinGlowMat,
-        -0.72 + (i % 4) * 0.12,
-        1.1 + Math.floor(i / 4) * 0.045,
-        -0.02 + Math.floor(i / 4) * 0.15
-      )
-    );
-  }
-  const neko = buildVoxelManekiNeko();
-  neko.position.set(0.65, 1.01, 0.04);
-  neko.rotation.y = -0.35;
-  receptionGroup.add(neko);
+
+  // Detailed front-desk prop suite (carved coin box with stacked koban coins, abacus, ledger + brush, brass bell, sakura vase, desk lamp!)
+  const deskProps = buildReceptionDeskProps();
+  deskProps.position.set(0, 0.99, 0);
+  receptionGroup.add(deskProps);
+
+  // Soft warm glow halo for reception desk lamp
+  const recLampHalo = createSoftGlowHalo(1.3, 0.35, 0xffaa44);
+  recLampHalo.position.set(-1.05, 1.18, -0.28);
+  receptionGroup.add(recLampHalo);
+  animated.glowHalos.push({ sprite: recLampHalo, baseOpacity: 0.35, phase: 2.3 });
+
+  // High-detail animated Maneki-Neko sitting on silk cushion waving its beckoning paw!
+  const nekoRig = buildAnimatedManekiNeko();
+  nekoRig.group.position.set(0.66, 0.99, 0.06);
+  nekoRig.group.rotation.y = -0.32;
+  receptionGroup.add(nekoRig.group);
   addCollider(3.4, 6.2, -8.9, -7.5);
 
   // 3D Souvenir Trophy Display Shelf behind the Reception Counter (神明纪念品陈列架!)
@@ -1192,6 +1193,12 @@ export function buildBathhouseScene(scene) {
 
     for (const lm of animated.lanternMeshes) {
       lm.group.rotation.z = Math.sin(elapsed * 1.15 + lm.phase) * 0.022;
+    }
+
+    // Beckoning Maneki-Neko rhythmic paw wave + gentle happy bob!
+    if (nekoRig && nekoRig.pawPivot) {
+      nekoRig.pawPivot.rotation.x = 0.25 + Math.sin(elapsed * 4.4) * 0.42;
+      nekoRig.group.rotation.z = Math.sin(elapsed * 2.2) * 0.025;
     }
 
     boilerLight.intensity = (boilerCloggedVisual ? 1.2 : 2.6 + warmth * 6.5) + Math.sin(elapsed * 10) * 0.65;

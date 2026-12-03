@@ -611,6 +611,207 @@ export function buildEntranceArchBeam() {
 }
 
 /**
+ * High-Detail Sculpted Maneki-Neko (高精细招财猫) on a red-gold silk zabuton cushion,
+ * with a SEPARATE articulated waving right paw so it genuinely beckons customers!
+ */
+export function buildAnimatedManekiNeko() {
+  const root = new THREE.Group();
+  const vs = 0.032; // Ultra-fine 3.2cm voxel resolution!
+
+  const bodyGrid = new VoxelGrid();
+  const white = 0xfff8f0;
+  const cream = 0xf2e8dc;
+  const red = 0xd62b22;
+  const redDark = 0x9e1b14;
+  const gold = 0xf2bf38;
+  const pink = 0xff9eb8;
+  const eye = 0x241510;
+  const calicoOrange = 0xe87b27;
+
+  // Red & gold embroidered zabuton silk cushion underneath cat
+  bodyGrid.box(-7, 0, -6, 7, 1, 6, redDark);
+  bodyGrid.box(-6, 2, -5, 6, 2, 5, red);
+  for (const [tx, tz] of [[-7, -6], [7, -6], [-7, 6], [7, 6]]) {
+    bodyGrid.set(tx, 1, tz, gold); // golden cushion corner tassels!
+  }
+
+  // Plump rounded cat body & tucked paws sitting on cushion
+  bodyGrid.ellipsoid(0, 6, 0, 5.2, 4.6, 4.4, white);
+  bodyGrid.box(-4, 3, 2, -2, 4, 5, cream); // left tucked front foot
+  bodyGrid.box(2, 3, 2, 4, 4, 5, cream);   // right tucked front foot
+  // Cute calico spots on back & side
+  bodyGrid.box(-5, 5, -3, -3, 8, -1, calicoOrange);
+  bodyGrid.box(2, 4, -4, 4, 7, -2, 0x3b2c26);
+  // Left paw holding a tiny golden Koban fortune coin against tummy!
+  bodyGrid.box(-5, 6, 2, -3, 9, 4, white);
+  bodyGrid.box(-2, 5, 4, 2, 8, 5, gold);
+  bodyGrid.box(-1, 6, 5, 1, 7, 5, 0xffe066, true);
+
+  // Red knotted ribbon collar + shiny gold bell
+  bodyGrid.box(-5, 10, -4, 5, 11, 4, red);
+  bodyGrid.box(-1, 9, 5, 1, 11, 5, gold, true);
+
+  // Cute round sculpted cat head + plump cheeks + tall pointy ears with pink insides
+  bodyGrid.ellipsoid(0, 15, 0, 5.6, 4.4, 4.8, white);
+  bodyGrid.box(-6, 13, -2, 6, 15, 3, white); // chubby cheeks
+  // Calico ear & forehead patch
+  bodyGrid.box(-5, 18, -2, -2, 20, 2, calicoOrange);
+  bodyGrid.box(-5, 19, -1, -3, 22, 1, calicoOrange);
+  bodyGrid.set(-4, 23, 0, calicoOrange);
+  bodyGrid.box(-4, 20, 2, -3, 21, 2, pink); // pink left inner ear
+  bodyGrid.box(2, 19, -1, 5, 22, 1, white);
+  bodyGrid.set(4, 23, 0, white);
+  bodyGrid.box(3, 20, 2, 4, 21, 2, pink);   // pink right inner ear
+
+  // Smiling crescent eyes (^^), pink nose, tiny cat mouth & whiskers!
+  bodyGrid.set(-3, 16, 5, eye); bodyGrid.set(-2, 17, 5, eye); bodyGrid.set(-1, 16, 5, eye);
+  bodyGrid.set(1, 16, 5, eye);  bodyGrid.set(2, 17, 5, eye);  bodyGrid.set(3, 16, 5, eye);
+  bodyGrid.set(0, 15, 5, pink);
+  bodyGrid.set(-1, 14, 5, eye); bodyGrid.set(1, 14, 5, eye);
+  bodyGrid.set(-4, 14, 5, pink); bodyGrid.set(4, 14, 5, pink); // rosy cheeks
+  // Whisker marks
+  bodyGrid.set(-6, 15, 3, 0x5c463c); bodyGrid.set(-6, 13, 3, 0x5c463c);
+  bodyGrid.set(6, 15, 3, 0x5c463c);  bodyGrid.set(6, 13, 3, 0x5c463c);
+
+  // Cute curved tail curling behind
+  bodyGrid.box(-1, 3, -6, 1, 8, -5, calicoOrange);
+  bodyGrid.box(-1, 8, -7, 1, 9, -6, white);
+
+  root.add(bodyGrid.compile({ voxelSize: vs, roughness: 0.52, emissiveBoost: 1.2 }));
+
+  // Articulated Right Beckoning Paw pivoted right at the shoulder!
+  const pawPivot = new THREE.Group();
+  pawPivot.position.set(5.2 * vs, 10.2 * vs, 1.5 * vs);
+  const pg = new VoxelGrid();
+  pg.box(-1, 0, -1, 2, 6, 2, white);
+  pg.box(-1, 5, 2, 2, 7, 3, white); // curled forward paw pad
+  pg.box(0, 5, 3, 1, 6, 3, pink);   // cute pink paw bean!
+  pawPivot.add(pg.compile({ voxelSize: vs, centerX: false, centerZ: false, minYToZero: false, roughness: 0.52 }));
+  root.add(pawPivot);
+
+  return { group: root, pawPivot };
+}
+
+/**
+ * Exquisite Front Desk Reception Props (精细收银台全套细节):
+ * - Carved wooden coin tray with crisp non-glaring stacked gold Koban coins
+ * - Traditional wooden Abacus (立体算盘珠)
+ * - Open calligraphy ledger book + inkstone & brush stand (账本与毛笔)
+ * - Brass reception service bell (铜摇铃)
+ * - Mini bamboo vase with pink sakura twig + wooden bath-tag rack!
+ */
+export function buildReceptionDeskProps() {
+  const group = new THREE.Group();
+  const vs = 0.032;
+
+  // 1. Carved dark-wood coin box with crisp distinct stacked gold coins (NO flat white bloom!)
+  const coinG = new VoxelGrid();
+  const trayDark = 0x452210;
+  const trayWood = 0x6e3a1c;
+  const gold1 = 0xe8b428;
+  const gold2 = 0xffcf40;
+  const goldShade = 0xc48f18;
+  coinG.box(-9, 0, -7, 9, 1, 7, trayDark);
+  for (let x = -9; x <= 9; x++) {
+    coinG.box(x, 2, -7, x, 3, -7, trayWood);
+    coinG.box(x, 2, 7, x, 3, 7, trayWood);
+  }
+  for (let z = -7; z <= 7; z++) {
+    coinG.box(-9, 2, z, -9, 3, z, trayWood);
+    coinG.box(9, 2, z, 9, 3, z, trayWood);
+  }
+  // Distinct stacked gold Koban & circular coins with subtle glints
+  const coinStacks = [
+    [-5, -3, 3], [-1, -2, 4], [4, -3, 2], [-4, 2, 4], [1, 3, 3], [5, 2, 3],
+  ];
+  for (const [cx, cz, h] of coinStacks) {
+    for (let y = 2; y < 2 + h; y++) {
+      const col = y === 1 + h ? gold2 : y % 2 === 0 ? gold1 : goldShade;
+      coinG.box(cx - 1, y, cz - 1, cx + 1, y, cz + 1, col, y === 1 + h && cx === -1);
+    }
+  }
+  const coinBox = coinG.compile({ voxelSize: vs, roughness: 0.35, metalness: 0.45, emissiveBoost: 1.15 });
+  coinBox.position.set(-0.78, 0, 0.08);
+  group.add(coinBox);
+
+  // 2. Traditional Japanese Wooden Soroban Abacus (立体木算盘!)
+  const abG = new VoxelGrid();
+  abG.box(-8, 0, -5, 8, 1, -5, 0x3b1d0d);
+  abG.box(-8, 0, 5, 8, 1, 5, 0x3b1d0d);
+  abG.box(-8, 0, -5, -8, 1, 5, 0x3b1d0d);
+  abG.box(8, 0, -5, 8, 1, 5, 0x3b1d0d);
+  abG.box(-8, 0, -1, 8, 1, -1, 0x5c3016); // horizontal divider bar
+  for (let x = -6; x <= 6; x += 2) {
+    abG.box(x, 0, -4, x, 0, 4, 0xc9a36b); // bamboo rods
+    abG.set(x, 1, x % 4 === 0 ? -3 : -2, 0x8f471e); // upper heaven bead
+    abG.set(x, 1, 1, 0xa85826); // lower earth beads
+    abG.set(x, 1, 3, 0xa85826);
+  }
+  const abacus = abG.compile({ voxelSize: vs, roughness: 0.65 });
+  abacus.position.set(-0.18, 0, 0.16);
+  abacus.rotation.y = 0.16;
+  group.add(abacus);
+
+  // 3. Open Ink Ledger Book + Inkstone & Brush (摊开的账本与笔墨!)
+  const bkG = new VoxelGrid();
+  bkG.box(-7, 0, -5, 7, 0, 5, 0x2f3b5c); // indigo cloth binding
+  bkG.box(-6, 1, -4, -1, 1, 4, 0xf7ecd5); // left cream page
+  bkG.box(1, 1, -4, 6, 1, 4, 0xf7ecd5);   // right cream page
+  bkG.box(0, 0, -4, 0, 1, 4, 0x8a7558);   // spine crease
+  // Tiny dark calligraphy ink columns on ledger pages
+  for (const px of [-5, -3, 2, 4]) {
+    bkG.box(px, 1, -3, px, 1, 2, 0x3b2c24);
+  }
+  // Inkstone & brush resting beside book
+  bkG.box(9, 0, -3, 12, 1, 2, 0x2b292e);
+  bkG.box(10, 1, -2, 11, 1, 1, 0x141216);
+  bkG.box(9, 1, 3, 15, 1, 3, 0x8f5626); // brush bamboo handle
+  bkG.set(8, 1, 3, 0x241d1c);           // inked bristle tip
+  const ledger = bkG.compile({ voxelSize: vs, roughness: 0.78 });
+  ledger.position.set(-0.15, 0, -0.22);
+  ledger.rotation.y = -0.08;
+  group.add(ledger);
+
+  // 4. Shiny Brass Reception Call Bell (黄铜前台摇铃!)
+  const bellG = new VoxelGrid();
+  bellG.box(-2, 0, -2, 2, 0, 2, 0x3b1f0e);
+  bellG.box(-2, 1, -2, 2, 2, 2, 0xe8b428);
+  bellG.box(-1, 3, -1, 1, 3, 1, 0xffd95c, true);
+  bellG.set(0, 4, 0, 0xffffff, true);
+  const bell = bellG.compile({ voxelSize: vs, roughness: 0.25, metalness: 0.65, emissiveBoost: 1.1 });
+  bell.position.set(0.32, 0, 0.28);
+  group.add(bell);
+
+  // 5. Mini Wooden Bath-Key Tag Rack + Bamboo Sakura Vase on right edge (浴牌小挂架 + 樱花竹瓶!)
+  const vaseG = new VoxelGrid();
+  vaseG.box(-2, 0, -2, 2, 7, 2, 0x528034); // bamboo tube vase
+  vaseG.box(-2, 3, -2, 2, 3, 2, 0x3c6124); // bamboo node
+  vaseG.box(0, 7, 0, 0, 14, 0, 0x4d2a1b);  // sakura twig
+  vaseG.box(-2, 11, -1, 1, 14, 1, 0xff9ec2);
+  vaseG.box(0, 13, -1, 3, 16, 1, 0xffc4dc, true);
+  const vase = vaseG.compile({ voxelSize: vs, roughness: 0.68, emissiveBoost: 1.1 });
+  vase.position.set(1.06, 0, -0.26);
+  group.add(vase);
+
+  // 6. Small Carved Wooden Reception Lantern on left back corner of desk!
+  const lampG = new VoxelGrid();
+  lampG.box(-3, 0, -3, 3, 1, 3, 0x452210);
+  lampG.box(-2, 2, -2, 2, 8, 2, 0xffe49e, true);
+  for (const cx of [-3, 3]) {
+    for (const cz of [-3, 3]) {
+      lampG.box(cx, 2, cz, cx, 8, cz, 0x5c2e14);
+    }
+  }
+  lampG.box(-3, 9, -3, 3, 10, 3, 0x452210);
+  const lamp = lampG.compile({ voxelSize: vs, roughness: 0.62, emissiveBoost: 1.35 });
+  lamp.position.set(-1.05, 0, -0.28);
+  group.add(lamp);
+
+  return group;
+}
+
+
+/**
  * Fine-Voxel Sculpted Japanese Cherry Blossom Tree (2x finer voxel density, graceful twisting limbs,
  * airy lacy multi-tone sakura blossom sprays & warm lantern-kissed petal clusters!).
  */
