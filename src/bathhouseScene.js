@@ -18,6 +18,7 @@ import {
   buildFineSakuraTree,
   buildFoyerWaitingSet,
   buildIndoorSakuraBonsai,
+  buildSouvenirDisplayShelf,
   createSoftGlowHalo,
 } from './voxelArchitecture.js';
 
@@ -50,6 +51,13 @@ export const HERB_STYLES = {
     emissiveIntensity: 1.0,
     floatKind: 'sakura',
   },
+  elixir: {
+    name: '秘制神明汤',
+    color: 0xc278ff,
+    emissive: 0x9b4dff,
+    emissiveIntensity: 1.25,
+    floatKind: 'elixir',
+  },
   cold: {
     name: '清凉冷泉',
     color: 0x54d9c8,
@@ -62,6 +70,13 @@ export const HERB_STYLES = {
     color: 0x4a3f28,
     emissive: 0x1b150c,
     emissiveIntensity: 0.18,
+    floatKind: 'mud',
+  },
+  muddyBoss: {
+    name: '河神黑泥池',
+    color: 0x262014,
+    emissive: 0x141008,
+    emissiveIntensity: 0.12,
     floatKind: 'mud',
   },
 };
@@ -290,6 +305,8 @@ export function buildBathhouseScene(scene) {
     glowHalos: [],
     steamCubes: [],
     petals: [],
+    rainDrops: [],
+    clogSmoke: [],
     warmMotes: [],
     fireCubes: [],
     floatingCoins: [],
@@ -297,6 +314,8 @@ export function buildBathhouseScene(scene) {
     puddles: [],
     riverStrips: [],
   };
+  let weatherMode = 'clear';
+  let boilerCloggedVisual = false;
 
   const addCollider = (minX, maxX, minZ, maxZ) => colliders.push({ minX, maxX, minZ, maxZ });
 
@@ -642,6 +661,29 @@ export function buildBathhouseScene(scene) {
   pagoda.position.set(-12.8, -0.8, -26.0);
   outsideGroup.add(pagoda);
 
+  // Dynamic Voxel Rain System (visible outside during 🌧️ 暴雨雷电夜!)
+  const rainGroup = new THREE.Group();
+  rainGroup.visible = false;
+  outsideGroup.add(rainGroup);
+  const rainMat = new THREE.MeshBasicMaterial({ color: 0x99d6ff, transparent: true, opacity: 0.55 });
+  for (let i = 0; i < 85; i++) {
+    const drop = createBox(
+      0.04,
+      0.55,
+      0.04,
+      rainMat,
+      (Math.random() - 0.5) * 26,
+      Math.random() * 9.0,
+      -11.5 - Math.random() * 14
+    );
+    rainGroup.add(drop);
+    animated.rainDrops.push({ mesh: drop, speed: 9.5 + Math.random() * 3.5 });
+  }
+  const setWeather = (mode) => {
+    weatherMode = mode;
+    rainGroup.visible = mode === 'rain';
+  };
+
   // --- SPACIOUS BATH TUB ZONE (3 Starter Tubs + 1 Unlockable 4th Luxury Gold-Trimmed Tub!) ---
   const tubs = [];
   const createBathTub = ({ id, name, x, z, w, d, isCold = false, isLuxury = false, initialHerb = 'yuzu', unlocked = true }) => {
@@ -785,16 +827,16 @@ export function buildBathhouseScene(scene) {
   scene.add(props2);
 
   const applyTubVisual = (tub) => {
-    const key = tub.dirty ? 'dirty' : tub.isCold ? 'cold' : tub.herb;
+    const key = tub.muddyBoss ? 'muddyBoss' : tub.dirty ? 'dirty' : tub.isCold ? 'cold' : tub.herb;
     const st = HERB_STYLES[key] || HERB_STYLES.clear;
     tub.waterMat.color.setHex(st.color);
     tub.waterMat.emissive.setHex(st.emissive);
     tub.waterMat.emissiveIntensity = st.emissiveIntensity;
     tub.waterLight.color.setHex(tub.isCold ? 0x66dec8 : st.color);
-    tub.waterLight.intensity = !tub.unlocked ? 0 : tub.dirty ? 0.3 : tub.isCold ? 1.1 : 3.2;
+    tub.waterLight.intensity = !tub.unlocked ? 0 : tub.muddyBoss || tub.dirty ? 0.3 : tub.isCold ? 1.1 : 3.2;
 
     tub.floaters.forEach((f) => {
-      f.visible = key === 'yuzu' || key === 'sakura' || key === 'mugwort' || key === 'dirty';
+      f.visible = key === 'yuzu' || key === 'sakura' || key === 'mugwort' || key === 'elixir' || key === 'dirty' || key === 'muddyBoss';
       f.scale.setScalar(key === 'yuzu' ? f.userData.baseScale : 0.65);
     });
   };
@@ -857,6 +899,18 @@ export function buildBathhouseScene(scene) {
   receptionGroup.add(neko);
   addCollider(3.4, 6.2, -8.9, -7.5);
 
+  // 3D Souvenir Trophy Display Shelf behind the Reception Counter (神明纪念品陈列架!)
+  const souvenirShelf = buildSouvenirDisplayShelf();
+  souvenirShelf.group.position.set(8.45, 0, -8.2);
+  souvenirShelf.group.rotation.y = -Math.PI / 2;
+  scene.add(souvenirShelf.group);
+  const unlockSouvenirVisual = (yokaiId, withBurst = true) => {
+    const mesh = souvenirShelf.trophies[yokaiId];
+    if (!mesh || mesh.visible) return;
+    mesh.visible = true;
+    if (withBurst) spawnScrubBubbles(8.1, 1.4, -8.2, 0xffe066, 14);
+  };
+
   // --- SERVICE COUNTER: HERBAL TOKENS, TOWELS, MATCHA, DANGO & APOTHECARY CABINET (East wall x: 7.75, z: 2.8) ---
   const serviceGroup = new THREE.Group();
   serviceGroup.position.set(7.75, 0, 2.8);
@@ -878,12 +932,12 @@ export function buildBathhouseScene(scene) {
   serviceGroup.add(deskHalo);
   animated.glowHalos.push({ sprite: deskHalo, baseOpacity: 0.45, phase: 1.7 });
 
-  const addPickupStation = (zLocal, itemId, label, buildVisualFn) => {
+  const addPickupStation = (zLocal, itemId, label, buildVisualFn, skillBrew = false) => {
     const sg = new THREE.Group();
     sg.position.set(-0.2, 0.99, zLocal);
     buildVisualFn(sg);
     const proxy = new THREE.Mesh(
-      new THREE.BoxGeometry(0.98, 0.76, 0.78),
+      new THREE.BoxGeometry(0.98, 0.76, 0.72),
       new THREE.MeshBasicMaterial({ visible: false })
     );
     proxy.position.set(0, 0.26, 0);
@@ -891,30 +945,36 @@ export function buildBathhouseScene(scene) {
     serviceGroup.add(sg);
     interactables.push({
       mesh: proxy,
-      type: 'pickup',
+      type: skillBrew ? 'brew' : 'pickup',
       id: itemId,
       label,
-      data: { itemId, label },
+      data: { itemId, label, skillBrew },
     });
   };
 
-  addPickupStation(-2.0, 'yuzu', '拿取「柚子药牌」', (sg) => {
+  // All 4 iconic carved wooden herbal slots (Yellow Yuzu, Green Mugwort, Pink Sakura, Purple-Gold Elixir!)
+  addPickupStation(-2.22, 'yuzu', '拿取「柚子药牌」', (sg) => {
     const m = buildVoxelTokenOnTray(0xffbe0b, 0x48b538);
     m.rotation.y = -Math.PI / 2;
     sg.add(m);
   });
-  addPickupStation(-1.22, 'mugwort', '拿取「艾草药牌」', (sg) => {
+  addPickupStation(-1.54, 'mugwort', '拿取「艾草药牌」', (sg) => {
     const m = buildVoxelTokenOnTray(0x45b846, 0x28782d);
     m.rotation.y = -Math.PI / 2;
     sg.add(m);
   });
-  addPickupStation(-0.44, 'sakura', '拿取「樱花药牌」', (sg) => {
+  addPickupStation(-0.86, 'sakura', '拿取「樱花药牌」', (sg) => {
     const m = buildVoxelTokenOnTray(0xff87b8, 0xffe066);
     m.rotation.y = -Math.PI / 2;
     sg.add(m);
   });
+  addPickupStation(-0.14, 'elixir', '按住精准调配「秘制神明汤」', (sg) => {
+    const m = buildVoxelTokenOnTray(0xa95eff, 0xffe066);
+    m.rotation.y = -Math.PI / 2;
+    sg.add(m);
+  }, true);
 
-  addPickupStation(0.48, 'towel', '拿取「热毛巾」', (sg) => {
+  addPickupStation(0.62, 'towel', '拿取「热毛巾」', (sg) => {
     const tg = new VoxelGrid();
     for (let layer = 0; layer < 4; layer++) {
       tg.box(-4, layer * 2, -3, 4, layer * 2 + 1, 3, layer % 2 ? 0xf5efe6 : 0xffffff);
@@ -922,7 +982,7 @@ export function buildBathhouseScene(scene) {
     sg.add(tg.compile({ voxelSize: 0.068, roughness: 0.9 }));
   });
 
-  addPickupStation(1.42, 'milk', '拿取「冰牛奶」', (sg) => {
+  addPickupStation(1.34, 'milk', '拿取「冰牛奶」', (sg) => {
     sg.add(createBox(0.62, 0.06, 0.62, 0x78441f, 0, 0.03, 0));
     for (const [mx, mz] of [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.14], [0.15, 0.14]]) {
       sg.add(createBox(0.17, 0.34, 0.17, 0xf2f7ff, mx, 0.22, mz));
@@ -931,7 +991,7 @@ export function buildBathhouseScene(scene) {
     }
   });
 
-  addPickupStation(2.38, 'dango', '拿取「三色团子」', (sg) => {
+  addPickupStation(2.04, 'dango', '拿取「三色团子」', (sg) => {
     sg.add(createBox(0.64, 0.06, 0.64, 0x78441f, 0, 0.03, 0));
     for (const sz of [-0.15, 0.15]) {
       sg.add(createBox(0.54, 0.04, 0.04, 0xc79252, 0, 0.13, sz));
@@ -941,10 +1001,12 @@ export function buildBathhouseScene(scene) {
     }
   });
 
-  const matchaSet = buildDetailedMatchaAndLantern();
-  matchaSet.position.set(0.28, 0.99, 0.98);
-  matchaSet.rotation.y = Math.PI / 2;
-  serviceGroup.add(matchaSet);
+  // Interactive Skill-Brew Matcha Ceremony Station!
+  addPickupStation(2.68, 'matcha', '按住精准现沏「热抹茶」', (sg) => {
+    const matchaSet = buildDetailedMatchaAndLantern();
+    matchaSet.rotation.y = Math.PI / 2;
+    sg.add(matchaSet);
+  }, true);
 
   // --- STONE BRICK BOILER FURNACE (East back-mid x: 7.7, z: -3.2) ---
   const boilerGroup = new THREE.Group();
@@ -974,6 +1036,21 @@ export function buildBathhouseScene(scene) {
   fireHalo.position.set(-1.15, 0.9, 0);
   boilerGroup.add(fireHalo);
   animated.glowHalos.push({ sprite: fireHalo, baseOpacity: 0.48, phase: 3.1 });
+
+  // Dark smoke puffs when boiler flue clogs mid-night!
+  const clogSmokeGroup = new THREE.Group();
+  clogSmokeGroup.visible = false;
+  boilerGroup.add(clogSmokeGroup);
+  const smokeMat = getVoxelMaterial(0x2e2a28, { transparent: true, opacity: 0.72, roughness: 1 });
+  for (let i = 0; i < 6; i++) {
+    const sm = createBox(0.32, 0.32, 0.32, smokeMat, -1.05, 0.8 + i * 0.42, (Math.random() - 0.5) * 0.45);
+    clogSmokeGroup.add(sm);
+    animated.clogSmoke.push({ mesh: sm, phase: i * 1.1 });
+  }
+  const setBoilerClogged = (clogged) => {
+    boilerCloggedVisual = clogged;
+    clogSmokeGroup.visible = clogged;
+  };
 
   const boilerLight = new THREE.PointLight(0xff6214, 8.2, 13.5, 1.35);
   boilerLight.position.set(-1.35, 1.1, 0);
@@ -1117,10 +1194,23 @@ export function buildBathhouseScene(scene) {
       lm.group.rotation.z = Math.sin(elapsed * 1.15 + lm.phase) * 0.022;
     }
 
-    boilerLight.intensity = 2.6 + warmth * 6.5 + Math.sin(elapsed * 10) * 0.65;
+    boilerLight.intensity = (boilerCloggedVisual ? 1.2 : 2.6 + warmth * 6.5) + Math.sin(elapsed * 10) * 0.65;
     for (const fc of animated.fireCubes) {
       fc.mesh.position.y = fc.baseY + Math.sin(elapsed * 9 + fc.phase) * 0.1 * warmth;
-      fc.mesh.scale.setScalar(0.45 + warmth * 0.65);
+      fc.mesh.scale.setScalar(boilerCloggedVisual ? 0.25 : 0.45 + warmth * 0.65);
+    }
+    if (boilerCloggedVisual) {
+      for (const sm of animated.clogSmoke) {
+        sm.mesh.position.y += dt * 1.15;
+        sm.mesh.position.x = -1.05 - Math.sin(elapsed * 3 + sm.phase) * 0.25;
+        if (sm.mesh.position.y > 3.6) sm.mesh.position.y = 0.85;
+      }
+    }
+    if (weatherMode === 'rain') {
+      for (const rd of animated.rainDrops) {
+        rd.mesh.position.y -= dt * rd.speed;
+        if (rd.mesh.position.y < -1.0) rd.mesh.position.y = 8.8;
+      }
     }
 
     for (const m of animated.warmMotes) {
@@ -1207,6 +1297,9 @@ export function buildBathhouseScene(scene) {
     applyTubVisual,
     unlockLuxuryTub,
     unlockDeluxeDecor,
+    unlockSouvenirVisual,
+    setWeather,
+    setBoilerClogged,
     spawnPuddle,
     removePuddle,
     spawnScrubBubbles,

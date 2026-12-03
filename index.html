@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>百鬼汤屋 · 第一视角体素试玩</title>
+    <title>百鬼汤屋 · 第一视角体素模拟经营</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <canvas id="game-canvas"></canvas>
 
-    <!-- Warm/Cold & Divine Blessing screen tint edges -->
+    <!-- Warm candlelit / blessing screen tint -->
     <div id="temp-vignette"></div>
 
     <!-- Top Status HUD -->
@@ -17,9 +17,10 @@
       <div class="hud-left">
         <div class="pill pill-night">
           <span class="dot"></span>
-          <span id="hud-night">第 1 晚</span>
+          <span id="hud-night">第 1/10 晚</span>
           <span id="hud-clock">02:30</span>
         </div>
+        <div class="pill pill-policy hidden" id="pill-policy">🌸 樱花悠闲夜</div>
         <div class="pill pill-coins">
           <span>🪙</span>
           <strong id="hud-coins">20</strong>
@@ -30,24 +31,33 @@
           <div class="mini-bar"><div id="boiler-bar"></div></div>
           <span id="hud-boiler-text">90%</span>
         </div>
+        <div class="pill pill-combo hidden" id="pill-combo">🔥 连击 x2 (+10%)</div>
         <div class="pill pill-blessing hidden" id="pill-blessing">
           ✨ 神明祝福 · 妖币 +50% <span id="blessing-sec">20</span>s
         </div>
       </div>
 
       <div class="hud-right">
+        <button id="btn-codex" class="hud-btn">📖 妖怪图鉴</button>
         <button id="btn-hire" class="hud-btn accent">🏗️ 扩建与雇人</button>
         <button id="btn-touch-toggle" class="hud-btn" title="切换手机触屏按键预览">📱 手机键位</button>
-        <button id="btn-mute" class="hud-btn" title="开关声音">🔊</button>
+        <button id="btn-mute" class="hud-btn" title="开关音乐音效">🔊</button>
       </div>
     </header>
 
-    <!-- Toast banner for VIP arrivals & events -->
+    <!-- Toast banner for BOSS / VIP arrivals & events -->
     <div id="event-banner" class="hidden"></div>
 
-    <!-- Center Crosshair & Contextual Action Prompt -->
+    <!-- Center Crosshair, Contextual Hint & Precision Hold-to-Brew Timing Meter -->
     <div id="crosshair-wrap" class="hidden">
       <div id="crosshair"></div>
+      <div id="brew-meter" class="hidden">
+        <div class="brew-title" id="brew-title">🍵 松手停在金色完美区！</div>
+        <div class="brew-track">
+          <div class="brew-sweet-spot"></div>
+          <div id="brew-cursor"></div>
+        </div>
+      </div>
       <div id="action-hint" class="hidden"></div>
     </div>
 
@@ -55,7 +65,7 @@
     <div id="bottom-status" class="hidden">
       <div class="held-card">
         <span class="held-label">手中物品</span>
-        <strong id="held-name">空手（对准脏池可直接刷）</strong>
+        <strong id="held-name">空手（对准脏池左右晃动即可刷）</strong>
       </div>
       <div class="stamina-wrap">
         <span>⚡ 冲刺体力</span>
@@ -65,10 +75,10 @@
 
     <!-- Desktop Quick Tips -->
     <div id="pc-tips" class="hidden">
-      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Q</b> 放下 · <b>H</b> 雇人
+      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动(按住冲泡抹茶/神明汤 · 晃动搓澡) · <b>Q</b> 放下 · <b>H</b> 扩建
     </div>
 
-    <!-- Mobile Touch Controls (auto on touch devices or toggleable via 📱 手机键位) -->
+    <!-- Mobile Touch Controls -->
     <div id="touch-controls" class="hidden">
       <div id="joy-zone">
         <div id="joy-base">
@@ -85,25 +95,35 @@
     <!-- Welcome Start Overlay -->
     <div id="start-overlay" class="modal-backdrop">
       <div class="wood-card start-card">
-        <div class="lantern-badge">🏮 第一视角 3D 体素试玩</div>
+        <div class="lantern-badge">🏮 第一视角 3D 体素经营 · 自动存档</div>
         <h1>百鬼汤屋</h1>
-        <p class="subtitle">朱红木桥亮起灯笼，今晚的妖怪贵客们要来泡澡啦！</p>
+        <p class="subtitle">朱红木桥灯笼亮起，冲刺 10 个夜晚拿下「百鬼第一名汤」！</p>
         <ul class="guide-list">
-          <li><b>拿药牌 &amp; 小食</b>：去右边柜台拿柚子/艾草/樱花药牌、热毛巾、冰牛奶或三色团子。</li>
-          <li><b>伺候泡汤</b>：把对应药牌丢进池子变汤色，给泡澡的妖怪递小食，冷了记得去砖炉添煤！</li>
-          <li><b>刷池 &amp; 抓假钱</b>：客人走后直接对准脏池刷干净；小心贪吃狸猫用树叶假钱糊弄你！</li>
-          <li><b>攒钱雇帮手</b>：赚够妖币就能雇<b>小煤球、青蛙伙计、狐狸账房</b>帮你一起忙活！</li>
+          <li><b>精准冲泡小玩法</b>：按住左键/E 调配<b>现沏热抹茶</b>或<b>秘制神明汤</b>，松手停在金色区做出极品，小费飙升 +80%！</li>
+          <li><b>真实搓澡手感</b>：对准脏池或浑身黑泥的<b>淤泥河神 BOSS</b>，直接左右晃动鼠标狂刷起泡，洗净变身金光河神爆满地金币！</li>
+          <li><b>每晚三选一策略</b>：自由挑选暴雨夜、茶道夜、狸猫捣蛋夜、百神夜，搭配三级技能帮手和 3D 纪念品陈列架！</li>
         </ul>
-        <button id="btn-start" class="big-btn">🔔 敲钟开张</button>
-        <p class="hint-small">电脑挪动鼠标即可顺滑转视角（不用按着屏幕），也可点右上角预览手机触屏按键</p>
+        <button id="btn-start" class="big-btn">🔔 挑选今夜策略并开张</button>
+        <button id="btn-reset-save" class="text-link-btn hidden">重置本地存档，从第 1 晚重新开始</button>
+        <p class="hint-small">电脑直接挪动鼠标转视角，也可点右上角切出手机触屏按键</p>
       </div>
     </div>
 
-    <!-- Hire & Upgrade Drawer -->
+    <!-- Night Strategy 3-Choice Picker Modal -->
+    <div id="policy-modal" class="modal-backdrop hidden">
+      <div class="wood-card policy-card">
+        <div class="lantern-badge" id="policy-night-badge">🎴 第 1 晚经营策略</div>
+        <h2>挑选今夜的「营业木牌」</h2>
+        <p class="subtitle">不同营业牌会改变今晚的天气、妖怪客群与收益倍率，按你的帮手阵容挑一张吧！</p>
+        <div id="policy-grid" class="policy-grid"></div>
+      </div>
+    </div>
+
+    <!-- Hire, Staff Lv.1-3 & Bathhouse Expansion Drawer -->
     <div id="hire-modal" class="modal-backdrop hidden">
       <div class="wood-card hire-card">
         <div class="modal-header">
-          <h2>🏗️ 汤屋扩建 · 设施升级 · 雇佣帮手</h2>
+          <h2>🏗️ 汤屋扩建 · 员工升级 · 设施</h2>
           <div class="modal-coins">当前：🪙 <strong id="hire-coins">0</strong> 妖币</div>
         </div>
         <div id="hire-list" class="hire-grid"></div>
@@ -113,23 +133,38 @@
       </div>
     </div>
 
+    <!-- Yokai Compendium & 3D Souvenir Buffs Modal -->
+    <div id="codex-modal" class="modal-backdrop hidden">
+      <div class="wood-card codex-card">
+        <div class="modal-header">
+          <h2>📖 妖怪图鉴 &amp; 玄关纪念品架</h2>
+          <div class="modal-coins">已集齐：🏆 <strong id="codex-count">0/6</strong></div>
+        </div>
+        <p class="subtitle">每种妖怪招待达标后，会自动把 3D 纪念品摆上玄关收银台后的陈列架，并带来永久加成！</p>
+        <div id="codex-list" class="codex-grid"></div>
+        <div class="modal-footer">
+          <button id="btn-close-codex" class="big-btn secondary">关闭图鉴</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Night-End Settlement & Yokai Review Wall -->
     <div id="summary-modal" class="modal-backdrop hidden">
       <div class="wood-card summary-card">
-        <div class="lantern-badge">🌙 午夜打烊结算</div>
+        <div class="lantern-badge" id="summary-badge">🌙 午夜打烊结算</div>
         <h2 id="summary-title">第 1 晚营业结束</h2>
         <div class="summary-stats">
           <div class="stat-box"><span>招待妖怪</span><strong id="sum-guests">0 位</strong></div>
           <div class="stat-box"><span>本晚收入</span><strong id="sum-earned">+0 妖币</strong></div>
-          <div class="stat-box"><span>口碑评分</span><strong id="sum-rating">★★★★★</strong></div>
+          <div class="stat-box"><span>最高连击</span><strong id="sum-combo">x1</strong></div>
         </div>
         <div class="reviews-box">
           <h3>📜 今晚的妖怪好评墙</h3>
           <div id="review-list"></div>
         </div>
         <div class="summary-actions">
-          <button id="btn-summary-hire" class="big-btn secondary">👥 雇帮手/升级</button>
-          <button id="btn-next-night" class="big-btn">🔔 开启下一晚</button>
+          <button id="btn-summary-hire" class="big-btn secondary">🏗️ 扩建与升级</button>
+          <button id="btn-next-night" class="big-btn">🎴 选下一晚营业牌</button>
         </div>
       </div>
     </div>

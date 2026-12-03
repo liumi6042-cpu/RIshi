@@ -825,3 +825,76 @@ export function buildIndoorSakuraBonsai() {
   return g.compile({ voxelSize: vs, roughness: 0.76, emissiveBoost: 1.15 });
 }
 
+/**
+ * 3D Voxel Souvenir Trophy Display Shelf (神明纪念品陈列架) behind Reception Counter!
+ * Holds 6 individual 3D voxel souvenirs that pop into view as you unlock each yokai's trust!
+ */
+export function buildSouvenirDisplayShelf() {
+  const root = new THREE.Group();
+  const g = new VoxelGrid();
+  const vs = 0.068;
+  const dark = 0x452210;
+  const cedar = 0x733d1e;
+  const gold = 0xde9e2f;
+
+  // Handsome 2-tier Japanese wooden trophy display cabinet
+  g.box(-14, 0, -4, 14, 2, 4, dark);
+  g.box(-14, 2, -4, -12, 30, 4, dark);
+  g.box(12, 2, -4, 14, 30, 4, dark);
+  g.box(-12, 2, -4, 12, 30, -3, cedar);
+  g.box(-12, 11, -3, 12, 12, 4, dark); // lower display tier
+  g.box(-12, 21, -3, 12, 22, 4, dark); // upper display tier
+  g.box(-15, 30, -5, 15, 31, 5, dark); // cornice top
+  g.box(-4, 32, -2, 4, 33, 2, gold, true);
+  root.add(g.compile({ voxelSize: vs, roughness: 0.72, emissiveBoost: 1.2 }));
+
+  const trophies = {};
+  const makeTrophy = (id, x, y, drawFn) => {
+    const tg = new VoxelGrid();
+    drawFn(tg);
+    const mesh = tg.compile({ voxelSize: 0.042, roughness: 0.6, emissiveBoost: 1.45 });
+    mesh.position.set(x, y, 0.04);
+    mesh.visible = false;
+    root.add(mesh);
+    trophies[id] = mesh;
+  };
+
+  // Lower shelf (y = 13 * vs = 0.884m): Kappa cucumber, Tanuki sake jug, Lantern mini-lamp
+  makeTrophy('kappa', -0.52, 0.88, (tg) => {
+    tg.box(-3, 0, -3, 3, 2, 3, 0x754424);
+    tg.box(-1, 3, -1, 1, 9, 1, 0x4bbf39);
+    tg.set(0, 10, 0, 0xffe066, true);
+  });
+  makeTrophy('tanuki', 0.0, 0.88, (tg) => {
+    tg.box(-2, 0, -2, 2, 5, 2, 0xc79252);
+    tg.box(-1, 6, -1, 1, 8, 1, 0x99582a);
+    tg.box(-2, 3, 2, 2, 4, 2, 0xd6362b);
+  });
+  makeTrophy('lantern', 0.52, 0.88, (tg) => {
+    tg.box(-2, 0, -2, 2, 1, 2, 0x3b1e0e);
+    tg.box(-2, 2, -2, 2, 7, 2, 0xff4522, true);
+    tg.box(-2, 8, -2, 2, 8, 2, 0x3b1e0e);
+  });
+
+  // Upper shelf (y = 23 * vs = 1.564m): Yuki-onna ice chime, Inari red torii, River God golden jade!
+  makeTrophy('yukionna', -0.52, 1.56, (tg) => {
+    tg.box(-2, 6, -2, 2, 8, 2, 0x9ef4ff, true);
+    tg.box(-1, 3, -1, 1, 5, 1, 0x5cc4ff, true);
+    tg.box(0, 0, 0, 0, 3, 0, 0xffffff);
+  });
+  makeTrophy('inari', 0.0, 1.56, (tg) => {
+    tg.box(-3, 0, 0, -2, 7, 1, 0xd93025);
+    tg.box(2, 0, 0, 3, 7, 1, 0xd93025);
+    tg.box(-5, 7, 0, 5, 8, 1, 0xd93025);
+    tg.box(-4, 5, 0, 4, 5, 1, 0x2b1710);
+  });
+  makeTrophy('rivergod', 0.52, 1.56, (tg) => {
+    tg.box(-3, 0, -2, 3, 1, 2, 0x452210);
+    tg.box(-2, 2, -1, 2, 7, 1, 0xffd23f, true);
+    tg.box(-1, 3, 0, 1, 6, 1, 0x3ed9c2, true);
+  });
+
+  return { group: root, trophies };
+}
+
+

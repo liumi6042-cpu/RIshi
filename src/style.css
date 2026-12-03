@@ -125,6 +125,205 @@ body {
   font-weight: 700;
 }
 
+.pill-combo {
+  border-color: #ff8c38;
+  background: rgba(128, 36, 14, 0.9);
+  color: #ffe094;
+  font-weight: 800;
+}
+
+.pill-policy {
+  border-color: rgba(255, 198, 128, 0.45);
+  color: #ffdca8;
+  font-weight: 600;
+}
+
+/* Precision Hold-to-Brew Timing Meter right under crosshair */
+#brew-meter {
+  margin-top: 14px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(24, 13, 10, 0.92);
+  border: 2px solid #ffd257;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  min-width: 230px;
+}
+
+.brew-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffe7a3;
+  margin-bottom: 6px;
+}
+
+.brew-track {
+  position: relative;
+  width: 210px;
+  height: 14px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  border: 1px solid rgba(255, 215, 130, 0.4);
+}
+
+.brew-sweet-spot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 64%;
+  width: 20%;
+  background: linear-gradient(90deg, rgba(255, 200, 48, 0.65), rgba(255, 240, 130, 0.95), rgba(255, 200, 48, 0.65));
+  box-shadow: 0 0 12px #ffd740;
+}
+
+#brew-cursor {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 0%;
+  width: 6px;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 0 10px #ffffff;
+}
+
+.text-link-btn {
+  display: block;
+  margin: 10px auto 0;
+  background: transparent;
+  border: none;
+  color: #d9aa80;
+  font-size: 12.5px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Night Policy 3-Choice Cards */
+.policy-card,
+.codex-card {
+  width: min(680px, 95vw);
+}
+
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+@media (max-width: 620px) {
+  .policy-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.policy-option {
+  padding: 15px 14px;
+  border-radius: 14px;
+  background: rgba(255, 238, 204, 0.06);
+  border: 1.5px solid rgba(255, 194, 108, 0.42);
+  text-align: left;
+  color: #fff6e6;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.policy-option:hover {
+  transform: translateY(-3px);
+  border-color: #ffd86b;
+  background: rgba(235, 128, 38, 0.2);
+}
+
+.policy-icon {
+  font-size: 28px;
+}
+
+.policy-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffe399;
+  margin: 4px 0;
+}
+
+.policy-desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #ebd0ac;
+}
+
+.policy-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(255, 198, 88, 0.18);
+  color: #ffd978;
+}
+
+/* Codex / Souvenir Grid */
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 560px) {
+  .codex-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.codex-item {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 240, 212, 0.05);
+  border: 1.5px solid rgba(255, 196, 112, 0.26);
+}
+
+.codex-item.unlocked {
+  border-color: #ffd257;
+  background: rgba(255, 196, 72, 0.12);
+}
+
+.codex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.codex-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffe5a3;
+}
+
+.codex-progress {
+  font-size: 11.5px;
+  color: #d9bb93;
+}
+
+.codex-bio {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e2c5a0;
+  margin-bottom: 6px;
+}
+
+.codex-buff {
+  font-size: 12px;
+  font-weight: 700;
+  color: #84eb9c;
+}
+
 @keyframes pulseWarn {
   from { box-shadow: 0 0 8px rgba(80, 175, 255, 0.35); }
   to { box-shadow: 0 0 18px rgba(80, 175, 255, 0.9); }
