@@ -235,7 +235,7 @@ function spawnGuest(forcedKind = null) {
     snackRequested: false,
     snackSatisfied: false,
     soakTimer: 0,
-    soakDuration: def.vip ? 20 : 17,
+    soakDuration: def.vip ? 28 : 24,
     patience: 1,
     tipBonus: 0,
     chilled: false,
@@ -383,6 +383,7 @@ function updateGuests(dt, elapsed) {
       g.walkPhase += dt * 9;
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
+      updateBubbleSprite(g.bubble, { icon: '♨️', label: '去泡汤', progress: 1, border: '#ffbe55', barColor: '#ffbe55' });
 
       if (!g.def.leavesPuddle) {
         for (const p of world.puddles) {
@@ -423,7 +424,8 @@ function updateGuests(dt, elapsed) {
       } else {
         g.body.position.x = 0;
         g.body.position.y = Math.sin(elapsed * 2.4 + g.walkPhase) * 0.04;
-        const speedMult = (g.herbSatisfied ? 1.25 : 0.78) * (g.snackSatisfied ? 1.2 : 1);
+        const waitingForService = !g.herbSatisfied || (g.snackRequested && !g.snackSatisfied);
+        const speedMult = waitingForService ? 0.68 : 1.25;
         g.soakTimer += dt * speedMult;
 
         if (!g.herbSatisfied) {
@@ -475,7 +477,15 @@ function updateGuests(dt, elapsed) {
           showBanner('💧 河童走过留下了一滩水渍，小心别滑倒！', 2.4);
         }
         g.targetTub = null;
+        g.snackRequested = false;
         g.state = 'toCheckout';
+        updateBubbleSprite(g.bubble, {
+          icon: '🪙',
+          label: '去结账',
+          progress: 1,
+          border: '#ffd64d',
+          barColor: '#ffd64d',
+        });
       }
     } else if (g.state === 'toCheckout') {
       const checkoutPos = world.receptionPoint.clone().add(new THREE.Vector3((i % 2) * 0.55 - 0.25, 0, 0.5));
@@ -483,6 +493,13 @@ function updateGuests(dt, elapsed) {
       g.walkPhase += dt * 9;
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
+      updateBubbleSprite(g.bubble, {
+        icon: '🪙',
+        label: '去结账',
+        progress: 1,
+        border: '#ffd64d',
+        barColor: '#ffd64d',
+      });
       if (arrived) {
         g.state = 'checkout';
         g.body.position.y = 0;
@@ -509,6 +526,13 @@ function updateGuests(dt, elapsed) {
           showBanner('😅 狸猫用树叶糊弄过去了，下次盯紧点！', 2.5);
           state.nightGuestsServed++;
           g.state = 'exiting';
+          updateBubbleSprite(g.bubble, {
+            icon: '🍃',
+            label: '嘿嘿溜啦',
+            progress: 1,
+            border: '#9be06c',
+            barColor: '#9be06c',
+          });
         }
       } else {
         updateBubbleSprite(g.bubble, {
@@ -668,8 +692,11 @@ function describeTarget(hit) {
     const g = hit.data;
     if (g.state === 'checkout') {
       return g.fakeCoinActive
-        ? `🍃 拆穿「${g.def.name}」的树叶假钱！（反赚双倍）`
+        ? `🍃 拆穿「${g.def.name}」的树叶假钱！（多赔 +18 妖币）`
         : `🪙 帮「${g.def.name}」收银结账`;
+    }
+    if (g.state === 'toCheckout') {
+      return `🪙 ${g.def.name} 泡完正走向收银台`;
     }
     if (g.state === 'soaking') {
       if (!g.herbSatisfied && state.heldItem === g.wantedHerb) {
