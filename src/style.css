@@ -986,3 +986,126 @@ body {
   gap: 10px;
   margin-top: 14px;
 }
+
+/* Title quick buttons row (Fullscreen + Sound Picker) */
+.start-quick-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Sound Audition & 3-Variant Picker Modal */
+.sound-card {
+  width: min(760px, 95vw);
+}
+
+.sound-preset-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 600px) {
+  .sound-preset-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.preset-btn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 206, 118, 0.55);
+  background: linear-gradient(135deg, rgba(160, 74, 24, 0.42), rgba(110, 48, 20, 0.52));
+  color: #ffebc0;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.preset-btn:hover {
+  transform: translateY(-1px);
+  border-color: #ffe27a;
+  background: linear-gradient(135deg, rgba(212, 102, 28, 0.65), rgba(158, 66, 22, 0.72));
+}
+
+.sound-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 196, 108, 0.45) transparent;
+}
+
+.sound-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 240, 212, 0.055);
+  border: 1px solid rgba(255, 196, 112, 0.24);
+}
+
+.sound-row-meta {
+  min-width: 175px;
+  flex: 1 1 180px;
+}
+
+.sound-row-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffe5a3;
+}
+
+.sound-row-desc {
+  font-size: 11.5px;
+  color: #d7b892;
+  margin-top: 2px;
+}
+
+.sound-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1.6 1 310px;
+}
+
+.sound-choice-btn {
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 196, 112, 0.34);
+  background: rgba(42, 24, 17, 0.85);
+  color: #f3d9b5;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sound-choice-btn:hover {
+  border-color: #ffd870;
+  background: rgba(88, 46, 26, 0.92);
+}
+
+.sound-choice-btn.active {
+  border-color: #ffe680;
+  background: linear-gradient(135deg, #c95d1e, #e8962c);
+  color: #fffaf0;
+  box-shadow: 0 0 12px rgba(255, 192, 68, 0.45);
+}
+
+.sound-choice-btn.playing {
+  transform: scale(0.96);
+  box-shadow: 0 0 18px rgba(130, 255, 175, 0.8);
+}

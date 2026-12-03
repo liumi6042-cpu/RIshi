@@ -45,6 +45,8 @@
         <button id="btn-decor" class="hud-btn gold">🪑 装修扩建</button>
         <button id="btn-hire" class="hud-btn accent">👥 员工设施</button>
         <button id="btn-codex" class="hud-btn">📖 图鉴</button>
+        <button id="btn-sound-picker" class="hud-btn" title="试听并自由挑选全套 3 选 1 音效与音乐">🎵 选音效</button>
+        <button id="btn-fullscreen" class="hud-btn" title="切换全屏游玩">⛶ 全屏</button>
         <button id="btn-touch-toggle" class="hud-btn" title="切换手机触屏按键预览">📱 手机键位</button>
         <button id="btn-mute" class="hud-btn" title="开关音乐音效">🔊</button>
       </div>
@@ -128,6 +130,10 @@
           <li><b>手感与深度拉满</b>：精准控温冲泡抹茶/秘制神明汤、晃动鼠标搓澡、淤泥河神 BOSS 爆金币雨、每晚营业策略牌与三级员工养成！</li>
         </ul>
         <button id="btn-start" class="big-btn">🔔 挑选今夜策略并开张</button>
+        <div class="start-quick-row">
+          <button id="btn-start-fullscreen" class="hud-btn">⛶ 全屏游玩</button>
+          <button id="btn-start-sound" class="hud-btn">🎵 试听并挑选全套音效 (3选1)</button>
+        </div>
         <button id="btn-reset-save" class="text-link-btn hidden">重置本地存档，从毛坯第 1 晚重新开始</button>
         <p class="hint-small">电脑直接挪动鼠标转视角，也可点右上角切出手机触屏按键</p>
       </div>
@@ -169,6 +175,26 @@
         <div id="codex-list" class="codex-grid"></div>
         <div class="modal-footer">
           <button id="btn-close-codex" class="big-btn secondary">关闭图鉴</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game Sound Effect & BGM 3-Variant Audition Picker Modal -->
+    <div id="sound-modal" class="modal-backdrop hidden">
+      <div class="wood-card sound-card">
+        <div class="modal-header">
+          <h2>🎵 音效与音乐试听台（每种 3 选 1）</h2>
+          <button id="btn-sound-mute-sync" class="hud-btn">🔊 声音已开</button>
+        </div>
+        <p class="subtitle">点击任意方案按钮即可<strong>立刻试听并实时生效</strong>，所有选择都会自动记住！</p>
+        <div class="sound-preset-bar">
+          <button class="preset-btn" data-preset="a">🏮 全套 A · 温润和风</button>
+          <button class="preset-btn" data-preset="b">✨ 全套 B · 清脆灵动</button>
+          <button class="preset-btn" data-preset="c">🌙 全套 C · 梦幻治愈</button>
+        </div>
+        <div id="sound-list" class="sound-list"></div>
+        <div class="modal-footer">
+          <button id="btn-close-sound" class="big-btn secondary">选好啦，返回汤屋</button>
         </div>
       </div>
     </div>

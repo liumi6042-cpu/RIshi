@@ -10,7 +10,7 @@ import { buildWorkerMesh, buildYokaiMesh, YOKAI_CATALOG } from './yokaiModels.js
 import { createFirstPersonHand, ITEM_LABELS } from './firstPersonHand.js';
 import { DECOR_CATALOG, FLOOR_SKINS, getDecorDef, SHOP_STAGES, WALL_SKINS } from './decorCatalog.js';
 import { updateBubbleSprite } from './voxelBuilder.js';
-import { sound } from './audio.js';
+import { sound, SOUND_CATEGORIES } from './audio.js';
 
 const NIGHT_DURATION = 150;
 const SAVE_KEY = 'yokai_bathhouse_save_v3';
@@ -198,6 +198,11 @@ const elHireList = document.getElementById('hire-list');
 const elCodexModal = document.getElementById('codex-modal');
 const elCodexList = document.getElementById('codex-list');
 const elCodexCount = document.getElementById('codex-count');
+const elSoundModal = document.getElementById('sound-modal');
+const elSoundList = document.getElementById('sound-list');
+const elSoundMuteSync = document.getElementById('btn-sound-mute-sync');
+const elFullscreenBtn = document.getElementById('btn-fullscreen');
+const elStartFullscreenBtn = document.getElementById('btn-start-fullscreen');
 const elSummaryModal = document.getElementById('summary-modal');
 const elDecorBtn = document.getElementById('btn-decor');
 const elDecorDock = document.getElementById('decor-dock');
@@ -629,6 +634,7 @@ function enterDecorateMode(defaultTab = 'decor') {
   elSummaryModal.classList.add('hidden');
   elHireModal.classList.add('hidden');
   elCodexModal.classList.add('hidden');
+  elSoundModal.classList.add('hidden');
   elTopHud.classList.remove('hidden');
   elCrosshairWrap.classList.remove('hidden');
   elBottomStatus.classList.add('hidden');
@@ -1582,6 +1588,8 @@ window.addEventListener('keydown', (e) => {
     closeHireModal();
   } else if (state.phase === 'codex' && (code === 'Escape' || code === 'KeyB')) {
     closeCodexModal();
+  } else if (state.phase === 'sound' && code === 'Escape') {
+    closeSoundModal();
   }
 });
 
@@ -1969,6 +1977,120 @@ function closeCodexModal() {
   syncTouchModeUI();
 }
 
+// --- Sound Audition & 3-Variant Picker Modal ---
+function syncMuteButtons() {
+  btnMute.textContent = sound.muted ? '🔇' : '🔊';
+  if (elSoundMuteSync) {
+    elSoundMuteSync.textContent = sound.muted ? '🔇 当前静音（点此开启）' : '🔊 声音已开';
+  }
+}
+
+function renderSoundPicker() {
+  syncMuteButtons();
+  elSoundList.innerHTML = '';
+  for (const cat of SOUND_CATEGORIES) {
+    const active = sound.getChoice(cat.id);
+    const row = document.createElement('div');
+    row.className = 'sound-row';
+
+    const meta = document.createElement('div');
+    meta.className = 'sound-row-meta';
+    meta.innerHTML = `
+      <div class="sound-row-title">${cat.icon} ${cat.name}</div>
+      <div class="sound-row-desc">${cat.desc}</div>
+    `;
+    row.appendChild(meta);
+
+    const choicesWrap = document.createElement('div');
+    choicesWrap.className = 'sound-choices';
+
+    for (const v of ['a', 'b', 'c']) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sound-choice-btn ${active === v ? 'active' : ''}`;
+      btn.textContent = `▶ ${v.toUpperCase()} ${cat.variants[v]}`;
+      btn.addEventListener('click', async () => {
+        btn.classList.add('playing');
+        setTimeout(() => btn.classList.remove('playing'), 220);
+        await sound.audition(cat.id, v);
+        syncMuteButtons();
+        choicesWrap.querySelectorAll('.sound-choice-btn').forEach((b, idx) => {
+          b.classList.toggle('active', ['a', 'b', 'c'][idx] === v);
+        });
+      });
+      choicesWrap.appendChild(btn);
+    }
+
+    row.appendChild(choicesWrap);
+    elSoundList.appendChild(row);
+  }
+}
+
+function openSoundModal() {
+  if (state.phase === 'decorate') exitDecorateMode();
+  if (state.phase !== 'sound') {
+    state.returnPhase = state.phase;
+  }
+  state.phase = 'sound';
+  sound.preloadAllVariants();
+  renderSoundPicker();
+  elSoundModal.classList.remove('hidden');
+}
+
+function closeSoundModal() {
+  elSoundModal.classList.add('hidden');
+  hoverLookReady = false;
+  if (state.returnPhase === 'title') {
+    state.phase = 'title';
+  } else if (state.returnPhase === 'summary') {
+    state.phase = 'summary';
+  } else if (state.returnPhase === 'policy') {
+    state.phase = 'policy';
+  } else {
+    state.phase = 'playing';
+    syncTouchModeUI();
+  }
+}
+
+// --- Fullscreen Toggle & Crisp Viewport Resize ---
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function syncFullscreenButtons() {
+  const active = isFullscreenActive();
+  if (elFullscreenBtn) elFullscreenBtn.textContent = active ? '🗗 退出全屏' : '⛶ 全屏';
+  if (elStartFullscreenBtn) elStartFullscreenBtn.textContent = active ? '🗗 退出全屏' : '⛶ 全屏游玩';
+}
+
+function resizeViewport() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+}
+
+async function toggleFullscreen() {
+  try {
+    if (!isFullscreenActive()) {
+      const target = document.documentElement;
+      if (target.requestFullscreen) {
+        await target.requestFullscreen();
+      } else if (target.webkitRequestFullscreen) {
+        target.webkitRequestFullscreen();
+      }
+    } else if (document.exitFullscreen) {
+      await document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  } catch {
+    showBanner('⚠️ 当前浏览器窗口限制了全屏，可按键盘 F11 切换全屏', 2.6);
+  }
+  syncFullscreenButtons();
+  setTimeout(resizeViewport, 60);
+}
+
 // --- Night Summary ---
 function openSummaryModal() {
   state.phase = 'summary';
@@ -2048,6 +2170,7 @@ function startNight(nightNum) {
   elSummaryModal.classList.add('hidden');
   elHireModal.classList.add('hidden');
   elCodexModal.classList.add('hidden');
+  elSoundModal.classList.add('hidden');
   elTopHud.classList.remove('hidden');
   elCrosshairWrap.classList.remove('hidden');
   elBottomStatus.classList.remove('hidden');
@@ -2095,6 +2218,23 @@ document.getElementById('btn-goto-decor').addEventListener('click', () => {
 });
 document.getElementById('btn-codex').addEventListener('click', openCodexModal);
 document.getElementById('btn-close-codex').addEventListener('click', closeCodexModal);
+document.getElementById('btn-sound-picker').addEventListener('click', openSoundModal);
+document.getElementById('btn-start-sound').addEventListener('click', openSoundModal);
+document.getElementById('btn-close-sound').addEventListener('click', closeSoundModal);
+elSoundMuteSync.addEventListener('click', () => { toggleMute(); });
+document.querySelectorAll('.preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = btn.dataset.preset;
+    sound.applyStylePreset(preset);
+    renderSoundPicker();
+    const names = { a: '方案 A · 温润和风', b: '方案 B · 清脆灵动', c: '方案 C · 梦幻治愈' };
+    showBanner(`🎵 已一键切换整套「${names[preset]}」音效与音乐！`, 2.4);
+  });
+});
+elFullscreenBtn.addEventListener('click', toggleFullscreen);
+elStartFullscreenBtn.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); setTimeout(resizeViewport, 50); });
+document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); setTimeout(resizeViewport, 50); });
 document.getElementById('btn-summary-decor').addEventListener('click', () => enterDecorateMode('decor'));
 document.getElementById('btn-summary-hire').addEventListener('click', () => {
   elSummaryModal.classList.add('hidden');
@@ -2145,16 +2285,12 @@ document.getElementById('btn-touch-toggle').addEventListener('click', () => {
 const btnMute = document.getElementById('btn-mute');
 function toggleMute() {
   sound.setMuted(!sound.muted);
-  btnMute.textContent = sound.muted ? '🔇' : '🔊';
+  syncMuteButtons();
 }
 btnMute.addEventListener('click', toggleMute);
+syncFullscreenButtons();
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
-});
+window.addEventListener('resize', resizeViewport);
 
 loadProgress();
 
@@ -2188,7 +2324,7 @@ function animate(now) {
     if (state.bannerTimer <= 0) elBanner.classList.add('hidden');
   }
 
-  if (state.phase === 'title' || state.phase === 'policy') {
+  if (state.phase === 'title' || state.phase === 'policy' || (state.phase === 'sound' && state.returnPhase === 'title')) {
     camera.position.set(2.4, 1.65, 5.8);
     camera.lookAt(-2.0, 1.3, -2.8);
   } else if (state.phase === 'decorate') {
