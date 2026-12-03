@@ -537,30 +537,29 @@ export function buildBathhouseScene(scene) {
   addHangingLantern(1.5, 4.0, 5.2, 1.12, true, 5.6);
   addHangingLantern(5.4, 3.6, -4.6, 0.95, false);
 
-  // Floating warm golden dust/steam motes across the spacious hall
+  // Very subtle sparse warm dust specks drifting high near ceiling lanterns (eye-level stays crystal clear!)
   const moteMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(1.7, 1.15, 0.48),
+    color: 0xffd088,
     transparent: true,
-    opacity: 0.72,
-    toneMapped: false,
+    opacity: 0.34,
   });
-  for (let i = 0; i < 75; i++) {
-    const s = 0.045 + Math.random() * 0.045;
+  for (let i = 0; i < 14; i++) {
+    const s = 0.026 + Math.random() * 0.022;
     const mote = createBox(
       s,
       s,
       s,
       moteMat,
-      (Math.random() - 0.5) * 17.0,
-      0.5 + Math.random() * 4.9,
-      -9.8 + Math.random() * 17.5
+      (Math.random() - 0.5) * 15.0,
+      2.6 + Math.random() * 2.6,
+      -8.5 + Math.random() * 15.0
     );
     scene.add(mote);
     animated.warmMotes.push({
       mesh: mote,
       baseX: mote.position.x,
       baseZ: mote.position.z,
-      speedY: 0.12 + Math.random() * 0.16,
+      speedY: 0.08 + Math.random() * 0.1,
       phase: Math.random() * 6.28,
     });
   }
@@ -618,22 +617,23 @@ export function buildBathhouseScene(scene) {
     outsideGroup.add(tree);
   }
 
-  const petalMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.82, 1.0), toneMapped: false });
-  for (let i = 0; i < 55; i++) {
+  // Keep falling cherry blossom petals strictly OUTSIDE around the bridge & river
+  const petalMat = new THREE.MeshBasicMaterial({ color: 0xffb3d1, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < 28; i++) {
     const petal = createBox(
-      0.1,
-      0.04,
-      0.1,
+      0.09,
+      0.035,
+      0.09,
       petalMat,
-      (Math.random() - 0.5) * 24,
+      (Math.random() - 0.5) * 22,
       1 + Math.random() * 5.8,
-      -8.5 - Math.random() * 16
+      -12.5 - Math.random() * 13
     );
     scene.add(petal);
     animated.petals.push({
       mesh: petal,
-      speedY: 0.26 + Math.random() * 0.24,
-      driftX: 0.25 + Math.random() * 0.3,
+      speedY: 0.24 + Math.random() * 0.2,
+      driftX: 0.22 + Math.random() * 0.25,
       phase: Math.random() * 6.28,
     });
   }
@@ -1127,7 +1127,7 @@ export function buildBathhouseScene(scene) {
       m.mesh.position.y += dt * m.speedY;
       m.mesh.position.x = m.baseX + Math.sin(elapsed * 0.9 + m.phase) * 0.35;
       m.mesh.position.z = m.baseZ + Math.cos(elapsed * 0.8 + m.phase) * 0.35;
-      if (m.mesh.position.y > 5.4) m.mesh.position.y = 0.4;
+      if (m.mesh.position.y > 5.4) m.mesh.position.y = 2.6;
     }
 
     for (const tub of tubs) {
