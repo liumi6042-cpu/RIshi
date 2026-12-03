@@ -1216,3 +1216,94 @@ body {
   z-index: 26;
   white-space: nowrap;
 }
+
+/* Reception Coin Inspection Popup (Real vs Tanuki Fake Leaf Coin) */
+#inspect-coin-card {
+  margin-top: 14px;
+  padding: 11px 16px 12px;
+  border-radius: 15px;
+  background: rgba(26, 15, 11, 0.93);
+  border: 2px solid #e8a744;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(255, 186, 70, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 248px;
+}
+
+.inspect-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ffe39b;
+}
+
+.inspect-sub {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 206, 108, 0.18);
+  color: #f3d296;
+}
+
+.inspect-coin-visual {
+  width: 106px;
+  height: 106px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.inspect-coin-visual svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5));
+}
+
+.inspect-leaf-drift {
+  animation: leafDrift 1.4s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes leafDrift {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
+  65% { transform: translate(6px, 8px) rotate(24deg); opacity: 0.85; }
+  100% { transform: translate(11px, 14px) rotate(42deg); opacity: 0.15; }
+}
+
+.inspect-controls {
+  display: flex;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.inspect-controls .act-accept {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(74, 168, 92, 0.24);
+  border: 1px solid rgba(122, 232, 142, 0.55);
+  color: #b7ffca;
+}
+
+.inspect-controls .act-expose {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(214, 72, 46, 0.25);
+  border: 1px solid rgba(255, 134, 104, 0.6);
+  color: #ffc5b5;
+}
+
+.touch-btn.expose {
+  width: 64px;
+  height: 64px;
+  font-size: 12.5px;
+  background: linear-gradient(145deg, #c93b24, #e86b2a);
+  border-color: #ffe28c;
+}

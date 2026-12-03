@@ -219,11 +219,16 @@ export function buildBathhouseScene(scene) {
     warmMotes: [],
     fireCubes: [],
     floatingCoins: [],
+    goldEmitters: [],
+    goldRainCoins: [],
+    leafParticles: [],
+    emptyBadges: [],
     bubbles: [],
     puddles: [],
     riverStrips: [],
     extraPaws: [],
   };
+  const stationVisuals = new Map();
   let weatherMode = 'clear';
   let boilerCloggedVisual = false;
   let currentShopStage = 1;
@@ -776,15 +781,66 @@ export function buildBathhouseScene(scene) {
   serviceGroup.add(deskHalo);
   animated.glowHalos.push({ sprite: deskHalo, baseOpacity: 0.45, phase: 1.7 });
 
+  const createOutOfStockSprite = (label) => {
+    const c = document.createElement('canvas');
+    c.width = 220;
+    c.height = 72;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(42, 16, 12, 0.92)';
+    ctx.strokeStyle = '#ff914d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(6, 8, 208, 56, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffe59e';
+    ctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 110, 37);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(0.86, 0.28, 1);
+    sp.position.set(0, 0.72, 0);
+    sp.visible = false;
+    return sp;
+  };
+
   const addPickupStation = (zLocal, itemId, label, buildVisualFn, skillBrew = false) => {
     const sg = new THREE.Group();
     sg.position.set(-0.2, 0.99, zLocal);
-    buildVisualFn(sg);
+    // Keep base tray always visible; itemVisual holds the consumable stack that disappears when empty!
+    const baseTray = createBox(0.64, 0.04, 0.62, 0x5c3318, 0, 0.02, 0);
+    sg.add(baseTray);
+    const itemVisual = new THREE.Group();
+    buildVisualFn(itemVisual);
+    sg.add(itemVisual);
+
+    const emptySprite = createOutOfStockSprite(itemId === 'towel' ? '🧺 需重叠毛巾' : '📦 缺货 · 点补货');
+    sg.add(emptySprite);
+    animated.emptyBadges.push({ sprite: emptySprite, baseY: 0.72, phase: zLocal * 1.3 });
+
     const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.76, 0.72), new THREE.MeshBasicMaterial({ visible: false }));
     proxy.position.set(0, 0.26, 0);
     sg.add(proxy);
     serviceGroup.add(sg);
+    stationVisuals.set(itemId, { group: sg, itemVisual, emptySprite });
     interactables.push({ mesh: proxy, type: skillBrew ? 'brew' : 'pickup', id: itemId, label, data: { itemId, label, skillBrew } });
+  };
+
+  const setStationStockVisual = (itemId, stock, max) => {
+    const rec = stationVisuals.get(itemId);
+    if (!rec) return;
+    const hasStock = stock > 0;
+    rec.itemVisual.visible = hasStock;
+    // Slight subtle vertical scale cue as stack gets low (stays clearly visible down to 1 item!)
+    if (hasStock) {
+      const ratio = Math.max(0.62, 0.55 + 0.45 * (stock / Math.max(1, max)));
+      rec.itemVisual.scale.set(1, ratio, 1);
+    }
+    rec.emptySprite.visible = !hasStock;
   };
 
   addPickupStation(-2.22, 'yuzu', '拿取「柚子药牌」', (sg) => {
@@ -1050,6 +1106,88 @@ export function buildBathhouseScene(scene) {
     }
   };
 
+  // Shared 3D Voxel Gold Coin & Yuanbao Ingot assets for dramatic God Gold Rain!
+  const goldCoinGeo = new THREE.BoxGeometry(0.24, 0.24, 0.068);
+  const goldIngotGeo = new THREE.BoxGeometry(0.32, 0.15, 0.19);
+  const goldCoinMat = new THREE.MeshStandardMaterial({
+    color: 0xffe066,
+    emissive: 0xff9e1a,
+    emissiveIntensity: 1.05,
+    metalness: 0.72,
+    roughness: 0.22,
+  });
+  const goldBrightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.45, 0.36), toneMapped: false });
+  const leafGeo = new THREE.BoxGeometry(0.16, 0.03, 0.22);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x58b842, roughness: 0.85, metalness: 0.0 });
+
+  const spawnSingleRainCoin = (originX, originY, originZ, spread = 3.4) => {
+    const isIngot = Math.random() < 0.22;
+    const mat = Math.random() < 0.35 ? goldBrightMat : goldCoinMat;
+    const mesh = new THREE.Mesh(isIngot ? goldIngotGeo : goldCoinGeo, mat);
+    mesh.position.set(
+      originX + (Math.random() - 0.5) * 0.75,
+      originY + 0.95 + Math.random() * 0.85,
+      originZ + (Math.random() - 0.5) * 0.75
+    );
+    mesh.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+    scene.add(mesh);
+
+    const ang = Math.random() * Math.PI * 2;
+    const horizSpd = (0.9 + Math.random() * 1.25) * (spread / 2.2);
+    animated.goldRainCoins.push({
+      mesh,
+      vx: Math.cos(ang) * horizSpd,
+      vy: 2.6 + Math.random() * 3.4,
+      vz: Math.sin(ang) * horizSpd,
+      rx: (Math.random() - 0.5) * 14,
+      ry: (Math.random() - 0.5) * 14,
+      rz: (Math.random() - 0.5) * 14,
+      floorY: isIngot ? 0.08 : 0.05,
+      bounces: 0,
+      age: 0,
+      collectAt: 2.4 + Math.random() * 1.35, // Stay glittering on the wooden floor so player sees the pile!
+    });
+  };
+
+  // Continuous multi-wave fountain of physical bouncing 3D gold coins pouring directly out of the god's body!
+  const spawnGodGoldRain = (sourceObjOrPos, { totalCoins = 72, duration = 2.0, spread = 3.8 } = {}) => {
+    const isObject = Boolean(sourceObjOrPos && sourceObjOrPos.position);
+    const basePos = isObject ? sourceObjOrPos.position.clone() : sourceObjOrPos.clone();
+    // Immediate opening explosion right out of the god's body!
+    const initialBurst = Math.min(totalCoins, 18);
+    for (let i = 0; i < initialBurst; i++) {
+      spawnSingleRainCoin(basePos.x, basePos.y, basePos.z, spread);
+    }
+    const remaining = Math.max(0, totalCoins - initialBurst);
+    if (remaining > 0) {
+      animated.goldEmitters.push({
+        sourceObj: isObject ? sourceObjOrPos : null,
+        fallbackPos: basePos,
+        remaining,
+        rate: remaining / Math.max(0.2, duration),
+        accum: 0,
+        spread,
+      });
+    }
+  };
+
+  const spawnLeafBurst = (x, y, z, count = 5) => {
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(leafGeo, leafMat);
+      m.position.set(x + (Math.random() - 0.5) * 0.45, y + 0.8 + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.45);
+      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      scene.add(m);
+      animated.leafParticles.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 1.1,
+        vy: 0.75 + Math.random() * 0.7,
+        vz: (Math.random() - 0.5) * 1.1,
+        phase: Math.random() * 6.28,
+        life: 1.4 + Math.random() * 0.6,
+      });
+    }
+  };
+
   const updateAtmosphere = (dt, elapsed, boilerTemp, playerPos, blessingActive = false) => {
     const warmth = Math.max(0, Math.min(1, boilerTemp / 100));
     const warmColor = new THREE.Color(blessingActive ? 0xffd258 : 0xff8822);
@@ -1158,6 +1296,86 @@ export function buildBathhouseScene(scene) {
         }
       }
     }
+    // God Gold Rain emitters — pours waves of physical bouncing 3D coins directly out of the god!
+    for (let i = animated.goldEmitters.length - 1; i >= 0; i--) {
+      const em = animated.goldEmitters[i];
+      if (em.sourceObj && em.sourceObj.parent) {
+        em.fallbackPos.copy(em.sourceObj.position);
+      }
+      em.accum += dt * em.rate;
+      while (em.accum >= 1 && em.remaining > 0) {
+        em.accum -= 1;
+        em.remaining--;
+        spawnSingleRainCoin(em.fallbackPos.x, em.fallbackPos.y, em.fallbackPos.z, em.spread);
+      }
+      if (em.remaining <= 0) animated.goldEmitters.splice(i, 1);
+    }
+    // Physical bouncing 3D Gold Rain coins on floor -> then magnetic sweep to player!
+    for (let i = animated.goldRainCoins.length - 1; i >= 0; i--) {
+      const gc = animated.goldRainCoins[i];
+      gc.age += dt;
+      if (gc.age < gc.collectAt) {
+        gc.vy -= 12.8 * dt;
+        gc.mesh.position.x += gc.vx * dt;
+        gc.mesh.position.y += gc.vy * dt;
+        gc.mesh.position.z += gc.vz * dt;
+
+        // Keep coins neatly inside the bath hall walls
+        if (gc.mesh.position.x < -7.5 || gc.mesh.position.x > 6.4) gc.vx *= -0.5;
+        if (gc.mesh.position.z < -9.2 || gc.mesh.position.z > 8.2) gc.vz *= -0.5;
+
+        if (gc.mesh.position.y <= gc.floorY) {
+          gc.mesh.position.y = gc.floorY;
+          if (Math.abs(gc.vy) > 0.75) {
+            gc.vy = -gc.vy * 0.46;
+            gc.vx *= 0.74;
+            gc.vz *= 0.74;
+            gc.bounces++;
+          } else {
+            gc.vy = 0;
+            gc.vx *= 0.82;
+            gc.vz *= 0.82;
+            // Rest flat & shimmer on wooden floor
+            gc.mesh.rotation.x += (Math.PI / 2 - gc.mesh.rotation.x) * Math.min(1, dt * 8);
+            gc.mesh.rotation.z += dt * 1.4;
+          }
+        } else {
+          gc.mesh.rotation.x += gc.rx * dt;
+          gc.mesh.rotation.y += gc.ry * dt;
+          gc.mesh.rotation.z += gc.rz * dt;
+        }
+      } else {
+        // Swoop magnetically into the player's purse!
+        gc.mesh.rotation.y += dt * 12;
+        const target = new THREE.Vector3(playerPos.x, playerPos.y - 0.35, playerPos.z);
+        gc.mesh.position.lerp(target, Math.min(1, dt * 7.2));
+        if (gc.mesh.position.distanceTo(target) < 0.65 || gc.age > gc.collectAt + 1.5) {
+          scene.remove(gc.mesh);
+          animated.goldRainCoins.splice(i, 1);
+        }
+      }
+    }
+    // Floating green leaves (Tanuki tells & fake-coin reveal poof)
+    for (let i = animated.leafParticles.length - 1; i >= 0; i--) {
+      const lp = animated.leafParticles[i];
+      lp.life -= dt;
+      lp.vy -= 1.8 * dt;
+      lp.mesh.position.x += (lp.vx + Math.sin(elapsed * 5 + lp.phase) * 0.45) * dt;
+      lp.mesh.position.y = Math.max(0.05, lp.mesh.position.y + lp.vy * dt);
+      lp.mesh.position.z += (lp.vz + Math.cos(elapsed * 4.5 + lp.phase) * 0.45) * dt;
+      lp.mesh.rotation.x += dt * 3.5;
+      lp.mesh.rotation.z += dt * 4.0;
+      if (lp.life <= 0) {
+        scene.remove(lp.mesh);
+        animated.leafParticles.splice(i, 1);
+      }
+    }
+    // Gentle bobbing on empty-shelf warning badges
+    for (const eb of animated.emptyBadges) {
+      if (eb.sprite.visible) {
+        eb.sprite.position.y = eb.baseY + Math.sin(elapsed * 4.2 + eb.phase) * 0.055;
+      }
+    }
   };
 
   return {
@@ -1187,6 +1405,9 @@ export function buildBathhouseScene(scene) {
     removePuddle,
     spawnScrubBubbles,
     spawnCoinBurst,
+    spawnGodGoldRain,
+    spawnLeafBurst,
+    setStationStockVisual,
     updateAtmosphere,
   };
 }
