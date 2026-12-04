@@ -8,7 +8,7 @@ import {
   createSoftGlowHalo,
 } from './voxelArchitecture.js';
 
-// --- 4-Stage Physical Bathhouse Expansion Ladder ---
+// --- 4-Stage Physical Bathhouse Expansion Ladder (Stage 2 Unlocks the 2nd Floor Yokai Izakaya!) ---
 export const SHOP_STAGES = [
   {
     stage: 1,
@@ -16,39 +16,46 @@ export const SHOP_STAGES = [
     cost: 0,
     minElegance: 0,
     maxTubs: 2,
+    maxTables: 0,
     maxDecor: 10,
     maxGuests: 4,
-    desc: '起步温馨单间：基础 2 口汤池 + 留白空地任你自由摆放家具！',
+    desc: '起步温馨单间：一楼 2 口汤池 + 留白空地任你自由摆放家具，攒钱打通二楼食堂！',
   },
   {
     stage: 2,
-    name: '阶段 2 · 兴旺汤屋大堂',
-    cost: 180,
-    minElegance: 18,
+    name: '阶段 2 · 打通二楼百鬼食堂',
+    cost: 220,
+    minElegance: 10,
     maxTubs: 3,
-    maxDecor: 20,
-    maxGuests: 5,
-    desc: '大堂接待升级：可新添第 3 口自由摆放汤池，客流上限增至 5 位，解锁员工 Lv.2！',
+    maxTables: 4,
+    maxDecor: 24,
+    maxGuests: 6,
+    unlocksSecondFloor: true,
+    desc: '拆掉封条打通红木楼梯直上二楼！开启炭火烤炉/拉面锅/寿司台/温酒炉与 2 张雅座，泡完澡的客人会上楼吃宵夜，解锁员工 Lv.2 与二楼厨师猫娘！',
   },
   {
     stage: 3,
-    name: '阶段 3 · 百鬼豪华名汤',
-    cost: 360,
-    minElegance: 50,
+    name: '阶段 3 · 百鬼豪华名汤盛阁',
+    cost: 420,
+    minElegance: 45,
     maxTubs: 5,
-    maxDecor: 36,
-    maxGuests: 6,
-    desc: '二楼悬灯华彩齐亮！可摆最多 5 口汤池，解锁墙地奢华皮肤与员工满级 Lv.3！',
+    maxTables: 6,
+    maxDecor: 40,
+    maxGuests: 7,
+    unlocksSecondFloor: true,
+    desc: '全屋华灯齐亮！一楼最多摆 5 口汤池、二楼最多摆 6 张餐桌，解锁员工满级 Lv.3！',
   },
   {
     stage: 4,
     name: '阶段 4 · 露天樱花星空庭院',
-    cost: 620,
-    minElegance: 95,
+    cost: 640,
+    minElegance: 85,
     maxTubs: 6,
-    maxDecor: 55,
-    maxGuests: 7,
-    desc: '打通西侧雕花木门直通室外露天木露台！可在漫天樱花星空下自由摆放露天温泉池与庭院石灯笼！',
+    maxTables: 8,
+    maxDecor: 60,
+    maxGuests: 8,
+    unlocksSecondFloor: true,
+    desc: '打通西侧雕花木门直通室外樱花星空露台！一楼二楼加露天庭院全面开花！',
   },
 ];
 
@@ -284,6 +291,135 @@ function buildDarumaDoll() {
   return g.compile({ voxelSize: vs, roughness: 0.55, emissiveBoost: 1.15 });
 }
 
+export function buildIzakayaDiningTable(isVip = false) {
+  const group = new THREE.Group();
+  const g = new VoxelGrid();
+  const vs = 0.072;
+  const dark = isVip ? 0x3b160c : 0x452210;
+  const topWood = isVip ? 0x8f2419 : 0x995a2b;
+  const trim = isVip ? 0xf0be42 : 0x6b3818;
+  const cushion = isVip ? 0xd93829 : 0xb82e22;
+  const matCol = isVip ? 0xc2b26e : 0xa39356;
+
+  // Woven tatami rug under VIP booth table
+  if (isVip) {
+    g.box(-17, 0, -13, 17, 0, 13, matCol);
+    for (let x = -17; x <= 17; x++) {
+      g.set(x, 0, -13, 0x3a4d2c);
+      g.set(x, 0, 13, 0x3a4d2c);
+    }
+  }
+  // Sturdy carved Izakaya table legs & tabletop (height ~0.78m)
+  for (const [lx, lz] of [[-9, -6], [9, -6], [-9, 6], [9, 6]]) {
+    g.box(lx - 1, 0, lz - 1, lx + 1, 9, lz + 1, dark);
+  }
+  g.box(-11, 9, -8, 11, 10, 8, topWood);
+  for (let x = -11; x <= 11; x++) {
+    g.set(x, 10, -8, trim, isVip);
+    g.set(x, 10, 8, trim, isVip);
+  }
+  for (let z = -8; z <= 8; z++) {
+    g.set(-11, 10, z, trim, isVip);
+    g.set(11, 10, z, trim, isVip);
+  }
+  // Tiny tabletop paper lantern on corner + chopsticks & soy sauce bottle
+  g.box(-9, 11, -6, -7, 15, -4, 0xffe49e, true);
+  g.box(-9, 11, -6, -7, 11, -4, dark);
+  g.box(-9, 15, -6, -7, 15, -4, dark);
+  g.box(6, 11, -5, 7, 13, -4, 0x2a1d17);
+  g.set(6, 14, -5, 0xd93025);
+
+  // Two cozy red-cushioned wooden Izakaya stools on opposite sides!
+  for (const sx of [-14, 14]) {
+    g.box(sx - 2, 0, -3, sx + 2, 4, 3, dark);
+    g.box(sx - 2, 5, -3, sx + 2, 6, 3, cushion);
+    if (isVip) {
+      g.set(sx - 2, 5, -3, trim, true);
+      g.set(sx + 2, 5, 3, trim, true);
+    }
+  }
+
+  group.add(g.compile({ voxelSize: vs, roughness: 0.68, emissiveBoost: 1.35 }));
+  const halo = createSoftGlowHalo(1.4, 0.34, 0xffaa44);
+  halo.position.set(-0.58, 1.05, -0.36);
+  group.add(halo);
+  return group;
+}
+
+export function buildServedDishMesh(dishId) {
+  const g = new VoxelGrid();
+  const vs = 0.042;
+  if (dishId === 'dirty') {
+    // Stacked used bowls & scattered chopsticks
+    g.box(-4, 0, -4, 4, 2, 4, 0xd6cab8);
+    g.box(-3, 3, -3, 3, 5, 3, 0xbdb19e);
+    g.box(2, 0, 2, 7, 1, 5, 0x5c3824);
+    g.box(-6, 0, 3, 4, 0, 3, 0xc79252);
+    return g.compile({ voxelSize: vs, roughness: 0.8 });
+  }
+  if (dishId === 'eel') {
+    // Lacquer jubako box with glossy glazed charcoal grilled eel!
+    g.box(-5, 0, -4, 5, 2, 4, 0x26120c);
+    g.box(-4, 2, -3, 4, 2, 3, 0xfff6e0); // rice
+    g.box(-4, 3, -2, 4, 4, 2, 0x994214); // caramelized eel fillets
+    g.box(-3, 4, -1, 3, 4, 1, 0xd97324, true); // golden glaze sheen
+    g.set(0, 5, 0, 0x62b83b); // sansho leaf garnish
+    return g.compile({ voxelSize: vs, roughness: 0.38, emissiveBoost: 1.15 });
+  }
+  if (dishId === 'fish') {
+    // Rectangular ceramic plate + crispy salt-grilled Pacific saury + lemon wedge
+    g.box(-6, 0, -3, 6, 1, 3, 0xe8e0d0);
+    g.box(-5, 2, -1, 5, 3, 1, 0xc29252);
+    g.box(-3, 3, -1, 3, 3, 1, 0xedd398);
+    g.box(5, 2, -2, 6, 3, 2, 0x7a6548); // tail fin
+    g.box(-4, 2, 2, -2, 3, 2, 0xffd233, true); // yuzu wedge
+    return g.compile({ voxelSize: vs, roughness: 0.45, emissiveBoost: 1.1 });
+  }
+  if (dishId === 'ramen') {
+    // Steaming red-gold ramen bowl with chashu, ajitama egg, nori & narutomaki!
+    g.box(-4, 0, -4, 4, 4, 4, 0xb8271c);
+    g.box(-4, 4, -4, 4, 4, 4, 0x26140f);
+    g.clearBox(-3, 2, -3, 3, 4, 3);
+    g.box(-3, 3, -3, 3, 3, 3, 0xf2ba52, true); // rich golden broth
+    g.box(-2, 4, -2, 0, 4, 0, 0xfff5e0); // narutomaki
+    g.set(-1, 4, -1, 0xff6b94);
+    g.box(1, 4, -2, 2, 4, 0, 0x9e4b20); // chashu
+    g.box(-2, 4, 1, 0, 4, 2, 0xffa61a, true); // soft yolk egg
+    g.box(2, 4, 2, 3, 7, 2, 0x1b2419); // standing nori seaweed
+    return g.compile({ voxelSize: vs, roughness: 0.5, emissiveBoost: 1.2 });
+  }
+  if (dishId === 'oden') {
+    // Warm earthenware bowl with daikon radish, egg, konnyaku & chikuwa
+    g.box(-4, 0, -4, 4, 3, 4, 0x5c3c28);
+    g.clearBox(-3, 2, -3, 3, 3, 3);
+    g.box(-3, 2, -3, 3, 2, 3, 0xd49b46, true);
+    g.box(-2, 3, -2, 0, 4, 0, 0xfff2d6); // tender daikon
+    g.box(1, 3, -1, 2, 4, 1, 0xd9a05b); // chikuwa
+    g.box(-2, 3, 1, 0, 4, 2, 0x6e6a64); // konnyaku triangle
+    return g.compile({ voxelSize: vs, roughness: 0.55, emissiveBoost: 1.15 });
+  }
+  if (dishId === 'sushi') {
+    // Wooden sushi geta board with 4 crisp Kappa cucumber sushi rolls!
+    g.box(-5, 0, -3, 5, 1, 3, 0xc79252);
+    for (const sx of [-3, -1, 1, 3]) {
+      g.box(sx, 2, -2, sx + 1, 3, 0, 0x1b2b1d); // nori wrap
+      g.set(sx, 3, -1, 0xffffff); // sushi rice
+      g.set(sx, 4, -1, 0x4cc940, true); // fresh emerald cucumber core!
+    }
+    g.box(-4, 2, 2, -2, 2, 2, 0xff9cb8); // pickled ginger
+    g.set(3, 2, 2, 0x6dd645); // wasabi dab
+    return g.compile({ voxelSize: vs, roughness: 0.5, emissiveBoost: 1.15 });
+  }
+  // Warm Sakura Sake carafe (tokkuri) + glowing ochoko cup on red tray!
+  g.box(-4, 0, -3, 4, 0, 3, 0x991e1a);
+  g.box(-2, 1, -1, 0, 4, 1, 0xf7efe0);
+  g.box(-1, 5, 0, -1, 6, 0, 0xf7efe0);
+  g.set(-1, 3, 1, 0xff85b3, true); // sakura emblem
+  g.box(2, 1, -1, 3, 2, 1, 0xfff5e6);
+  g.set(2, 2, 0, 0xffd1e0, true); // warm fragrant sake
+  return g.compile({ voxelSize: vs, roughness: 0.4, emissiveBoost: 1.25 });
+}
+
 export const DECOR_CATALOG = [
   {
     id: 'carpet',
@@ -473,6 +609,38 @@ export const DECOR_CATALOG = [
     walkable: false,
     allowTabletop: false,
     desc: '真正可泡澡的红木金边大池！该池基础汤费 +50%，河神与狐神最爱！',
+  },
+  {
+    id: 'diningTable',
+    name: '居酒屋雅座餐桌',
+    icon: '🍜',
+    category: 'dining',
+    cost: 120,
+    elegance: 14,
+    isTable: true,
+    tableKind: 'normal',
+    secondFloorOnly: true,
+    footprint: { w: 2.5, d: 1.6 },
+    walkable: false,
+    allowTabletop: false,
+    desc: '摆在二楼食堂的实木桌椅，配暖光小台灯，可同时接待更多上楼吃宵夜的妖怪！',
+    buildMesh: () => buildIzakayaDiningTable(false),
+  },
+  {
+    id: 'vipTable',
+    name: '金边榻榻米包厢桌',
+    icon: '👑',
+    category: 'dining',
+    cost: 220,
+    elegance: 24,
+    isTable: true,
+    tableKind: 'vip',
+    secondFloorOnly: true,
+    footprint: { w: 2.8, d: 2.0 },
+    walkable: false,
+    allowTabletop: false,
+    desc: '摆在二楼食堂的高级榻榻米金边雅座！坐此桌的妖怪所有餐费 +40%！',
+    buildMesh: () => buildIzakayaDiningTable(true),
   },
 ];
 

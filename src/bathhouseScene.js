@@ -18,7 +18,11 @@ import {
   buildSouvenirDisplayShelf,
   createSoftGlowHalo,
 } from './voxelArchitecture.js';
-import { getDecorDef } from './decorCatalog.js';
+import {
+  buildIzakayaDiningTable,
+  buildServedDishMesh,
+  getDecorDef,
+} from './decorCatalog.js';
 
 export const HERB_STYLES = {
   clear: { name: '清水', color: 0x5cc4c9, emissive: 0x2c8a96, emissiveIntensity: 0.72, floatKind: null },
@@ -207,7 +211,12 @@ export function buildBathhouseScene(scene) {
 
   const colliders = [];
   const interactables = [];
-  const placedDecorItems = []; // { uid, defId, group, collider, proxy, tub?, pawPivot? }
+  const placedDecorItems = []; // { uid, defId, group, collider, proxy, tub?, table?, pawPivot?, floor }
+  const FLOOR2_Y = 3.90;
+  const STAIR_X_BOT = 2.6;
+  const STAIR_X_TOP = -3.6;
+  const STAIR_Z_MIN = 5.95;
+  const STAIR_Z_MAX = 7.95;
   const animated = {
     lanternLights: [],
     lanternMeshes: [],
@@ -223,20 +232,37 @@ export function buildBathhouseScene(scene) {
     goldRainCoins: [],
     leafParticles: [],
     emptyBadges: [],
+    grillSlots: new Map(),
     bubbles: [],
     puddles: [],
     riverStrips: [],
     extraPaws: [],
   };
   const stationVisuals = new Map();
+  const diningTables = [];
   let weatherMode = 'clear';
   let boilerCloggedVisual = false;
   let currentShopStage = 1;
 
-  const addCollider = (minX, maxX, minZ, maxZ, tag = 'static') => {
-    const c = { minX, maxX, minZ, maxZ, tag };
+  const addCollider = (minX, maxX, minZ, maxZ, tag = 'static', floor = 1) => {
+    const c = { minX, maxX, minZ, maxZ, tag, floor };
     colliders.push(c);
     return c;
+  };
+
+  // Floor elevation solver for 1F (y=0), Staircase (0 -> 3.90), and 2F Izakaya (y=3.90)
+  const getWalkableFloorY = (x, z, curY = 0) => {
+    if (
+      currentShopStage >= 2 &&
+      x >= STAIR_X_TOP - 0.12 &&
+      x <= STAIR_X_BOT + 0.12 &&
+      z >= STAIR_Z_MIN &&
+      z <= STAIR_Z_MAX
+    ) {
+      const t = Math.max(0, Math.min(1, (STAIR_X_BOT - x) / (STAIR_X_BOT - STAIR_X_TOP)));
+      return t * FLOOR2_Y;
+    }
+    return curY >= FLOOR2_Y * 0.5 ? FLOOR2_Y : 0;
   };
 
   const woodFloorBump = createPixelTexture('woodFloorBump', 64, 64, (ctx, w, h) => {
@@ -313,19 +339,21 @@ export function buildBathhouseScene(scene) {
   floor.userData.surfaceType = 'floor';
   scene.add(floor);
 
-  const westWallCollider = addCollider(-10.0, -9.0, -11.4, 9.2, 'westWall');
-  addCollider(9.0, 10.0, -11.4, 9.2);
-  addCollider(-9.5, 9.5, 8.2, 9.2);
-  addCollider(-9.5, -2.7, -11.3, -10.4);
-  addCollider(2.7, 9.5, -11.3, -10.4);
-  addCollider(-2.8, 2.8, -15.6, -14.8);
+  const westWallCollider = addCollider(-10.0, -9.0, -11.4, 9.2, 'westWall', 1);
+  addCollider(-10.0, -9.0, -11.4, 9.2, 'westWall2', 2);
+  addCollider(9.0, 10.0, -11.4, 9.2, 'static', 'both');
+  addCollider(-9.5, 9.5, 8.2, 9.2, 'static', 'both');
+  addCollider(-9.5, -2.7, -11.3, -10.4, 'static', 1);
+  addCollider(2.7, 9.5, -11.3, -10.4, 'static', 1);
+  addCollider(-9.5, 9.5, -11.3, -10.4, 'northWall2', 2);
+  addCollider(-2.8, 2.8, -15.6, -14.8, 'static', 1);
 
-  // --- PERIMETER VOXEL ARCHITECTURE (Clean Open Hall ready for DIY!) ---
+  // --- PERIMETER VOXEL ARCHITECTURE (Raised to 7.85m for Full Walkable 2nd Floor Izakaya!) ---
   const hallGroup = new THREE.Group();
   scene.add(hallGroup);
 
-  const thickPillarTemplate = buildDetailedVermilionPillar(6.4, true);
-  const slimPillarTemplate = buildDetailedVermilionPillar(6.4, false);
+  const thickPillarTemplate = buildDetailedVermilionPillar(7.85, true);
+  const slimPillarTemplate = buildDetailedVermilionPillar(7.85, false);
   const perimeterPillars = [
     [-9.1, -10.6, true], [-2.75, -10.6, true], [2.75, -10.6, true], [9.1, -10.6, true],
     [-9.1, -4.4, false], [9.1, -4.4, false],
@@ -368,15 +396,8 @@ export function buildBathhouseScene(scene) {
   westColonnade.position.set(-9.18, 0, -1.0);
   hallGroup.add(westColonnade);
 
-  // Second-Floor Gallery & Ceiling Rafters
-  const balWide = buildDetailedBalcony(17.6);
-  const balLong = buildDetailedBalcony(18.2);
-  const bNorth = balWide.clone(); bNorth.position.set(0, 3.7, -9.9); hallGroup.add(bNorth);
-  const bSouth = balWide.clone(); bSouth.position.set(0, 3.7, 7.8); bSouth.rotation.y = Math.PI; hallGroup.add(bSouth);
-  const bWest = balLong.clone(); bWest.position.set(-8.35, 3.7, -1.0); bWest.rotation.y = Math.PI / 2; hallGroup.add(bWest);
-  const bEast = balLong.clone(); bEast.position.set(8.35, 3.7, -1.0); bEast.rotation.y = -Math.PI / 2; hallGroup.add(bEast);
-
-  const upperWall = buildDetailedShojiWall(6.4, 2.35);
+  // Upper 2nd-Floor Shoji Windows (y = 3.90 -> 7.65)
+  const upperWall = buildDetailedShojiWall(6.4, 3.70);
   for (const [ux, uz, rot] of [
     [-6.0, -10.85, 0], [0, -10.85, 0], [6.0, -10.85, 0],
     [-6.0, 8.7, Math.PI], [0, 8.7, Math.PI], [6.0, 8.7, Math.PI],
@@ -384,19 +405,149 @@ export function buildBathhouseScene(scene) {
     [-9.3, -7.4, Math.PI / 2], [-9.3, -1.0, Math.PI / 2], [-9.3, 5.4, Math.PI / 2],
   ]) {
     const uw = upperWall.clone();
-    uw.position.set(ux, 3.95, uz);
+    uw.position.set(ux, FLOOR2_Y + 0.02, uz);
     uw.rotation.y = rot;
     hallGroup.add(uw);
     shojiWallGroups.push(uw);
   }
 
-  hallGroup.add(createBox(19.8, 0.3, 20.6, darkTimberMat, 0, 6.45, -1.0));
+  // Grand Timber Ceiling & Roof Rafters above 2nd Floor (y = 7.85)
+  hallGroup.add(createBox(19.8, 0.34, 20.6, darkTimberMat, 0, 7.85, -1.0));
   for (let rz = -9.6; rz <= 7.8; rz += 1.9) {
-    hallGroup.add(createBox(18.6, 0.3, 0.24, darkTimberMat, 0, 6.1, rz));
+    hallGroup.add(createBox(18.6, 0.3, 0.24, darkTimberMat, 0, 7.52, rz));
   }
   for (let rx = -7.6; rx <= 7.6; rx += 2.5) {
-    hallGroup.add(createBox(0.26, 0.24, 19.2, darkTimberMat, rx, 6.24, -1.0));
+    hallGroup.add(createBox(0.26, 0.24, 19.2, darkTimberMat, rx, 7.66, -1.0));
   }
+
+  // --- GRAND WALKABLE 2ND FLOOR OPEN-ATRIUM DECK (y = 3.90) & RED-LACQUER STAIRCASE! ---
+  const floor2Surfaces = [];
+  const addFloor2Slab = (w, d, cx, cz) => {
+    const slab = createBox(w, 0.28, d, floorMat, cx, FLOOR2_Y - 0.14, cz, { receiveShadow: true });
+    slab.userData.surfaceType = 'floor2';
+    hallGroup.add(slab);
+    floor2Surfaces.push(slab);
+    // Warm underside ceiling trim beam visible from 1F
+    hallGroup.add(createBox(w + 0.08, 0.12, d + 0.08, darkTimberMat, cx, FLOOR2_Y - 0.32, cz));
+    return slab;
+  };
+  // 4 solid walkable 2F floor zones around the grand open central atrium + stairwell cutout!
+  addFloor2Slab(5.6, 19.1, -6.3, -1.05);  // West Dining Hall: x in [-9.1, -3.5], z in [-10.6, 8.5]
+  addFloor2Slab(6.9, 3.05, -0.05, 4.325); // South Gallery Bridge: x in [-3.5, 3.4], z in [2.8, 5.85]
+  addFloor2Slab(6.9, 3.8, -0.05, -8.7);   // North Bridge-View Gallery: x in [-3.5, 3.4], z in [-10.6, -6.8]
+  addFloor2Slab(5.7, 19.1, 6.25, -1.05);  // East Kitchen & Sake Bar Wing: x in [3.4, 9.1], z in [-10.6, 8.5]
+
+  // Carved Vermilion Railings framing Central Open Atrium & Stairwell Opening on 2F
+  const vermMat = getVoxelMaterial(0xa8281c, { roughness: 0.62 });
+  const goldRailMat = getVoxelMaterial(0xe0a532, { roughness: 0.42, metalness: 0.2 });
+  const addRailingSegment = (x0, z0, x1, z1, yBase = FLOOR2_Y) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const ang = Math.atan2(x1 - x0, z1 - z0);
+    const rg = new THREE.Group();
+    rg.position.set((x0 + x1) / 2, yBase, (z0 + z1) / 2);
+    rg.rotation.y = ang;
+    rg.add(createBox(0.14, 0.12, len, vermMat, 0, 0.88, 0)); // top handrail
+    rg.add(createBox(0.12, 0.08, len, darkTimberMat, 0, 0.46, 0)); // mid rail
+    rg.add(createBox(0.16, 0.12, len, darkTimberMat, 0, 0.06, 0)); // kickboard
+    const posts = Math.max(2, Math.round(len / 1.15));
+    for (let i = 0; i <= posts; i++) {
+      const pz = -len / 2 + (i / posts) * len;
+      rg.add(createBox(0.14, 0.94, 0.14, i === 0 || i === posts ? vermMat : darkTimberMat, 0, 0.47, pz));
+      if (i === 0 || i === posts) rg.add(createBox(0.18, 0.08, 0.18, goldRailMat, 0, 0.96, pz));
+    }
+    hallGroup.add(rg);
+  };
+  // Atrium opening (x in [-3.5, 3.4], z in [-6.8, 2.8])
+  addRailingSegment(-3.5, -6.8, 3.4, -6.8);
+  addRailingSegment(-3.5, 2.8, 3.4, 2.8);
+  addRailingSegment(-3.5, -6.8, -3.5, 2.8);
+  addRailingSegment(3.4, -6.8, 3.4, 2.8);
+  // Stairwell opening (North & East rails — West edge left wide open for top step!)
+  addRailingSegment(-3.5, 5.85, 3.4, 5.85);
+  addRailingSegment(3.4, 5.85, 3.4, 8.35);
+
+  // 2F Colliders protecting Atrium & Stairwell drop-offs
+  addCollider(-3.5, 3.4, -6.8, 2.8, 'atrium2', 2);
+  addCollider(-3.5, 3.4, 5.72, 6.02, 'stairRail2N', 2);
+  addCollider(3.22, 3.58, 5.82, 8.4, 'stairRail2E', 2);
+
+  // 16-Step Carved Red-Lacquer Staircase (South Wall: x = 2.6 -> -3.6, z in [5.95, 7.95], y = 0 -> 3.90)
+  const stairGroup = new THREE.Group();
+  hallGroup.add(stairGroup);
+  const STEPS = 16;
+  const stepW = (STAIR_X_BOT - STAIR_X_TOP) / STEPS;
+  const stepH = FLOOR2_Y / STEPS;
+  const stepWoodMat = getVoxelMaterial(0x8a4e26, { roughness: 0.7 });
+  for (let i = 0; i < STEPS; i++) {
+    const sx = STAIR_X_BOT - (i + 0.5) * stepW;
+    const sy = (i + 1) * stepH;
+    // Solid tread & solid dark timber support skirt underneath
+    stairGroup.add(createBox(stepW + 0.04, 0.14, 2.02, stepWoodMat, sx, sy - 0.07, 6.95, { receiveShadow: true }));
+    stairGroup.add(createBox(stepW + 0.02, sy - 0.14, 1.94, darkTimberMat, sx, (sy - 0.14) / 2, 6.95));
+    // Red runner stripe down center of stairs
+    stairGroup.add(createBox(stepW + 0.05, 0.025, 1.12, vermMat, sx, sy + 0.012, 6.95));
+    // Glowing step-side warm wood lantern every 5 steps
+    if (i % 5 === 2) {
+      const sl = createBox(0.14, 0.22, 0.14, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.3, 0.45), toneMapped: false }), sx, sy + 0.32, 6.0);
+      stairGroup.add(sl);
+    }
+  }
+  // Slanted vermilion staircase handrails along North edge (z = 5.96) & South edge (z = 7.96)
+  const stairLen = Math.hypot(STAIR_X_BOT - STAIR_X_TOP, FLOOR2_Y);
+  const stairPitch = Math.atan2(FLOOR2_Y, STAIR_X_BOT - STAIR_X_TOP);
+  for (const rz of [5.96, 7.96]) {
+    const rail = createBox(stairLen, 0.13, 0.13, vermMat, (STAIR_X_BOT + STAIR_X_TOP) / 2, FLOOR2_Y / 2 + 0.92, rz);
+    rail.rotation.z = -stairPitch;
+    stairGroup.add(rail);
+    for (let k = 0; k <= 4; k++) {
+      const f = k / 4;
+      const px = STAIR_X_BOT - f * (STAIR_X_BOT - STAIR_X_TOP);
+      const py = f * FLOOR2_Y;
+      stairGroup.add(createBox(0.14, 0.96, 0.14, vermMat, px, py + 0.48, rz));
+      stairGroup.add(createBox(0.18, 0.08, 0.18, goldRailMat, px, py + 0.98, rz));
+    }
+  }
+  // 1F collider under/along North side of stairs (prevents clipping sideways under stairs!)
+  addCollider(-3.8, 2.6, 5.75, 6.08, 'stairSide1', 1);
+  // Locked Stage 1 Staircase Renovation Barrier & Clickable Wooden Sign!
+  const stairGateGroup = new THREE.Group();
+  stairGateGroup.position.set(2.68, 0, 6.95);
+  scene.add(stairGateGroup);
+  stairGateGroup.add(createBox(0.16, 1.35, 0.16, darkTimberMat, 0, 0.67, -0.82));
+  stairGateGroup.add(createBox(0.16, 1.35, 0.16, darkTimberMat, 0, 0.67, 0.82));
+  const plank1 = createBox(0.1, 0.22, 1.95, 0xc77b38, 0, 0.82, 0); plank1.rotation.x = 0.26; stairGateGroup.add(plank1);
+  const plank2 = createBox(0.1, 0.22, 1.95, 0xb53c28, 0, 0.56, 0); plank2.rotation.x = -0.26; stairGateGroup.add(plank2);
+  // Floating glowing sign telling player exact unlock goal!
+  const gateCanvas = document.createElement('canvas');
+  gateCanvas.width = 460;
+  gateCanvas.height = 140;
+  const gctx = gateCanvas.getContext('2d');
+  gctx.fillStyle = 'rgba(40, 18, 12, 0.94)';
+  gctx.strokeStyle = '#ffbe4d';
+  gctx.lineWidth = 6;
+  gctx.beginPath();
+  gctx.roundRect(8, 8, 444, 124, 18);
+  gctx.fill();
+  gctx.stroke();
+  gctx.fillStyle = '#ffe596';
+  gctx.font = 'bold 30px "Microsoft YaHei", sans-serif';
+  gctx.textAlign = 'center';
+  gctx.fillText('🚧 二楼百鬼食堂 · 施工中', 230, 56);
+  gctx.fillStyle = '#ffc773';
+  gctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+  gctx.fillText('攒够 220 妖币扩建即可打通上楼！', 230, 102);
+  const gateTex = new THREE.CanvasTexture(gateCanvas);
+  gateTex.colorSpace = THREE.SRGBColorSpace;
+  const gateSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: gateTex, transparent: true }));
+  gateSign.scale.set(2.35, 0.72, 1);
+  gateSign.position.set(0.2, 1.78, 0);
+  stairGateGroup.add(gateSign);
+  const gateProxy = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 2.1), new THREE.MeshBasicMaterial({ visible: false }));
+  gateProxy.position.set(0.1, 1.1, 0);
+  stairGateGroup.add(gateProxy);
+  const stairGateInteractable = { mesh: gateProxy, type: 'stairGate', id: 'stairGate', label: '查看扩建解锁「二楼百鬼食堂」', data: {} };
+  interactables.push(stairGateInteractable);
+  const stairGateCollider = addCollider(2.25, 2.95, 5.9, 8.15, 'stairGate', 1);
 
   // --- STAGE 4 PHYSICAL EXPANSION: OUTDOOR STARRY CHERRY-BLOSSOM GARDEN TERRACE! ---
   const terraceGroup = new THREE.Group();
@@ -452,25 +603,49 @@ export function buildBathhouseScene(scene) {
     }
   };
 
+  // 1F Warm Lanterns (positioned neatly below 2F beams or inside the grand open Central Atrium!)
   addHangingLantern(-1.75, 2.7, -10.2, 0.95, true, 5.2);
   addHangingLantern(1.75, 2.7, -10.2, 0.95, false);
-  addHangingLantern(0, 4.0, -7.0, 1.32, true, 6.4);
-  addHangingLantern(-5.2, 3.8, 2.6, 1.2, true, 6.2);
-  addHangingLantern(-3.0, 3.9, -1.8, 1.3, true, 6.4);
-  addHangingLantern(5.2, 3.8, 2.2, 1.18, true, 5.8);
-  addHangingLantern(1.5, 4.0, 5.2, 1.12, true, 5.6);
+  addHangingLantern(0, 2.9, -7.2, 1.15, true, 6.0);
+  addHangingLantern(-5.6, 2.95, 2.4, 1.05, true, 5.8);
+  addHangingLantern(-0.2, 4.5, -2.0, 1.38, true, 6.8); // Grand Central Atrium chandelier visible from BOTH floors!
+  addHangingLantern(5.4, 2.95, 2.2, 1.05, true, 5.6);
+  addHangingLantern(1.4, 2.95, 4.6, 1.0, true, 5.2);
+
+  // 2F Izakaya Warm Hanging Lanterns (y = 6.65 under the raised timber rafters!)
+  const secondFloorGroup = new THREE.Group();
+  secondFloorGroup.visible = false;
+  scene.add(secondFloorGroup);
+  addHangingLantern(-6.2, 6.55, 2.2, 1.15, true, 6.4, secondFloorGroup);
+  addHangingLantern(-6.2, 6.55, -2.6, 1.15, true, 6.2, secondFloorGroup);
+  addHangingLantern(-6.2, 6.55, -7.2, 1.05, false, 0, secondFloorGroup);
+  addHangingLantern(5.8, 6.55, -2.2, 1.15, true, 6.4, secondFloorGroup);
+  addHangingLantern(5.8, 6.55, 2.6, 1.15, true, 6.2, secondFloorGroup);
+  addHangingLantern(0.0, 6.65, 4.3, 1.1, false, 0, secondFloorGroup);
+  addHangingLantern(0.0, 6.65, -8.5, 1.1, false, 0, secondFloorGroup);
 
   // Stage 3 Extra Festive Lanterns Group
   const stage3DecorGroup = new THREE.Group();
   stage3DecorGroup.visible = false;
   scene.add(stage3DecorGroup);
-  addHangingLantern(-5.6, 3.6, -6.4, 1.08, false, 0, stage3DecorGroup);
-  addHangingLantern(5.2, 3.6, -6.4, 1.08, false, 0, stage3DecorGroup);
-  addHangingLantern(-0.4, 3.9, 2.6, 1.25, false, 0, stage3DecorGroup);
-  addHangingLantern(-5.2, 3.7, 6.0, 1.02, false, 0, stage3DecorGroup);
+  addHangingLantern(-5.6, 2.95, -6.4, 1.02, false, 0, stage3DecorGroup);
+  addHangingLantern(5.2, 2.95, -6.4, 1.02, false, 0, stage3DecorGroup);
+  addHangingLantern(-0.4, 5.4, 1.2, 1.25, false, 0, stage3DecorGroup);
+  addHangingLantern(-5.6, 6.5, 6.2, 1.05, false, 0, stage3DecorGroup);
 
   const setShopStage = (stage) => {
     currentShopStage = stage;
+    const openSecondFloor = stage >= 2;
+    secondFloorGroup.visible = openSecondFloor;
+    stairGateGroup.visible = !openSecondFloor;
+    stairGateCollider.minX = openSecondFloor ? 999 : 2.25;
+    stairGateCollider.maxX = openSecondFloor ? 999.5 : 2.95;
+    gateProxy.position.y = openSecondFloor ? -50 : 1.1;
+    // Enable/disable starter 2F dining tables cleanly
+    for (const tb of diningTables) {
+      if (!tb.isCustom) tb.unlocked = openSecondFloor;
+    }
+
     stage3DecorGroup.visible = stage >= 3;
     const openTerrace = stage >= 4;
     terraceGroup.visible = openTerrace;
@@ -487,8 +662,8 @@ export function buildBathhouseScene(scene) {
       // Shift West boundary outward to the Outdoor Cherry Blossom Terrace rails!
       westWallCollider.minX = -16.6;
       westWallCollider.maxX = -15.8;
-      terraceColliders.push(addCollider(-16.4, -9.2, -9.0, -8.1, 'terrace'));
-      terraceColliders.push(addCollider(-16.4, -9.2, 6.9, 7.8, 'terrace'));
+      terraceColliders.push(addCollider(-16.4, -9.2, -9.0, -8.1, 'terrace', 1));
+      terraceColliders.push(addCollider(-16.4, -9.2, 6.9, 7.8, 'terrace', 1));
     } else {
       westWallCollider.minX = -10.0;
       westWallCollider.maxX = -9.0;
@@ -946,30 +1121,299 @@ export function buildBathhouseScene(scene) {
   boilerGroup.add(boilerProxy);
   interactables.push({ mesh: boilerProxy, type: 'boiler', id: 'boiler', label: '往锅炉添煤升温', data: { group: boilerGroup, light: boilerLight } });
 
-  // --- DYNAMIC DIY DECORATION PLACEMENT & REMOVAL ENGINE ---
-  const placementSurfaces = [floor, terraceFloor, receptionTop];
+  // =========================================================================
+  // 2ND FLOOR「百鬼食堂」OPEN IZAKAYA KITCHEN & DINING TABLES (y = FLOOR2_Y)
+  // =========================================================================
+  const kitchenGroup = new THREE.Group();
+  kitchenGroup.position.set(7.75, FLOOR2_Y, -0.1);
+  secondFloorGroup.add(kitchenGroup);
+
+  // Long warm timber open-kitchen counter (8.4m long along East wing!)
+  const kitchenCounter = buildDetailedCounter(8.4, 1.52, 0.96);
+  kitchenCounter.rotation.y = Math.PI / 2;
+  kitchenGroup.add(kitchenCounter);
+  addCollider(6.75, 9.0, -4.45, 4.25, 'kitchen2', 2);
+
+  // Overhead wooden Izakaya canopy beam + glowing red Noren curtains（「百鬼食堂」）
+  kitchenGroup.add(createBox(0.32, 0.24, 8.6, darkTimberMat, -0.68, 2.75, 0));
+  kitchenGroup.add(createBox(0.18, 2.75, 0.18, vermMat, -0.68, 1.38, -4.15));
+  kitchenGroup.add(createBox(0.18, 2.75, 0.18, vermMat, -0.68, 1.38, 4.15));
+  const norenMat = getVoxelMaterial(0xb8291e, { roughness: 0.85 });
+  const norenTrim = getVoxelMaterial(0xffe194, { roughness: 0.6 });
+  for (let nz = -3.5; nz <= 3.5; nz += 1.4) {
+    kitchenGroup.add(createBox(0.06, 0.72, 1.15, norenMat, -0.68, 2.32, nz));
+    kitchenGroup.add(createBox(0.08, 0.08, 1.15, norenTrim, -0.68, 2.0, nz));
+  }
+  // Wooden menu signboard hanging above kitchen
+  const menuCanvas = document.createElement('canvas');
+  menuCanvas.width = 512;
+  menuCanvas.height = 128;
+  const mctx = menuCanvas.getContext('2d');
+  mctx.fillStyle = '#3b1c10';
+  mctx.strokeStyle = '#ebb14d';
+  mctx.lineWidth = 8;
+  mctx.fillRect(4, 4, 504, 120);
+  mctx.strokeRect(4, 4, 504, 120);
+  mctx.fillStyle = '#ffe599';
+  mctx.font = 'bold 46px "Microsoft YaHei", serif';
+  mctx.textAlign = 'center';
+  mctx.fillText('🏮 百 鬼 食 堂 · 现 烤 现 煮 🏮', 256, 80);
+  const menuTex = new THREE.CanvasTexture(menuCanvas);
+  menuTex.colorSpace = THREE.SRGBColorSpace;
+  const menuBoard = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 0.88),
+    new THREE.MeshBasicMaterial({ map: menuTex })
+  );
+  menuBoard.position.set(-0.75, 3.12, 0);
+  menuBoard.rotation.y = -Math.PI / 2;
+  kitchenGroup.add(menuBoard);
+
+  // Helper to add a 2F Kitchen Cooking Station (with stock badge + grill live visuals!)
+  const addKitchenStation = (zLocal, dishId, kind, label, buildStationFn) => {
+    const sg = new THREE.Group();
+    sg.position.set(-0.22, 0.99, zLocal);
+    const itemVisual = new THREE.Group();
+    buildStationFn(sg, itemVisual);
+    sg.add(itemVisual);
+
+    const emptySprite = createOutOfStockSprite('📦 食材缺货 · 点进货');
+    sg.add(emptySprite);
+    animated.emptyBadges.push({ sprite: emptySprite, baseY: 0.78, phase: zLocal * 1.7 + 2.0 });
+
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.92, 1.05), new THREE.MeshBasicMaterial({ visible: false }));
+    proxy.position.set(0, 0.34, 0);
+    sg.add(proxy);
+    kitchenGroup.add(sg);
+    stationVisuals.set(dishId, { group: sg, itemVisual, emptySprite });
+    interactables.push({
+      mesh: proxy,
+      type: 'cook',
+      id: dishId,
+      label,
+      data: { dishId, kind, label, worldPos: new THREE.Vector3(7.53, FLOOR2_Y + 1.15, -0.1 + zLocal) },
+    });
+  };
+
+  // Build Charcoal Grill Brazier with live glowing embers & color-shifting sizzling dish mesh!
+  const buildCharcoalGrillStation = (dishId, sg, itemVisual) => {
+    // Dark stone & iron hibachi charcoal brazier
+    sg.add(createBox(0.76, 0.24, 0.84, 0x2c2524, 0, 0.12, 0));
+    sg.add(createBox(0.62, 0.08, 0.68, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 0.62, 0.14), toneMapped: false }), 0, 0.23, 0));
+    // Iron grill grate bars
+    for (let gx = -0.26; gx <= 0.27; gx += 0.13) {
+      sg.add(createBox(0.03, 0.03, 0.72, 0x45454a, gx, 0.28, 0));
+    }
+    const grillLight = new THREE.PointLight(0xff6b1c, 2.4, 4.2, 1.6);
+    grillLight.position.set(0, 0.52, 0);
+    sg.add(grillLight);
+
+    // Raw ingredient tray beside grate (hides when out of stock)
+    const trayDish = buildServedDishMesh(dishId);
+    trayDish.scale.setScalar(0.75);
+    trayDish.position.set(0.0, 0.32, 0.0);
+    itemVisual.add(trayDish);
+
+    // Live sizzling item sitting right on the charcoal grate while actively grilling!
+    const liveMat = new THREE.MeshStandardMaterial({ color: 0xe68b67, emissive: 0x331405, emissiveIntensity: 0.4, roughness: 0.5 });
+    const liveMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.34), liveMat);
+    liveMesh.position.set(0, 0.35, 0);
+    liveMesh.visible = false;
+    sg.add(liveMesh);
+    animated.grillSlots.set(dishId, { liveMesh, liveMat, state: 'idle', worldPos: sg.position.clone() });
+  };
+
+  addKitchenStation(-3.35, 'eel', 'grill', '炭火烤制「蒲烧鳗鱼」', (sg, iv) => buildCharcoalGrillStation('eel', sg, iv));
+  addKitchenStation(-2.05, 'fish', 'grill', '炭火烤制「盐烤秋刀鱼」', (sg, iv) => buildCharcoalGrillStation('fish', sg, iv));
+
+  // Station 3: Steaming Ramen Boiler Pot
+  addKitchenStation(-0.72, 'ramen', 'pot', '按住控火煮「妖怪豚骨拉面」', (sg, iv) => {
+    sg.add(createBox(0.78, 0.44, 0.78, 0x5c3620, 0, 0.22, 0));
+    sg.add(createBox(0.62, 0.08, 0.62, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.42), toneMapped: false }), 0, 0.44, 0));
+    const bowl = buildServedDishMesh('ramen');
+    bowl.position.set(0, 0.48, 0);
+    iv.add(bowl);
+    for (let i = 0; i < 3; i++) {
+      const puff = buildVoxelSteamPuff();
+      puff.position.set((i - 1) * 0.15, 0.55 + i * 0.3, 0);
+      sg.add(puff);
+      animated.steamCubes.push({ mesh: puff, baseY: 0.55, maxY: 1.85, speed: 0.42, phase: i * 2.1, isCold: false });
+    }
+  });
+
+  // Station 4: Warm Partitioned Oden Pot
+  addKitchenStation(0.62, 'oden', 'pot', '按住控火捞「暖胃关东煮」', (sg, iv) => {
+    sg.add(createBox(0.76, 0.32, 0.76, 0x8a5228, 0, 0.16, 0));
+    sg.add(createBox(0.64, 0.06, 0.64, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.98, 0.34), toneMapped: false }), 0, 0.31, 0));
+    sg.add(createBox(0.64, 0.09, 0.04, 0x593216, 0, 0.34, 0));
+    sg.add(createBox(0.04, 0.09, 0.64, 0x593216, 0, 0.34, 0));
+    const odenMesh = buildServedDishMesh('oden');
+    odenMesh.position.set(0, 0.36, 0);
+    iv.add(odenMesh);
+  });
+
+  // Station 5: Hinoki Sushi Cutting Board + Gleaming Chef Knife (3-Chop Rhythm!)
+  addKitchenStation(1.94, 'sushi', 'board', '快切 3 刀做「河童黄瓜寿司」', (sg, iv) => {
+    sg.add(createBox(0.64, 0.1, 0.84, 0xd49d5d, 0, 0.05, 0)); // thick hinoki cutting board
+    sg.add(createBox(0.14, 0.03, 0.42, 0xdce6f0, -0.18, 0.12, 0.12)); // steel sushi knife blade
+    sg.add(createBox(0.08, 0.06, 0.18, 0x452210, -0.18, 0.12, -0.16)); // knife handle
+    const su = buildServedDishMesh('sushi');
+    su.position.set(0.1, 0.11, 0);
+    iv.add(su);
+  });
+
+  // Station 6: Copper Sakura Sake Warmer
+  addKitchenStation(3.24, 'sake', 'sake', '按住温热「樱花清酒」', (sg, iv) => {
+    sg.add(createBox(0.68, 0.28, 0.68, 0x9e532b, 0, 0.14, 0)); // warm copper warmer box
+    sg.add(createBox(0.54, 0.06, 0.54, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.85, 0.95), toneMapped: false }), 0, 0.27, 0));
+    const sk = buildServedDishMesh('sake');
+    sk.position.set(0, 0.31, 0);
+    iv.add(sk);
+  });
+
+  const setGrillVisual = (dishId, phase) => {
+    const slot = animated.grillSlots.get(dishId);
+    if (!slot) return;
+    slot.state = phase;
+    slot.liveMesh.visible = phase !== 'idle';
+    if (phase === 'cooking') {
+      slot.liveMat.color.setHex(0xe88b5a);
+      slot.liveMat.emissive.setHex(0x6e2a08);
+      slot.liveMat.emissiveIntensity = 0.55;
+    } else if (phase === 'perfect') {
+      slot.liveMat.color.setHex(0xffc83b);
+      slot.liveMat.emissive.setHex(0xff9214);
+      slot.liveMat.emissiveIntensity = 1.35;
+    } else if (phase === 'burnt') {
+      slot.liveMat.color.setHex(0x211d1c);
+      slot.liveMat.emissive.setHex(0x1a0804);
+      slot.liveMat.emissiveIntensity = 0.2;
+    }
+  };
+
+  // --- 2F IZAKAYA DINING TABLE FACTORY (Used for 2 Starter 2F Tables + Player DIY Tables!) ---
+  const setTableDishVisual = (table, dishId) => {
+    while (table.dishHolder.children.length > 0) {
+      table.dishHolder.remove(table.dishHolder.children[0]);
+    }
+    if (!dishId) return;
+    const mesh = buildServedDishMesh(dishId);
+    table.dishHolder.add(mesh);
+  };
+
+  const createDiningTable = ({ id, name, x, z, rotY = 0, isVip = false, isCustom = false }) => {
+    const g = new THREE.Group();
+    g.position.set(x, FLOOR2_Y, z);
+    g.rotation.y = rotY;
+    (isCustom ? scene : secondFloorGroup).add(g);
+
+    g.add(buildIzakayaDiningTable(isVip));
+
+    const dishHolder = new THREE.Group();
+    dishHolder.position.set(0.05, 0.78, 0.05);
+    g.add(dishHolder);
+
+    const hitProxy = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.35, 1.85), new THREE.MeshBasicMaterial({ visible: false }));
+    hitProxy.position.set(0, 0.68, 0);
+    g.add(hitProxy);
+
+    const w = isVip ? 2.7 : 2.4;
+    const d = isVip ? 1.9 : 1.55;
+    const rot90 = Math.abs(Math.round(rotY / (Math.PI / 2))) % 2 === 1;
+    const effW = rot90 ? d : w;
+    const effD = rot90 ? w : d;
+    const collider = addCollider(x - effW / 2, x + effW / 2, z - effD / 2, z + effD / 2, isCustom ? 'custom' : 'table2', 2);
+
+    // Seat point on the aisle-facing stool & clean approach waypoint!
+    const towardCenterX = x <= 0 ? 1 : -1;
+    const seatPoint = new THREE.Vector3(x + towardCenterX * 0.92, FLOOR2_Y, z);
+    const approachPoint = new THREE.Vector3(x + towardCenterX * (effW / 2 + 0.65), FLOOR2_Y, z);
+
+    const table = {
+      id,
+      name,
+      group: g,
+      x,
+      y: FLOOR2_Y,
+      z,
+      w: effW,
+      d: effD,
+      isVip,
+      isCustom,
+      unlocked: isCustom || currentShopStage >= 2,
+      occupant: null,
+      dirty: false,
+      dishHolder,
+      seatPoint,
+      approachPoint,
+      hitProxy,
+      collider,
+    };
+
+    const inter = { mesh: hitProxy, type: 'table', id, data: table };
+    interactables.push(inter);
+    table._interactable = inter;
+    diningTables.push(table);
+    return table;
+  };
+
+  // Two starter 2nd-floor Izakaya dining tables ready the moment Stage 2 unlocks!
+  createDiningTable({ id: 'table1', name: '2F 1号雅座', x: -6.4, z: 2.0, isVip: false, isCustom: false });
+  createDiningTable({ id: 'table2', name: '2F 2号雅座', x: -6.4, z: -2.6, isVip: false, isCustom: false });
+
+  // --- DYNAMIC DIY DECORATION PLACEMENT & REMOVAL ENGINE (Supports BOTH 1F & 2F!) ---
+  const placementSurfaces = [floor, terraceFloor, receptionTop, ...floor2Surfaces];
 
   const canPlaceAt = (def, x, y, z, rotY) => {
     const rot90 = Math.abs(Math.round(rotY / (Math.PI / 2))) % 2 === 1;
     const hw = (rot90 ? def.footprint.d : def.footprint.w) / 2;
     const hd = (rot90 ? def.footprint.w : def.footprint.d) / 2;
 
-    // Tabletop items placed on counter skip floor collider checks!
-    if (y > 0.5) {
+    const isSecondFloor = y >= FLOOR2_Y - 0.4;
+
+    // Tabletop items placed on 1F reception counter skip floor collider checks!
+    if (!isSecondFloor && y > 0.5) {
       return def.allowTabletop;
     }
 
-    // Must be inside hall OR inside Stage 4 Outdoor Terrace
+    // Floor-specific item restrictions
+    if (def.secondFloorOnly && !isSecondFloor) return false;
+    if (def.isTub && isSecondFloor) return false; // Heavy hot-spring tubs stay on 1F / Outdoor Terrace!
+
+    if (isSecondFloor) {
+      if (currentShopStage < 2) return false;
+      // Must sit inside one of the 4 walkable 2F deck zones (excluding atrium & stairwell)
+      const in2FWest = x - hw >= -8.8 && x + hw <= -3.7 && z - hd >= -10.1 && z + hd <= 8.0;
+      const in2FSouth = x - hw >= -3.5 && x + hw <= 3.2 && z - hd >= 3.0 && z + hd <= 5.65;
+      const in2FNorth = x - hw >= -3.5 && x + hw <= 3.2 && z - hd >= -10.1 && z + hd <= -7.0;
+      const in2FEast = x - hw >= 3.6 && x + hw <= 6.55 && z - hd >= -10.1 && z + hd <= 7.9;
+      if (!in2FWest && !in2FSouth && !in2FNorth && !in2FEast) return false;
+      // Keep stair top landing clear so guests never get blocked climbing up!
+      if (!def.walkable && x > -5.5 - hw && z + hd > 5.5) return false;
+
+      if (!def.walkable) {
+        for (const c of colliders) {
+          if (c.floor !== 2 && c.floor !== 'both') continue;
+          if (x + hw > c.minX + 0.08 && x - hw < c.maxX - 0.08 && z + hd > c.minZ + 0.08 && z - hd < c.maxZ - 0.08) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    // 1F placement checks (inside hall OR inside Stage 4 Outdoor Terrace)
     const inHall = x - hw >= -8.8 && x + hw <= 8.8 && z - hd >= -10.2 && z + hd <= 7.9;
     const inTerrace = currentShopStage >= 4 && x - hw >= -15.6 && x + hw <= -9.1 && z - hd >= -7.8 && z + hd <= 6.6;
     if (!inHall && !inTerrace) return false;
 
-    // Pathway safety guard: never block front bridge portal entrance corridor!
+    // Pathway safety guards: never block front bridge portal OR bottom of the staircase!
     if (!def.walkable && Math.abs(x) < 2.2 + hw && z - hd < -8.8) return false;
+    if (!def.walkable && x > -3.9 - hw && x < 3.8 + hw && z + hd > 5.65) return false;
 
-    // Check overlap with existing colliders (skip for walkable carpets!)
+    // Check overlap with 1F colliders (skip for walkable carpets!)
     if (!def.walkable) {
       for (const c of colliders) {
+        if (c.floor !== 1 && c.floor !== 'both') continue;
         if (x + hw > c.minX + 0.08 && x - hw < c.maxX - 0.08 && z + hd > c.minZ + 0.08 && z - hd < c.maxZ - 0.08) {
           return false;
         }
@@ -999,11 +1443,31 @@ export function buildBathhouseScene(scene) {
         initialHerb: isLuxury ? 'sakura' : 'mugwort',
         isCustom: true,
       });
-      const rec = { uid, defId, x, y: 0, z, rotY, group: tub.group, collider: tub.collider, proxy: tub.hitProxy, tub };
+      const rec = { uid, defId, x, y: 0, z, rotY, floor: 1, group: tub.group, collider: tub.collider, proxy: tub.hitProxy, tub, table: null };
       placedDecorItems.push(rec);
       return rec;
     }
 
+    if (def.isTable) {
+      const tblNum = diningTables.length + 1;
+      const isVip = def.tableKind === 'vip';
+      const table = createDiningTable({
+        id: uid,
+        name: isVip ? `2F ${tblNum}号豪华包厢` : `2F ${tblNum}号雅座`,
+        x,
+        z,
+        rotY,
+        isVip,
+        isCustom: true,
+      });
+      const rec = { uid, defId, x, y: FLOOR2_Y, z, rotY, floor: 2, group: table.group, collider: table.collider, proxy: table.hitProxy, tub: null, table };
+      table.hitProxy.userData.placedDecorUid = uid;
+      placedDecorItems.push(rec);
+      return rec;
+    }
+
+    const isSecondFloor = y >= FLOOR2_Y - 0.4;
+    const itemFloor = isSecondFloor ? 2 : 1;
     const mesh = def.buildMesh();
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
@@ -1012,21 +1476,22 @@ export function buildBathhouseScene(scene) {
     const rot90 = Math.abs(Math.round(rotY / (Math.PI / 2))) % 2 === 1;
     const effW = rot90 ? def.footprint.d : def.footprint.w;
     const effD = rot90 ? def.footprint.w : def.footprint.d;
-    const collider = !def.walkable && y < 0.5
-      ? addCollider(x - effW / 2, x + effW / 2, z - effD / 2, z + effD / 2, 'custom')
+    const isTabletop1F = !isSecondFloor && y > 0.5;
+    const collider = !def.walkable && !isTabletop1F
+      ? addCollider(x - effW / 2, x + effW / 2, z - effD / 2, z + effD / 2, 'custom', itemFloor)
       : null;
 
     const proxy = new THREE.Mesh(
-      new THREE.BoxGeometry(Math.max(0.7, effW), Math.max(0.65, y > 0.5 ? 0.65 : 1.3), Math.max(0.7, effD)),
+      new THREE.BoxGeometry(Math.max(0.7, effW), Math.max(0.65, isTabletop1F ? 0.65 : 1.3), Math.max(0.7, effD)),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    proxy.position.set(0, y > 0.5 ? 0.32 : 0.65, 0);
+    proxy.position.set(0, isTabletop1F ? 0.32 : 0.65, 0);
     mesh.add(proxy);
 
     const pawPivot = mesh.userData?.pawPivot || null;
     if (pawPivot) animated.extraPaws.push({ pivot: pawPivot, group: mesh, phase: Math.random() * 6 });
 
-    const rec = { uid, defId, x, y, z, rotY, group: mesh, collider, proxy, tub: null, pawPivot };
+    const rec = { uid, defId, x, y, z, rotY, floor: itemFloor, group: mesh, collider, proxy, tub: null, table: null, pawPivot };
     proxy.userData.placedDecorUid = uid;
     placedDecorItems.push(rec);
     return rec;
@@ -1046,6 +1511,13 @@ export function buildBathhouseScene(scene) {
         const sIdx = animated.steamCubes.indexOf(s);
         if (sIdx >= 0) animated.steamCubes.splice(sIdx, 1);
       }
+    }
+    if (rec.table) {
+      if (rec.table.occupant) return { blocked: true, reason: '还有妖怪正在这张桌子上吃饭，等它吃完再挪哦！' };
+      const tbIdx = diningTables.indexOf(rec.table);
+      if (tbIdx >= 0) diningTables.splice(tbIdx, 1);
+      const iIdx = interactables.indexOf(rec.table._interactable);
+      if (iIdx >= 0) interactables.splice(iIdx, 1);
     }
     if (rec.collider) {
       const cIdx = colliders.indexOf(rec.collider);
@@ -1134,6 +1606,7 @@ export function buildBathhouseScene(scene) {
 
     const ang = Math.random() * Math.PI * 2;
     const horizSpd = (0.9 + Math.random() * 1.25) * (spread / 2.2);
+    const baseFloorY = originY >= FLOOR2_Y - 0.5 ? FLOOR2_Y : 0;
     animated.goldRainCoins.push({
       mesh,
       vx: Math.cos(ang) * horizSpd,
@@ -1142,7 +1615,7 @@ export function buildBathhouseScene(scene) {
       rx: (Math.random() - 0.5) * 14,
       ry: (Math.random() - 0.5) * 14,
       rz: (Math.random() - 0.5) * 14,
-      floorY: isIngot ? 0.08 : 0.05,
+      floorY: baseFloorY + (isIngot ? 0.08 : 0.05),
       bounces: 0,
       age: 0,
       collectAt: 2.4 + Math.random() * 1.35, // Stay glittering on the wooden floor so player sees the pile!
@@ -1376,13 +1849,27 @@ export function buildBathhouseScene(scene) {
         eb.sprite.position.y = eb.baseY + Math.sin(elapsed * 4.2 + eb.phase) * 0.055;
       }
     }
+    // Live sizzling charcoal grill pulse + smoke puffs when food is cooking/perfect/burnt!
+    for (const [, slot] of animated.grillSlots.entries()) {
+      if (slot.state === 'idle') continue;
+      slot.liveMesh.position.y = 0.35 + Math.sin(elapsed * 16) * 0.012;
+      if (Math.random() < dt * (slot.state === 'burnt' ? 12 : 6)) {
+        const col = slot.state === 'burnt' ? 0x262120 : slot.state === 'perfect' ? 0xffd252 : 0xffe4c4;
+        const wx = 7.53;
+        const wy = FLOOR2_Y + 1.38;
+        const wz = -0.1 + slot.worldPos.z;
+        spawnScrubBubbles(wx, wy, wz, col, 1);
+      }
+    }
   };
 
   return {
     tex,
+    FLOOR2_Y,
     colliders,
     interactables,
     tubs,
+    diningTables,
     placedDecorItems,
     placementSurfaces,
     puddles: animated.puddles,
@@ -1391,6 +1878,11 @@ export function buildBathhouseScene(scene) {
     receptionPoint: new THREE.Vector3(3.4, 0, -7.2),
     foxClerkPos: new THREE.Vector3(4.8, 0, -9.15),
     boilerPoint: new THREE.Vector3(6.1, 0, -3.2),
+    stairBottomPoint: new THREE.Vector3(3.4, 0, 6.95),
+    stairTopPoint: new THREE.Vector3(-4.6, FLOOR2_Y, 6.95),
+    kitchenChefPos: new THREE.Vector3(5.65, FLOOR2_Y, -0.1),
+    waiterIdlePos: new THREE.Vector3(-4.5, FLOOR2_Y, 3.8),
+    getWalkableFloorY,
     applyTubVisual,
     setShopStage,
     applyFloorSkin,
@@ -1408,6 +1900,8 @@ export function buildBathhouseScene(scene) {
     spawnGodGoldRain,
     spawnLeafBurst,
     setStationStockVisual,
+    setGrillVisual,
+    setTableDishVisual,
     updateAtmosphere,
   };
 }

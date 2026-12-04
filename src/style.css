@@ -142,6 +142,21 @@ body {
   font-weight: 600;
 }
 
+.pill-floor {
+  border-color: rgba(255, 212, 130, 0.65);
+  background: rgba(68, 30, 18, 0.88);
+  color: #ffe8a8;
+  font-weight: 800;
+}
+
+.pill-grill {
+  border-color: #ffbe3b;
+  background: rgba(158, 52, 16, 0.92);
+  color: #fff2b2;
+  font-weight: 800;
+  animation: pulseWarn 0.8s infinite alternate;
+}
+
 /* Precision Hold-to-Brew Timing Meter right under crosshair */
 #brew-meter {
   margin-top: 14px;

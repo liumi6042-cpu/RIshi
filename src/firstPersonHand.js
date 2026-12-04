@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { VoxelGrid } from './voxelEngine.js';
+import { buildServedDishMesh } from './decorCatalog.js';
 
 export const ITEM_LABELS = {
   yuzu: '柚子药牌',
@@ -12,6 +13,13 @@ export const ITEM_LABELS = {
   matcha: '现沏热抹茶',
   coal: '发光煤块',
   brush: '搓澡大木刷',
+  // 2F Yokai Izakaya Dishes!
+  eel: '炭烤蒲烧鳗鱼',
+  fish: '盐烤秋刀鱼',
+  ramen: '妖怪豚骨拉面',
+  oden: '暖胃关东煮',
+  sushi: '河童黄瓜寿司',
+  sake: '温润樱花清酒',
 };
 
 function buildVoxelPlaque(drawIconFn) {
@@ -138,6 +146,15 @@ export function createFirstPersonHand(camera) {
   bg.box(-2, 1, -7, 3, 2, -2, 0xbe7a3b);
   bg.box(-2, 0, -7, 3, 0, -2, 0xf2e6cc);
   props.brush = bg.compile({ voxelSize: 0.03, roughness: 0.72, castShadow: false });
+
+  // 6 Handcrafted 3D Voxel Dishes for the 2nd Floor Yokai Izakaya!
+  for (const dishId of ['eel', 'fish', 'ramen', 'oden', 'sushi', 'sake']) {
+    const dm = buildServedDishMesh(dishId);
+    dm.scale.setScalar(0.68);
+    dm.position.set(0, -0.02, -0.02);
+    dm.rotation.y = 0.25;
+    props[dishId] = dm;
+  }
 
   for (const p of Object.values(props)) {
     p.visible = false;

@@ -401,6 +401,66 @@ function sculptFoxClerk(g) {
   g.box(-2, 5, -10, 2, 7, -8, cream);
 }
 
+/**
+ * 2F Master Chef: Kappa Chef in crisp white jacket & tall chef toque! (二楼河童大厨)
+ */
+function sculptKappaChef(g) {
+  const green = 0x5ab844;
+  const darkGreen = 0x3b852a;
+  const white = 0xfffaf2;
+  const redScarf = 0xd93626;
+  const beak = 0xf2b530;
+  const eye = 0x1a1410;
+
+  // Feet & crisp white chef uniform jacket + red neckerchief
+  g.box(-4, 0, -2, -2, 2, 2, darkGreen);
+  g.box(2, 0, -2, 4, 2, 2, darkGreen);
+  g.box(-5, 3, -3, 5, 11, 3, white);
+  g.box(-5, 3, -4, 5, 10, -3, darkGreen); // little shell peeking out back
+  g.box(-4, 10, 3, 4, 11, 4, redScarf);
+  g.set(0, 8, 4, 0x2a1f1b); g.set(0, 6, 4, 0x2a1f1b); // chef buttons
+  g.box(-7, 5, -1, -5, 10, 2, white);
+  g.box(5, 5, -1, 7, 10, 2, white);
+  // Happy kappa head + beak + tall puffy white chef toque hat!
+  g.box(-5, 12, -4, 5, 18, 4, green);
+  g.box(-2, 13, 4, 2, 15, 6, beak);
+  g.set(-3, 16, 5, eye); g.set(3, 16, 5, eye);
+  g.set(-4, 15, 5, 0xff94a8); g.set(4, 15, 5, 0xff94a8);
+  g.box(-5, 19, -4, 5, 20, 4, white);
+  g.ellipsoid(0, 23, 0, 5.2, 3.2, 4.6, white);
+}
+
+/**
+ * 2F Agile Server: Calico Cat-Girl Waitress in red kimono apron with tray! (二楼三花猫娘传菜员)
+ */
+function sculptCatWaiter(g) {
+  const cream = 0xfff5e4;
+  const orange = 0xe8832c;
+  const dark = 0x2c201b;
+  const kimono = 0xc9342b;
+  const apron = 0xfffaf0;
+  const pink = 0xff9eb5;
+
+  // Red kimono + crisp white waitress apron
+  g.box(-4, 0, -3, 4, 10, 3, kimono);
+  g.box(-3, 1, 3, 3, 9, 4, apron);
+  g.box(-5, 6, -4, 5, 7, 4, apron); // waist ribbon bow
+  g.box(-7, 4, -1, -5, 9, 2, kimono);
+  g.box(5, 4, -1, 7, 9, 2, kimono);
+  // Cute round calico cat head + pointy ears + twitching tail
+  g.box(-5, 11, -4, 5, 18, 4, cream);
+  g.box(-5, 15, -4, -1, 18, 4, orange); // orange calico patch
+  g.box(2, 15, -3, 5, 18, 2, dark); // dark calico patch
+  g.box(-5, 19, -1, -2, 22, 1, orange);
+  g.box(2, 19, -1, 5, 22, 1, dark);
+  g.set(-4, 20, 2, pink); g.set(4, 20, 2, pink);
+  g.set(-3, 14, 5, dark); g.set(3, 14, 5, dark);
+  g.set(0, 13, 5, pink);
+  g.set(-4, 13, 5, pink); g.set(4, 13, 5, pink);
+  g.box(-1, 4, -6, 1, 10, -4, orange); // raised cheerful cat tail!
+  g.box(-1, 10, -7, 1, 12, -5, cream);
+}
+
 export function buildYokaiMesh(kind) {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -507,6 +567,27 @@ export function buildWorkerMesh(role) {
     extras.rightArm = armGroup;
   } else if (role === 'foxClerk') {
     body.add(compileVoxelCharacter(sculptFoxClerk, 0.064));
+  } else if (role === 'chef') {
+    body.add(compileVoxelCharacter(sculptKappaChef, 0.064));
+    // Golden cooking ladle in right hand!
+    const armGroup = new THREE.Group();
+    armGroup.position.set(0.45, 0.56, 0.08);
+    const lg = new VoxelGrid();
+    lg.box(0, 0, 0, 1, 1, 6, 0x8f5324);
+    lg.box(-1, -1, 6, 2, 1, 8, 0xd4a438);
+    armGroup.add(lg.compile({ voxelSize: 0.062, centerX: false, centerZ: false, minYToZero: false }));
+    body.add(armGroup);
+    extras.rightArm = armGroup;
+  } else if (role === 'waiter') {
+    body.add(compileVoxelCharacter(sculptCatWaiter, 0.064));
+    // Red lacquer wooden serving tray held in front!
+    const tg = new VoxelGrid();
+    tg.box(-5, 0, -4, 5, 1, 4, 0x991e1a);
+    tg.box(-4, 1, -3, 4, 1, 3, 0xb82e22);
+    const tray = tg.compile({ voxelSize: 0.056 });
+    tray.position.set(0, 0.56, 0.42);
+    body.add(tray);
+    extras.tray = tray;
   }
 
   return { root, body, extras };
