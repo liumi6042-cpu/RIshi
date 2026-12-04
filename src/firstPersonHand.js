@@ -147,6 +147,27 @@ export function createFirstPersonHand(camera) {
   bg.box(-2, 0, -7, 3, 0, -2, 0xf2e6cc);
   props.brush = bg.compile({ voxelSize: 0.03, roughness: 0.72, castShadow: false });
 
+  // First-person 2F Kitchen Cooking Utensils: Chef Knife, Wok Ladle, Charcoal Grill Tongs!
+  const kf = new VoxelGrid();
+  kf.box(0, 0, 1, 1, 1, 6, 0x452210); // dark wooden handle
+  kf.box(0, 0, -8, 0, 3, 0, 0xe4eef7); // gleaming wide steel sushi knife blade
+  kf.box(0, 0, -8, 0, 0, 0, 0xffffff, true); // sharp edge highlight
+  props.knife = kf.compile({ voxelSize: 0.028, roughness: 0.25, metalness: 0.55, castShadow: false });
+  props.knife.rotation.set(0.18, 0.08, 0);
+
+  const ld = new VoxelGrid();
+  ld.box(0, 1, -3, 1, 2, 8, 0x9c5a2b); // long wooden wok ladle handle
+  ld.box(-2, 0, -8, 3, 1, -3, 0x733e1b); // wide curved ladle scoop
+  ld.box(-1, 1, -7, 2, 1, -4, 0xffd266, true); // glistening warm broth sheen
+  props.ladle = ld.compile({ voxelSize: 0.028, roughness: 0.62, castShadow: false });
+
+  const tg2 = new VoxelGrid();
+  tg2.box(-1, 1, 1, 1, 2, 6, 0x8f5324); // bamboo grip
+  tg2.box(-2, 1, -8, -1, 1, 0, 0xc9d1d9); // left iron grill tong prong
+  tg2.box(1, 1, -8, 2, 1, 0, 0xc9d1d9); // right iron grill tong prong
+  tg2.box(-2, 1, -9, 2, 1, -8, 0xffa638, true); // warm sauce tip
+  props.tongs = tg2.compile({ voxelSize: 0.026, roughness: 0.4, metalness: 0.45, castShadow: false });
+
   // 6 Handcrafted 3D Voxel Dishes for the 2nd Floor Yokai Izakaya!
   for (const dishId of ['eel', 'fish', 'ramen', 'oden', 'sushi', 'sake']) {
     const dm = buildServedDishMesh(dishId);
@@ -162,12 +183,13 @@ export function createFirstPersonHand(camera) {
   }
 
   let currentItem = null;
-  let tempBrushTimer = 0;
+  let tempTool = null;
+  let tempToolTimer = 0;
   let swingTimer = 0;
   let bobPhase = 0;
 
   const refreshVisibility = () => {
-    const active = tempBrushTimer > 0 ? 'brush' : currentItem;
+    const active = tempToolTimer > 0 && tempTool ? tempTool : currentItem;
     for (const [k, obj] of Object.entries(props)) {
       obj.visible = k === active;
     }
@@ -178,18 +200,23 @@ export function createFirstPersonHand(camera) {
     refreshVisibility();
   };
 
-  const triggerSwing = (useBrush = false) => {
+  const triggerSwing = (tool = false) => {
     swingTimer = 0.28;
-    if (useBrush) {
-      tempBrushTimer = 0.45;
+    const toolName = tool === true ? 'brush' : typeof tool === 'string' && props[tool] ? tool : null;
+    if (toolName) {
+      tempTool = toolName;
+      tempToolTimer = toolName === 'brush' ? 0.45 : 0.65;
       refreshVisibility();
     }
   };
 
   const update = (dt, moveSpeedNorm, sprinting) => {
-    if (tempBrushTimer > 0) {
-      tempBrushTimer -= dt;
-      if (tempBrushTimer <= 0) refreshVisibility();
+    if (tempToolTimer > 0) {
+      tempToolTimer -= dt;
+      if (tempToolTimer <= 0) {
+        tempTool = null;
+        refreshVisibility();
+      }
     }
 
     if (moveSpeedNorm > 0.05) {
@@ -202,16 +229,36 @@ export function createFirstPersonHand(camera) {
     const bobY = Math.abs(Math.sin(bobPhase)) * (moveSpeedNorm > 0.05 ? 0.024 : 0.005);
 
     let swingX = 0;
+    let swingY = 0;
     let swingZ = 0;
     let swingRotX = 0;
     let swingRotY = 0;
+    let swingRotZ = 0;
     if (swingTimer > 0) {
       swingTimer = Math.max(0, swingTimer - dt);
       const t = Math.sin((swingTimer / 0.28) * Math.PI);
-      if (tempBrushTimer > 0) {
+      if (tempTool === 'brush') {
         swingX = Math.sin(swingTimer * 42) * 0.085;
         swingZ = -t * 0.14;
         swingRotX = -0.35 * t;
+      } else if (tempTool === 'knife') {
+        // Crisp vertical sushi-chop downward motion!
+        swingY = -t * 0.12;
+        swingZ = -t * 0.14;
+        swingRotX = -0.72 * t;
+      } else if (tempTool === 'ladle') {
+        // Wide circular wok-stirring & tossing swoop!
+        swingX = Math.sin(swingTimer * 28) * 0.11;
+        swingY = t * 0.07;
+        swingZ = -t * 0.16;
+        swingRotX = -0.38 * t;
+        swingRotZ = Math.cos(swingTimer * 28) * 0.32;
+      } else if (tempTool === 'tongs') {
+        // Wrist-flick flipping motion!
+        swingY = t * 0.09;
+        swingZ = -t * 0.16;
+        swingRotX = -0.45 * t;
+        swingRotZ = t * 0.65;
       } else {
         swingZ = -t * 0.18;
         swingRotX = -0.45 * t;
@@ -219,8 +266,8 @@ export function createFirstPersonHand(camera) {
       }
     }
 
-    handGroup.position.set(bobX + swingX, -bobY, swingZ);
-    handGroup.rotation.set(swingRotX, swingRotY, 0);
+    handGroup.position.set(bobX + swingX, -bobY + swingY, swingZ);
+    handGroup.rotation.set(swingRotX, swingRotY, swingRotZ);
   };
 
   return { setItem, triggerSwing, update };

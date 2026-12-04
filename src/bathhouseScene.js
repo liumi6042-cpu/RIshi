@@ -234,7 +234,9 @@ export function buildBathhouseScene(scene) {
     emptyBadges: [],
     grillSlots: new Map(),
     potSlots: new Map(),
-    sushiKnife: null,
+    cookBadges: new Map(),
+    sushiBoard: null,
+    sakeSlot: null,
     bubbles: [],
     puddles: [],
     riverStrips: [],
@@ -1118,19 +1120,27 @@ export function buildBathhouseScene(scene) {
   interactables.push({ mesh: boilerProxy, type: 'boiler', id: 'boiler', label: '往锅炉添煤升温', data: { group: boilerGroup, light: boilerLight } });
 
   // =========================================================================
-  // 2ND FLOOR「百鬼食堂」OPEN IZAKAYA KITCHEN & DINING TABLES (y = FLOOR2_Y)
+  // 2ND FLOOR「百鬼食堂」LOW-COUNTER OPEN IZAKAYA KITCHEN (y = FLOOR2_Y)
+  // Low 0.66m Teppanyaki-height counter so player comfortably looks DOWN into every stove!
   // =========================================================================
   const kitchenGroup = new THREE.Group();
   kitchenGroup.position.set(7.75, FLOOR2_Y, -0.1);
   secondFloorGroup.add(kitchenGroup);
 
-  // Long warm timber open-kitchen counter (8.4m long along East wing!)
-  const kitchenCounter = buildDetailedCounter(8.4, 1.52, 0.96);
+  // Low, inviting timber open-kitchen counter (0.66m tall — clear ~42° downward chef view!)
+  const kitchenCounter = buildDetailedCounter(8.4, 1.44, 0.66);
   kitchenCounter.rotation.y = Math.PI / 2;
   kitchenGroup.add(kitchenCounter);
-  addCollider(6.75, 9.0, -4.45, 4.25, 'kitchen2', 2);
+  addCollider(6.95, 9.0, -4.45, 4.25, 'kitchen2', 2);
 
-  // High Overhead wooden Izakaya canopy beam + glowing red Noren curtains (NO front pillars blocking walkways!)
+  // Dedicated warm overhead kitchen lighting so every sizzling dish & broth glows clearly!
+  for (const kz of [-1.85, 1.85]) {
+    const kl = new THREE.PointLight(0xffcb80, 4.6, 8.5, 1.4);
+    kl.position.set(-0.65, 2.35, kz);
+    kitchenGroup.add(kl);
+  }
+
+  // High Overhead wooden Izakaya canopy beam + glowing red Noren curtains (NO front pillars!)
   kitchenGroup.add(createBox(0.28, 0.22, 8.6, darkTimberMat, -0.68, 2.98, 0));
   const norenMat = getVoxelMaterial(0xb8291e, { roughness: 0.85 });
   const norenTrim = getVoxelMaterial(0xffe194, { roughness: 0.6 });
@@ -1162,20 +1172,90 @@ export function buildBathhouseScene(scene) {
   menuBoard.rotation.y = -Math.PI / 2;
   kitchenGroup.add(menuBoard);
 
-  // Helper to add a 2F Kitchen Cooking Station (with stock badge + grill live visuals!)
+  // Floating 3D live cooking progress badge right above each stove (clear, zero eye strain!)
+  const createCookStatusBadge = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sprite.scale.set(1.18, 0.35, 1);
+    sprite.position.set(0, 0.72, 0);
+    sprite.visible = false;
+    return { canvas, ctx, tex, sprite, lastKey: '', baseY: 0.72, pulse: false };
+  };
+
+  const setCookBadge = (dishId, opts) => {
+    const b = animated.cookBadges.get(dishId);
+    if (!b) return;
+    if (!opts || !opts.visible) {
+      b.sprite.visible = false;
+      b.pulse = false;
+      b.lastKey = '';
+      return;
+    }
+    b.sprite.visible = true;
+    b.pulse = Boolean(opts.pulse);
+    const pct = Math.max(0, Math.min(1, opts.progress ?? 0));
+    const qPct = Math.round(pct * 25);
+    const border = opts.border || '#ffbe4d';
+    const barColor = opts.barColor || border;
+    const key = `${opts.text}|${qPct}|${border}|${barColor}`;
+    if (key === b.lastKey) return;
+    b.lastKey = key;
+
+    const { ctx, canvas } = b;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(32, 16, 10, 0.92)';
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(6, 6, canvas.width - 12, canvas.height - 12, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff5dc';
+    ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(opts.text || '', canvas.width / 2, 37);
+
+    // Crisp progress bar underneath text
+    const bx = 26, by = 64, bw = canvas.width - 52, bh = 14;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 7);
+    ctx.fill();
+    if (pct > 0.01) {
+      ctx.fillStyle = barColor;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, Math.max(12, bw * pct), bh, 7);
+      ctx.fill();
+    }
+    b.tex.needsUpdate = true;
+  };
+
+  // Helper to add a 2F Kitchen Cooking Station (front-aligned on the low 0.66m counter!)
   const addKitchenStation = (zLocal, dishId, kind, label, buildStationFn) => {
     const sg = new THREE.Group();
-    sg.position.set(-0.22, 0.99, zLocal);
+    sg.position.set(-0.34, 0.67, zLocal); // Pulled close to front edge & low for clear top-down view!
     const itemVisual = new THREE.Group();
     buildStationFn(sg, itemVisual);
     sg.add(itemVisual);
 
     const emptySprite = createOutOfStockSprite('📦 食材缺货 · 点进货');
+    emptySprite.position.set(0, 0.62, 0);
     sg.add(emptySprite);
-    animated.emptyBadges.push({ sprite: emptySprite, baseY: 0.78, phase: zLocal * 1.7 + 2.0 });
+    animated.emptyBadges.push({ sprite: emptySprite, baseY: 0.62, phase: zLocal * 1.7 + 2.0 });
 
-    const proxy = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.92, 1.05), new THREE.MeshBasicMaterial({ visible: false }));
-    proxy.position.set(0, 0.34, 0);
+    const cookBadge = createCookStatusBadge();
+    sg.add(cookBadge.sprite);
+    animated.cookBadges.set(dishId, cookBadge);
+
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.85, 1.08), new THREE.MeshBasicMaterial({ visible: false }));
+    proxy.position.set(0.08, 0.30, 0);
     sg.add(proxy);
     kitchenGroup.add(sg);
     stationVisuals.set(dishId, { group: sg, itemVisual, emptySprite });
@@ -1184,52 +1264,125 @@ export function buildBathhouseScene(scene) {
       type: 'cook',
       id: dishId,
       label,
-      data: { dishId, kind, label, worldPos: new THREE.Vector3(7.53, FLOOR2_Y + 1.15, -0.1 + zLocal) },
+      data: { dishId, kind, label, worldPos: new THREE.Vector3(7.41, FLOOR2_Y + 0.86, -0.1 + zLocal) },
     });
   };
 
-  // Build Charcoal Grill Brazier with live glowing embers & color-shifting sizzling dish mesh!
-  const buildCharcoalGrillStation = (dishId, sg, itemVisual) => {
-    // Dark stone & iron hibachi charcoal brazier
-    sg.add(createBox(0.76, 0.24, 0.84, 0x2c2524, 0, 0.12, 0));
-    sg.add(createBox(0.62, 0.08, 0.68, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 0.62, 0.14), toneMapped: false }), 0, 0.23, 0));
-    // Iron grill grate bars
-    for (let gx = -0.26; gx <= 0.27; gx += 0.13) {
-      sg.add(createBox(0.03, 0.03, 0.72, 0x45454a, gx, 0.28, 0));
+  // Build detailed 3D live voxel fish / eel fillet for charcoal grilling (clearly flips 180° & glazes!)
+  const buildLiveGrillDishGroup = (dishId) => {
+    const liveGroup = new THREE.Group();
+    const rawMat = new THREE.MeshStandardMaterial({
+      color: dishId === 'eel' ? 0xeaa282 : 0xa9becf,
+      emissive: 0x3b1506,
+      emissiveIntensity: 0.32,
+      roughness: 0.45,
+    });
+    const glazeMat = new THREE.MeshStandardMaterial({
+      color: dishId === 'eel' ? 0xb04312 : 0xc47b2b,
+      emissive: 0x521d06,
+      emissiveIntensity: 0.35,
+      roughness: 0.22,
+      metalness: 0.12,
+    });
+    const searMat = new THREE.MeshStandardMaterial({ color: 0x451b09, roughness: 0.65 });
+
+    if (dishId === 'eel') {
+      // Split butterflied kabayaki eel fillet + 2 bamboo skewers poking out!
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.34), rawMat);
+      liveGroup.add(body);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.22), rawMat);
+      tail.position.set(0.26, 0, 0);
+      liveGroup.add(tail);
+      // Bamboo skewers
+      for (const sz of [-0.09, 0.09]) {
+        liveGroup.add(createBox(0.68, 0.025, 0.025, 0xd9b37c, 0.04, 0, sz));
+      }
+      // Glossy caramel-glazed underside (flips up to top when flipped!)
+      const glazeTop = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.31), glazeMat);
+      glazeTop.position.set(0, -0.045, 0);
+      liveGroup.add(glazeTop);
+      for (const gx of [-0.14, 0, 0.14]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.02, 0.33), searMat);
+        bar.position.set(gx, -0.056, 0);
+        liveGroup.add(bar);
+      }
+    } else {
+      // Slender whole Japanese saury fish (body + forked tail + dorsal fin + grill marks!)
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.085, 0.19), rawMat);
+      liveGroup.add(body);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.075, 0.15), rawMat);
+      head.position.set(-0.30, 0, 0);
+      liveGroup.add(head);
+      const tail1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.07), rawMat);
+      tail1.position.set(0.32, 0, 0.06);
+      tail1.rotation.y = 0.4;
+      liveGroup.add(tail1);
+      const tail2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.07), rawMat);
+      tail2.position.set(0.32, 0, -0.06);
+      tail2.rotation.y = -0.4;
+      liveGroup.add(tail2);
+      // Crispy golden seared side (flips up on top!)
+      const glazeSide = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.03, 0.17), glazeMat);
+      glazeSide.position.set(0, -0.046, 0);
+      liveGroup.add(glazeSide);
+      for (const gx of [-0.16, -0.04, 0.08, 0.18]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.19), searMat);
+        bar.position.set(gx, -0.056, 0);
+        liveGroup.add(bar);
+      }
     }
-    const grillLight = new THREE.PointLight(0xff6b1c, 2.4, 4.2, 1.6);
-    grillLight.position.set(0, 0.52, 0);
+    return { liveGroup, liveMat: rawMat, glazeMat };
+  };
+
+  // Build Low-Profile Open Charcoal Hibachi Grill (clear top-down view of embers & sizzling fish!)
+  const buildCharcoalGrillStation = (dishId, sg, itemVisual) => {
+    // Sleek low stone-iron hibachi frame (only 0.16m high!)
+    sg.add(createBox(0.76, 0.15, 0.84, 0x2c2524, 0, 0.075, 0));
+    sg.add(createBox(0.64, 0.06, 0.72, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.65, 0.14), toneMapped: false }), 0, 0.145, 0));
+    // Flickering mini charcoal flames right under grate
+    const flames = [];
+    for (let i = 0; i < 3; i++) {
+      const fl = createBox(
+        0.10,
+        0.09,
+        0.10,
+        new THREE.MeshBasicMaterial({ color: i === 1 ? new THREE.Color(2.3, 1.4, 0.28) : new THREE.Color(2.2, 0.58, 0.12), toneMapped: false }),
+        (i - 1) * 0.16,
+        0.17,
+        (i === 1 ? 0.06 : -0.06)
+      );
+      sg.add(fl);
+      flames.push(fl);
+    }
+    // Iron grill grate bars at y = 0.185m
+    for (let gx = -0.27; gx <= 0.28; gx += 0.135) {
+      sg.add(createBox(0.028, 0.024, 0.74, 0x525259, gx, 0.185, 0));
+    }
+    const grillLight = new THREE.PointLight(0xff6b1c, 2.6, 4.2, 1.5);
+    grillLight.position.set(0, 0.42, 0);
     sg.add(grillLight);
 
-    // Raw ingredient tray beside grate (hides when out of stock)
+    // Raw supply plate neatly tucked on the BACK prep ledge (x = +0.55) so it NEVER blocks the grill!
+    sg.add(createBox(0.38, 0.04, 0.56, 0x5c341a, 0.55, 0.02, 0));
     const trayDish = buildServedDishMesh(dishId);
-    trayDish.scale.setScalar(0.75);
-    trayDish.position.set(0.0, 0.32, 0.0);
+    trayDish.scale.setScalar(0.62);
+    trayDish.position.set(0.55, 0.06, 0);
     itemVisual.add(trayDish);
 
-    // Live sizzling item sitting right on the charcoal grate (flips 180° & brushes glossy glaze halfway!)
-    const liveGroup = new THREE.Group();
-    liveGroup.position.set(0, 0.35, 0);
+    // Live sizzling voxel fish/eel sitting cleanly right on top of the charcoal grate!
+    const { liveGroup, liveMat, glazeMat } = buildLiveGrillDishGroup(dishId);
+    liveGroup.position.set(0, 0.24, 0);
     liveGroup.visible = false;
-    const liveMat = new THREE.MeshStandardMaterial({ color: 0xe68b67, emissive: 0x331405, emissiveIntensity: 0.4, roughness: 0.45 });
-    const liveBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.10, 0.34), liveMat);
-    liveGroup.add(liveBody);
-    // Seared grill marks + glossy glaze stripes visible on the flipped side!
-    const glazeMat = new THREE.MeshStandardMaterial({ color: 0x9e3b10, emissive: 0x451404, emissiveIntensity: 0.35, roughness: 0.2 });
-    const glazeBar1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.05), glazeMat);
-    glazeBar1.position.set(0, -0.055, -0.08);
-    liveGroup.add(glazeBar1);
-    const glazeBar2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.05), glazeMat);
-    glazeBar2.position.set(0, -0.055, 0.08);
-    liveGroup.add(glazeBar2);
     sg.add(liveGroup);
     animated.grillSlots.set(dishId, {
       liveMesh: liveGroup,
       liveMat,
       glazeMat,
+      flames,
       state: 'idle',
       targetRotX: 0,
       flipHop: 0,
+      baseY: 0.24,
       worldPos: sg.position.clone(),
     });
   };
@@ -1237,80 +1390,133 @@ export function buildBathhouseScene(scene) {
   addKitchenStation(-3.35, 'eel', 'grill', '炭火烤制「蒲烧鳗鱼」（需翻面刷酱）', (sg, iv) => buildCharcoalGrillStation('eel', sg, iv));
   addKitchenStation(-2.05, 'fish', 'grill', '炭火烤制「盐烤秋刀鱼」（需翻面刷酱）', (sg, iv) => buildCharcoalGrillStation('fish', sg, iv));
 
-  // Station 3: Steaming Ramen Wok / Boiler Pot (Interactive Wiggle/Click Stir-Fry!)
+  // Station 3: Low Open Cast-Iron Ramen Wok (clear downward view straight into bubbling golden broth!)
   addKitchenStation(-0.72, 'ramen', 'pot', '下锅翻炒颠勺煮「妖怪豚骨拉面」', (sg, iv) => {
-    sg.add(createBox(0.78, 0.44, 0.78, 0x5c3620, 0, 0.22, 0));
-    const broth = createBox(0.62, 0.08, 0.62, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.42), toneMapped: false }), 0, 0.44, 0);
+    // Low cast-iron rimmed open pot (only 0.20m tall so player looks right inside!)
+    sg.add(createBox(0.78, 0.16, 0.78, 0x3b2c26, 0, 0.08, 0));
+    sg.add(createBox(0.78, 0.07, 0.07, 0x52392c, 0, 0.19, -0.355));
+    sg.add(createBox(0.78, 0.07, 0.07, 0x52392c, 0, 0.19, 0.355));
+    sg.add(createBox(0.07, 0.07, 0.68, 0x52392c, -0.355, 0.19, 0));
+    sg.add(createBox(0.07, 0.07, 0.68, 0x52392c, 0.355, 0.19, 0));
+    // Glowing rich tonkotsu golden broth surface at y = 0.18m
+    const broth = createBox(0.64, 0.05, 0.64, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.55, 1.15, 0.45), toneMapped: false }), 0, 0.18, 0);
     sg.add(broth);
+    // Live burner glow rim underneath pot when cooking!
+    const flameRing = createBox(0.82, 0.05, 0.82, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.62, 0.12), toneMapped: false }), 0, 0.025, 0);
+    flameRing.visible = false;
+    sg.add(flameRing);
+    // Ingredient stock bowl tucked cleanly on the back prep ledge (never covers the pot!)
+    sg.add(createBox(0.38, 0.04, 0.56, 0x5c341a, 0.55, 0.02, 0));
     const bowl = buildServedDishMesh('ramen');
-    bowl.position.set(0, 0.48, 0);
+    bowl.scale.setScalar(0.65);
+    bowl.position.set(0.55, 0.05, 0);
     iv.add(bowl);
-    // Live stirring ingredients + wooden ladle that swirl & toss in the air when cooking!
+    // Live swirling chunky ramen ingredients + wooden stirring ladle!
     const stirGroup = new THREE.Group();
-    stirGroup.position.set(0, 0.49, 0);
+    stirGroup.position.set(0, 0.22, 0);
     stirGroup.visible = false;
-    stirGroup.add(createBox(0.28, 0.08, 0.24, 0xffe28a, -0.06, 0.04, 0.04)); // noodles clump
-    stirGroup.add(createBox(0.14, 0.06, 0.14, 0xd46a4c, 0.12, 0.06, -0.08)); // chashu slice
-    stirGroup.add(createBox(0.11, 0.06, 0.11, 0xffb824, -0.14, 0.06, -0.1)); // soft egg
+    stirGroup.add(createBox(0.30, 0.08, 0.26, 0xffe07d, -0.05, 0.03, 0.04)); // wavy golden noodles
+    stirGroup.add(createBox(0.16, 0.06, 0.16, 0xd15d43, 0.14, 0.05, -0.09)); // glazed chashu pork
+    stirGroup.add(createBox(0.13, 0.06, 0.13, 0xfff7e0, -0.14, 0.05, -0.12)); // egg white
+    stirGroup.add(createBox(0.07, 0.07, 0.07, 0xff9f1a, -0.14, 0.06, -0.12)); // soft yolk
+    stirGroup.add(createBox(0.11, 0.05, 0.11, 0xffa6c9, 0.10, 0.05, 0.14)); // pink narutomaki
     const ladle = new THREE.Group();
-    ladle.add(createBox(0.06, 0.38, 0.06, 0x8f5228, 0.16, 0.22, 0.14));
-    ladle.add(createBox(0.14, 0.05, 0.14, 0x6e3a19, 0.12, 0.04, 0.1));
-    ladle.rotation.z = -0.35;
+    ladle.add(createBox(0.055, 0.42, 0.055, 0x9c5a2b, 0.18, 0.22, 0.15));
+    ladle.add(createBox(0.16, 0.045, 0.16, 0x733e1b, 0.12, 0.03, 0.10));
+    ladle.rotation.z = -0.38;
     stirGroup.add(ladle);
     sg.add(stirGroup);
-    animated.potSlots.set('ramen', { stirGroup, broth, active: false, stirs: 0, tossAnim: 0, worldPos: sg.position.clone() });
+    animated.potSlots.set('ramen', { stirGroup, broth, flameRing, active: false, stirs: 0, tossAnim: 0, worldPos: sg.position.clone() });
     for (let i = 0; i < 3; i++) {
       const puff = buildVoxelSteamPuff();
-      puff.position.set((i - 1) * 0.15, 0.55 + i * 0.3, 0);
+      puff.position.set((i - 1) * 0.14, 0.28 + i * 0.26, 0);
       sg.add(puff);
-      animated.steamCubes.push({ mesh: puff, baseY: 0.55, maxY: 1.85, speed: 0.42, phase: i * 2.1, isCold: false });
+      animated.steamCubes.push({ mesh: puff, baseY: 0.28, maxY: 1.45, speed: 0.38, phase: i * 2.1, isCold: false });
     }
   });
 
-  // Station 4: Warm Partitioned Oden Pot (Interactive Stir & Skewer!)
+  // Station 4: Low Brass Partitioned Oden Pot (look straight down into all 4 simmering sections!)
   addKitchenStation(0.62, 'oden', 'pot', '下锅搅炖翻煮「暖胃关东煮」', (sg, iv) => {
-    sg.add(createBox(0.76, 0.32, 0.76, 0x8a5228, 0, 0.16, 0));
-    const broth = createBox(0.64, 0.06, 0.64, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.98, 0.34), toneMapped: false }), 0, 0.31, 0);
+    sg.add(createBox(0.76, 0.15, 0.76, 0x8a5228, 0, 0.075, 0));
+    const broth = createBox(0.64, 0.05, 0.64, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.98, 0.34), toneMapped: false }), 0, 0.16, 0);
     sg.add(broth);
-    sg.add(createBox(0.64, 0.09, 0.04, 0x593216, 0, 0.34, 0));
-    sg.add(createBox(0.04, 0.09, 0.64, 0x593216, 0, 0.34, 0));
+    sg.add(createBox(0.64, 0.07, 0.035, 0x593216, 0, 0.18, 0));
+    sg.add(createBox(0.035, 0.07, 0.64, 0x593216, 0, 0.18, 0));
+    const flameRing = createBox(0.80, 0.045, 0.80, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 0.62, 0.14), toneMapped: false }), 0, 0.022, 0);
+    flameRing.visible = false;
+    sg.add(flameRing);
+    // Stock tray on back prep ledge
+    sg.add(createBox(0.38, 0.04, 0.56, 0x5c341a, 0.55, 0.02, 0));
     const odenMesh = buildServedDishMesh('oden');
-    odenMesh.position.set(0, 0.36, 0);
+    odenMesh.scale.setScalar(0.65);
+    odenMesh.position.set(0.55, 0.05, 0);
     iv.add(odenMesh);
+    // Live chunky oden pieces + bamboo skewers & ladle!
     const stirGroup = new THREE.Group();
-    stirGroup.position.set(0, 0.37, 0);
+    stirGroup.position.set(0, 0.20, 0);
     stirGroup.visible = false;
-    stirGroup.add(createBox(0.16, 0.09, 0.16, 0xf2e4c4, -0.14, 0.05, -0.12)); // daikon
-    stirGroup.add(createBox(0.12, 0.09, 0.12, 0xe8b57d, 0.14, 0.05, 0.12)); // chikuwa
-    stirGroup.add(createBox(0.13, 0.08, 0.13, 0x736b64, -0.12, 0.05, 0.14)); // konjac
+    stirGroup.add(createBox(0.17, 0.09, 0.17, 0xf2e4c4, -0.15, 0.04, -0.14)); // daikon radish
+    stirGroup.add(createBox(0.14, 0.09, 0.14, 0xe8b074, 0.15, 0.04, 0.14)); // chikuwa roll
+    stirGroup.add(createBox(0.15, 0.08, 0.15, 0x6e6761, -0.14, 0.04, 0.15)); // konjac triangle
+    stirGroup.add(createBox(0.13, 0.09, 0.13, 0xf0d29c, 0.15, 0.04, -0.14)); // braised egg
     const ladle = new THREE.Group();
-    ladle.add(createBox(0.05, 0.36, 0.05, 0x8f5228, 0.16, 0.2, -0.14));
-    ladle.rotation.z = -0.3;
+    ladle.add(createBox(0.05, 0.38, 0.05, 0x9c5a2b, 0.16, 0.20, -0.14));
+    ladle.rotation.z = -0.34;
     stirGroup.add(ladle);
     sg.add(stirGroup);
-    animated.potSlots.set('oden', { stirGroup, broth, active: false, stirs: 0, tossAnim: 0, worldPos: sg.position.clone() });
+    animated.potSlots.set('oden', { stirGroup, broth, flameRing, active: false, stirs: 0, tossAnim: 0, worldPos: sg.position.clone() });
   });
 
-  // Station 5: Hinoki Sushi Cutting Board + Animated Gleaming Chef Knife (3 Chops + 1 Roll!)
+  // Station 5: Wide Bright Hinoki Sushi Cutting Board + Live Slicing Cucumber & Animated Chef Knife!
   addKitchenStation(1.94, 'sushi', 'board', '快切 3 刀再卷制「河童黄瓜寿司」', (sg, iv) => {
-    sg.add(createBox(0.64, 0.1, 0.84, 0xd49d5d, 0, 0.05, 0)); // thick hinoki cutting board
-    const knifeGroup = new THREE.Group();
-    knifeGroup.position.set(-0.14, 0.13, 0.0);
-    knifeGroup.add(createBox(0.14, 0.03, 0.42, 0xdce6f0, 0, 0, 0.12)); // steel sushi knife blade
-    knifeGroup.add(createBox(0.08, 0.06, 0.18, 0x452210, 0, 0, -0.16)); // knife handle
-    sg.add(knifeGroup);
-    animated.sushiKnife = { group: knifeGroup, chopAnim: 0 };
+    sg.add(createBox(0.68, 0.08, 0.86, 0xdca563, 0, 0.04, 0)); // bright thick hinoki cutting board
+    // Back prep plate with stock preview
+    sg.add(createBox(0.38, 0.04, 0.56, 0x5c341a, 0.55, 0.02, 0));
     const su = buildServedDishMesh('sushi');
-    su.position.set(0.1, 0.11, 0);
+    su.scale.setScalar(0.68);
+    su.position.set(0.55, 0.05, 0);
     iv.add(su);
+
+    // Live nori sheet + white rice strip + 4-piece sliceable cucumber right in center of board!
+    const prepGroup = new THREE.Group();
+    prepGroup.position.set(0.04, 0.085, 0);
+    prepGroup.add(createBox(0.38, 0.015, 0.62, 0x1d331d, 0, 0.008, 0)); // dark green nori sheet
+    prepGroup.add(createBox(0.28, 0.032, 0.54, 0xfaf5e8, 0, 0.025, 0)); // fluffy white sushi rice
+    const chunks = [];
+    for (let k = 0; k < 4; k++) {
+      const ch = new THREE.Group();
+      ch.add(createBox(0.11, 0.085, 0.115, 0x3ba832, 0, 0.05, 0)); // dark green skin
+      ch.add(createBox(0.08, 0.088, 0.085, 0xa8e878, 0, 0.052, 0)); // bright crispy core
+      ch.position.set(0, 0.02, (k - 1.5) * 0.12);
+      prepGroup.add(ch);
+      chunks.push(ch);
+    }
+    sg.add(prepGroup);
+
+    // Gleaming Japanese steel sushi knife hovering ready to chop down!
+    const knifeGroup = new THREE.Group();
+    knifeGroup.position.set(-0.18, 0.12, 0.0);
+    knifeGroup.add(createBox(0.14, 0.028, 0.44, 0xe4eef7, 0, 0, 0.10)); // bright steel blade
+    knifeGroup.add(createBox(0.075, 0.055, 0.18, 0x452210, 0, 0, -0.18)); // wooden handle
+    sg.add(knifeGroup);
+    animated.sushiBoard = { knifeGroup, chunks, chopAnim: 0, hits: 0 };
   });
 
-  // Station 6: Copper Sakura Sake Warmer
+  // Station 6: Low Copper Sakura Sake Water-Bath Warmer (watch porcelain flask steam!)
   addKitchenStation(3.24, 'sake', 'sake', '按住控温热「樱花清酒」', (sg, iv) => {
-    sg.add(createBox(0.68, 0.28, 0.68, 0x9e532b, 0, 0.14, 0)); // warm copper warmer box
-    sg.add(createBox(0.54, 0.06, 0.54, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.85, 0.95), toneMapped: false }), 0, 0.27, 0));
+    sg.add(createBox(0.68, 0.17, 0.68, 0x9e532b, 0, 0.085, 0));
+    sg.add(createBox(0.56, 0.05, 0.56, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.55, 0.85, 0.96), toneMapped: false }), 0, 0.17, 0));
+    // Live warming tokkuri flask right inside the pink sakura water bath!
+    const flask = buildServedDishMesh('sake');
+    flask.scale.setScalar(0.95);
+    flask.position.set(0, 0.18, 0);
+    sg.add(flask);
+    animated.sakeSlot = { flask, baseY: 0.18, warming: false, worldPos: sg.position.clone() };
+    // Stock preview on back prep ledge
+    sg.add(createBox(0.38, 0.04, 0.56, 0x5c341a, 0.55, 0.02, 0));
     const sk = buildServedDishMesh('sake');
-    sk.position.set(0, 0.31, 0);
+    sk.scale.setScalar(0.62);
+    sk.position.set(0.55, 0.05, 0);
     iv.add(sk);
   });
 
@@ -1324,16 +1530,17 @@ export function buildBathhouseScene(scene) {
       slot.targetRotX = 0;
       slot.liveMesh.rotation.x = 0;
       slot.flipHop = 0;
+      setCookBadge(dishId, { visible: false });
     } else if (phase === 'cooking') {
       slot.targetRotX = 0;
       slot.liveMesh.rotation.x = 0;
-      slot.liveMat.color.setHex(0xe8946e);
+      slot.liveMat.color.setHex(dishId === 'eel' ? 0xeaa282 : 0xa9becf);
       slot.liveMat.emissive.setHex(0x5c2208);
       slot.liveMat.emissiveIntensity = 0.45;
     } else if (phase === 'needFlip') {
       slot.targetRotX = 0;
-      slot.liveMat.color.setHex(0xffa938);
-      slot.liveMat.emissive.setHex(0xd4580a);
+      slot.liveMat.color.setHex(0xffab3d);
+      slot.liveMat.emissive.setHex(0xd95d0a);
       slot.liveMat.emissiveIntensity = 0.95;
     } else if (phase === 'flipped') {
       slot.targetRotX = Math.PI;
@@ -1341,12 +1548,12 @@ export function buildBathhouseScene(scene) {
       slot.liveMat.color.setHex(0xd97324);
       slot.liveMat.emissive.setHex(0x8c3508);
       slot.liveMat.emissiveIntensity = 0.72;
-      slot.glazeMat.color.setHex(0xb84610);
+      slot.glazeMat.color.setHex(0xc44b12);
     } else if (phase === 'perfect') {
       slot.liveMat.color.setHex(0xffcf3d);
       slot.liveMat.emissive.setHex(0xff9414);
       slot.liveMat.emissiveIntensity = 1.4;
-      slot.glazeMat.color.setHex(0xffb424);
+      slot.glazeMat.color.setHex(0xffc230);
     } else if (phase === 'burnt') {
       slot.liveMat.color.setHex(0x211d1c);
       slot.liveMat.emissive.setHex(0x1a0804);
@@ -1361,11 +1568,71 @@ export function buildBathhouseScene(scene) {
     slot.active = active;
     slot.stirs = stirs;
     slot.stirGroup.visible = active;
+    if (slot.flameRing) slot.flameRing.visible = active;
     if (triggerToss) slot.tossAnim = 1.0;
+    if (!active) {
+      setCookBadge(dishId, { visible: false });
+    } else {
+      setCookBadge(dishId, {
+        visible: true,
+        text: `🍳 晃动/点击翻炒 ${stirs}/4`,
+        progress: Math.max(0.08, stirs / 4),
+        border: '#ffbe4d',
+        barColor: '#ffe066',
+        pulse: stirs === 0,
+      });
+    }
   };
 
-  const triggerKnifeChop = () => {
-    if (animated.sushiKnife) animated.sushiKnife.chopAnim = 1.0;
+  const setSushiChopVisual = (hits = 0, triggerKnife = false) => {
+    const sb = animated.sushiBoard;
+    if (!sb) return;
+    sb.hits = hits;
+    if (triggerKnife) sb.chopAnim = 1.0;
+    // Physically separate cucumber slices wider & wider with every chop!
+    const spread = hits === 0 ? 0.12 : hits === 1 ? 0.145 : hits === 2 ? 0.17 : 0.195;
+    sb.chunks.forEach((ch, idx) => {
+      ch.position.z = (idx - 1.5) * spread;
+      ch.rotation.y = hits >= 3 ? (idx % 2 ? 0.22 : -0.22) : 0;
+    });
+    if (hits <= 0) {
+      setCookBadge('sushi', { visible: false });
+    } else if (hits < 3) {
+      setCookBadge('sushi', {
+        visible: true,
+        text: `🔪 快切黄瓜 ${hits}/3 刀`,
+        progress: hits / 4,
+        border: '#72db5c',
+        barColor: '#8ef078',
+      });
+    } else {
+      setCookBadge('sushi', {
+        visible: true,
+        text: '🍣 再点一下卷海苔出餐！',
+        progress: 0.85,
+        border: '#ffe066',
+        barColor: '#ffe066',
+        pulse: true,
+      });
+    }
+  };
+
+  const setSakeWarmVisual = (warming, value = 0) => {
+    if (!animated.sakeSlot) return;
+    animated.sakeSlot.warming = warming;
+    if (!warming) {
+      setCookBadge('sake', { visible: false });
+    } else {
+      const inGold = value >= 0.64 && value <= 0.84;
+      setCookBadge('sake', {
+        visible: true,
+        text: inGold ? '✨ 微醺极品！快松手！' : '🍶 控温热清酒中…',
+        progress: value,
+        border: inGold ? '#ffe066' : '#ff99c2',
+        barColor: inGold ? '#ffe066' : '#ff99c2',
+        pulse: inGold,
+      });
+    }
   };
 
   // --- 2F IZAKAYA DINING TABLE FACTORY (Used for 2 Starter 2F Tables + Player DIY Tables!) ---
@@ -1925,19 +2192,25 @@ export function buildBathhouseScene(scene) {
         eb.sprite.position.y = eb.baseY + Math.sin(elapsed * 4.2 + eb.phase) * 0.055;
       }
     }
-    // Live sizzling charcoal grill flip-hop + pulse + smoke puffs!
+    // Live sizzling charcoal grill flames + flip-hop + smoke puffs!
     for (const [, slot] of animated.grillSlots.entries()) {
+      if (slot.flames) {
+        slot.flames.forEach((fl, idx) => {
+          const boost = slot.state !== 'idle' ? 1.35 : 0.75;
+          fl.scale.y = (0.7 + Math.sin(elapsed * 14 + idx * 2.1) * 0.35) * boost;
+        });
+      }
       if (slot.state === 'idle') continue;
       slot.liveMesh.rotation.x += (slot.targetRotX - slot.liveMesh.rotation.x) * Math.min(1, dt * 11);
-      if (slot.flipHop > 0) slot.flipHop = Math.max(0, slot.flipHop - dt * 3.8);
-      const hopY = Math.sin(slot.flipHop * Math.PI) * 0.28;
+      if (slot.flipHop > 0) slot.flipHop = Math.max(0, slot.flipHop - dt * 3.4);
+      const hopY = Math.sin(slot.flipHop * Math.PI) * 0.34;
       const needPulse = slot.state === 'needFlip' ? Math.abs(Math.sin(elapsed * 9)) * 0.045 : 0;
-      slot.liveMesh.position.y = 0.35 + Math.sin(elapsed * 16) * 0.012 + hopY + needPulse;
+      slot.liveMesh.position.y = slot.baseY + Math.sin(elapsed * 16) * 0.012 + hopY + needPulse;
       const smokeRate = slot.state === 'burnt' ? 12 : slot.state === 'needFlip' ? 9 : 6;
       if (Math.random() < dt * smokeRate) {
         const col = slot.state === 'burnt' ? 0x262120 : slot.state === 'perfect' ? 0xffd252 : slot.state === 'needFlip' ? 0xff9130 : 0xffe4c4;
-        const wx = 7.53;
-        const wy = FLOOR2_Y + 1.38;
+        const wx = 7.41;
+        const wy = FLOOR2_Y + 0.96;
         const wz = -0.1 + slot.worldPos.z;
         spawnScrubBubbles(wx, wy, wz, col, 1);
       }
@@ -1945,20 +2218,37 @@ export function buildBathhouseScene(scene) {
     // Live stirring / wok-toss animation on 2F boiling pots!
     for (const [, pslot] of animated.potSlots.entries()) {
       if (!pslot.active) continue;
-      if (pslot.tossAnim > 0) pslot.tossAnim = Math.max(0, pslot.tossAnim - dt * 4.2);
+      if (pslot.tossAnim > 0) pslot.tossAnim = Math.max(0, pslot.tossAnim - dt * 3.8);
       const tossArc = Math.sin(pslot.tossAnim * Math.PI);
-      pslot.stirGroup.rotation.y += dt * (2.6 + pslot.tossAnim * 12.0);
-      pslot.stirGroup.position.y = (pslot.broth.position.y + 0.05) + tossArc * 0.24 + Math.sin(elapsed * 12) * 0.012;
-      if (Math.random() < dt * 5) {
-        spawnScrubBubbles(7.53, FLOOR2_Y + 1.5, -0.1 + pslot.worldPos.z, 0xffedb5, 1);
+      pslot.stirGroup.rotation.y += dt * (2.8 + pslot.tossAnim * 13.5);
+      pslot.stirGroup.position.y = (pslot.broth.position.y + 0.04) + tossArc * 0.28 + Math.sin(elapsed * 12) * 0.012;
+      if (Math.random() < dt * 6) {
+        spawnScrubBubbles(7.41, FLOOR2_Y + 0.96, -0.1 + pslot.worldPos.z, 0xffedb5, 1);
       }
     }
     // Animated chopping chef knife on Hinoki Sushi Board
-    if (animated.sushiKnife && animated.sushiKnife.chopAnim > 0) {
-      animated.sushiKnife.chopAnim = Math.max(0, animated.sushiKnife.chopAnim - dt * 6.5);
-      const cArc = Math.sin(animated.sushiKnife.chopAnim * Math.PI);
-      animated.sushiKnife.group.position.y = 0.13 + cArc * 0.18;
-      animated.sushiKnife.group.rotation.x = -cArc * 0.42;
+    if (animated.sushiBoard && animated.sushiBoard.chopAnim > 0) {
+      animated.sushiBoard.chopAnim = Math.max(0, animated.sushiBoard.chopAnim - dt * 6.5);
+      const cArc = Math.sin(animated.sushiBoard.chopAnim * Math.PI);
+      animated.sushiBoard.knifeGroup.position.y = 0.12 + cArc * 0.22;
+      animated.sushiBoard.knifeGroup.position.x = -0.18 + cArc * 0.16;
+      animated.sushiBoard.knifeGroup.rotation.z = -cArc * 0.45;
+    }
+    // Gentle bobbing & rosy steam on Copper Sake Warmer while warming!
+    if (animated.sakeSlot) {
+      if (animated.sakeSlot.warming) {
+        animated.sakeSlot.flask.position.y = animated.sakeSlot.baseY + Math.sin(elapsed * 10) * 0.025 + 0.02;
+        if (Math.random() < dt * 7) {
+          spawnScrubBubbles(7.41, FLOOR2_Y + 0.94, -0.1 + animated.sakeSlot.worldPos.z, 0xffb8d4, 1);
+        }
+      } else {
+        animated.sakeSlot.flask.position.y = animated.sakeSlot.baseY;
+      }
+    }
+    // Subtle pulse bob on floating 3D cooking progress badges
+    for (const [, cb] of animated.cookBadges.entries()) {
+      if (!cb.sprite.visible) continue;
+      cb.sprite.position.y = cb.baseY + (cb.pulse ? Math.sin(elapsed * 7.5) * 0.045 : Math.sin(elapsed * 3.0) * 0.018);
     }
   };
 
@@ -2001,7 +2291,9 @@ export function buildBathhouseScene(scene) {
     setStationStockVisual,
     setGrillVisual,
     setPotVisual,
-    triggerKnifeChop,
+    setSushiChopVisual,
+    setSakeWarmVisual,
+    setCookBadge,
     setTableDishVisual,
     updateAtmosphere,
   };

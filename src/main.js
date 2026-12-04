@@ -2027,6 +2027,19 @@ function updateGrills(dt) {
     if (gr.phase === 'needFlip') anyNeedFlip = true;
     if (gr.phase === 'perfect') anyPerfect = true;
     if (gr.phase === 'burnt') anyBurnt = true;
+
+    // Live floating 3D badge right over the charcoal grate!
+    if (gr.phase === 'burnt') {
+      world.setCookBadge(dishId, { visible: true, text: '💨 烤焦啦·点我铲掉', progress: 1, border: '#ff594d', barColor: '#ff594d', pulse: true });
+    } else if (gr.phase === 'perfect') {
+      world.setCookBadge(dishId, { visible: true, text: '✨ 金黄极品·快起锅！', progress: Math.max(0.12, 1 - (gr.progress - 0.68) / 0.3), border: '#ffe066', barColor: '#ffe066', pulse: true });
+    } else if (gr.phase === 'needFlip') {
+      world.setCookBadge(dishId, { visible: true, text: '🥢 点我翻面刷酱！', progress: Math.min(1, gr.progress / 0.68), border: '#ff9c33', barColor: '#ff9c33', pulse: true });
+    } else if (gr.flipped) {
+      world.setCookBadge(dishId, { visible: true, text: '🔥 刷酱烤背面…', progress: Math.max(0.1, (gr.progress - 0.34) / 0.34), border: '#ffbe4d', barColor: '#ffbe4d' });
+    } else {
+      world.setCookBadge(dishId, { visible: true, text: '🔥 烤第一面…', progress: Math.max(0.08, gr.progress / 0.34), border: '#ff8a42', barColor: '#ff8a42' });
+    }
   }
 
   if (anyBurnt) {
@@ -2050,15 +2063,15 @@ function performPotStir(dishId, worldPos) {
   const def = SUPPLY_CATALOG[dishId];
   pot.stirs++;
   world.setPotVisual(dishId, true, pot.stirs, true);
-  fpHand.triggerSwing(true);
+  fpHand.triggerSwing('ladle');
   if (worldPos) {
-    world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.32, worldPos.z, pot.stirs % 2 ? 0xffcf54 : 0xfff0c2, 9);
+    world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.24, worldPos.z, pot.stirs % 2 ? 0xffcf54 : 0xfff0c2, 9);
   }
   if (pot.stirs % 2 === 1) sound.coalFire();
   else sound.splash();
 
   if (pot.stirs >= 4) {
-    const fastWok = performance.now() - pot.startTime <= 4200;
+    const fastWok = performance.now() - pot.startTime <= 5500;
     pot.active = false;
     pot.stirs = 0;
     world.setPotVisual(dishId, false, 0, false);
@@ -2275,6 +2288,7 @@ function finishBrewing() {
   if (!state.brewing.active) return;
   const { itemId, value } = state.brewing;
   state.brewing.active = false;
+  world.setSakeWarmVisual(false, 0);
   elBrewMeter.classList.add('hidden');
 
   const isPerfect = value >= 0.64 && value <= 0.84;
@@ -2374,7 +2388,7 @@ function performInteractStart() {
           gr.flipped = false;
           gr.phase = 'idle';
           world.setGrillVisual(dishId, 'idle');
-          fpHand.triggerSwing(true);
+          fpHand.triggerSwing('tongs');
           sound.teaMiss();
           showBanner(`🧹 已清理烤焦的黑炭，烤网重新干净啦！`, 1.8);
           return;
@@ -2389,8 +2403,8 @@ function performInteractStart() {
           gr.progress = Math.max(gr.progress, 0.46);
           gr.phase = 'flipped';
           world.setGrillVisual(dishId, 'flipped');
-          fpHand.triggerSwing(false);
-          world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.3, worldPos.z, 0xffa629, 12);
+          fpHand.triggerSwing('tongs');
+          world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.24, worldPos.z, 0xffa629, 12);
           sound.coalFire();
           sound.pickup();
           showBanner(`🥢 滋啦翻面刷上秘制酱汁！再烤一会变金黄即可起锅出极品！`, 2.4);
@@ -2413,7 +2427,7 @@ function performInteractStart() {
           syncStationStock(oldId);
         }
         setHeldItem(dishId, isPerfect ? 'perfect' : 'normal');
-        fpHand.triggerSwing(false);
+        fpHand.triggerSwing('tongs');
         if (isPerfect) {
           bumpCombo(1);
           sound.teaPerfect(state.combo);
@@ -2435,7 +2449,7 @@ function performInteractStart() {
       gr.flipped = false;
       gr.phase = 'cooking';
       world.setGrillVisual(dishId, 'cooking');
-      fpHand.triggerSwing(false);
+      fpHand.triggerSwing('tongs');
       sound.coalFire();
       saveProgress();
       showBanner(`🔥 「${def.name}」上炭火滋滋开烤！烤熟一面记得翻面刷酱～`, 2.6);
@@ -2463,8 +2477,8 @@ function performInteractStart() {
       pot.stirs = 0;
       pot.startTime = performance.now();
       world.setPotVisual(dishId, true, 0, true);
-      fpHand.triggerSwing(false);
-      world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.25, worldPos.z, 0xffedb5, 10);
+      fpHand.triggerSwing('ladle');
+      world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.22, worldPos.z, 0xffedb5, 10);
       sound.splash();
       saveProgress();
       showBanner(`🍲 「${def.name}」下锅啦！左右晃动鼠标（或连点 4 下）翻炒颠勺出锅气！`, 2.8);
@@ -2484,18 +2498,18 @@ function performInteractStart() {
     // 4) Hinoki Cutting Board (3 Crisp Chops + 4th Step Tight Roll!)
     if (kind === 'board') {
       const now = performance.now();
-      if (state.chopping.hits === 0 || now - state.chopping.firstHitTime > 5500) {
+      if (state.chopping.hits === 0 || now - state.chopping.firstHitTime > 6500) {
         state.chopping.hits = 1;
         state.chopping.firstHitTime = now;
       } else {
         state.chopping.hits++;
       }
-      fpHand.triggerSwing(false);
-      world.triggerKnifeChop();
       const isRollStep = state.chopping.hits >= 4;
-      world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.15, worldPos.z, isRollStep ? 0xfff3c4 : 0x5cd645, isRollStep ? 12 : 7);
+      fpHand.triggerSwing(isRollStep ? false : 'knife');
+      world.setSushiChopVisual(isRollStep ? 0 : state.chopping.hits, true);
+      world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.14, worldPos.z, isRollStep ? 0xfff3c4 : 0x5cd645, isRollStep ? 12 : 7);
       if (isRollStep) {
-        const fastCombo = now - state.chopping.firstHitTime <= 2800;
+        const fastCombo = now - state.chopping.firstHitTime <= 3400;
         state.chopping.hits = 0;
         if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
           const oldId = state.heldItem;
@@ -3482,6 +3496,7 @@ function openSummaryModal() {
   exitGamePointerLock();
   elVolumePopover.classList.add('hidden');
   state.brewing.active = false;
+  world.setSakeWarmVisual(false, 0);
   elBrewMeter.classList.add('hidden');
   elTouchControls.classList.add('hidden');
 
@@ -3581,6 +3596,8 @@ function startNight(nightNum) {
     world.setPotVisual(dishId, false, 0, false);
   }
   state.chopping = { hits: 0, firstHitTime: 0 };
+  world.setSushiChopVisual(0, false);
+  world.setSakeWarmVisual(false, 0);
   elGrillPill.classList.add('hidden');
   // Place player cleanly at a guaranteed collision-free spot in the spacious 1F bath hall!
   player.pos.set(0.8, 1.58, 1.4);
@@ -3839,6 +3856,9 @@ function animate(now) {
       if (state.brewing.value >= 1) { state.brewing.value = 1; state.brewing.dir = -1; }
       else if (state.brewing.value <= 0) { state.brewing.value = 0; state.brewing.dir = 1; }
       elBrewCursor.style.left = `${Math.round(state.brewing.value * 97)}%`;
+      if (state.brewing.itemId === 'sake') {
+        world.setSakeWarmVisual(true, state.brewing.value);
+      }
     }
 
     state.timeLeft = Math.max(0, state.timeLeft - dt);
