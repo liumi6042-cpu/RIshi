@@ -189,15 +189,21 @@ const SHOP_CATALOG = [
   },
 ];
 
-// --- Three.js Renderer, Shadows, EnvMap, UnrealBloom & First-Person Camera ---
+// --- Three.js Renderer, Shadows, EnvMap, Smart Fullscreen Scaling & First-Person Camera ---
+const QUALITY_STORAGE_KEY = 'yokai_bathhouse_quality_v1';
+let qualityMode = 'smooth';
+try {
+  if (localStorage.getItem(QUALITY_STORAGE_KEY) === 'bloom') qualityMode = 'bloom';
+} catch {
+  // Ignore storage errors
+}
+
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
 scene.environment = createBathhouseEnvMap(renderer);
@@ -208,8 +214,39 @@ scene.add(camera);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.44, 0.78, 0.86));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(Math.max(256, Math.floor(window.innerWidth * 0.5)), Math.max(256, Math.floor(window.innerHeight * 0.5))),
+  0.38,
+  0.72,
+  0.88
+);
+composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+
+function computeAdaptiveDpr(w, h) {
+  const rawDpr = window.devicePixelRatio || 1;
+  // Cap framebuffer pixel budget so 1080p/2K/4K Fullscreen runs at silky 60 FPS!
+  const pixelBudget = qualityMode === 'bloom' ? 1_050_000 : 1_380_000;
+  const budgetDpr = Math.sqrt(pixelBudget / Math.max(1, w * h));
+  const maxDpr = qualityMode === 'bloom' ? 1.1 : 1.25;
+  return Math.max(0.75, Math.min(rawDpr, maxDpr, budgetDpr));
+}
+
+function applyRenderViewport() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  const dpr = computeAdaptiveDpr(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h);
+  if (qualityMode === 'bloom') {
+    composer.setPixelRatio(dpr);
+    composer.setSize(w, h);
+    bloomPass.resolution.set(Math.max(256, Math.floor(w * dpr * 0.5)), Math.max(256, Math.floor(h * dpr * 0.5)));
+  }
+}
+applyRenderViewport();
 
 const world = buildBathhouseScene(scene);
 const fpHand = createFirstPersonHand(camera);
@@ -263,6 +300,7 @@ const elSoundMuteSync = document.getElementById('btn-sound-mute-sync');
 const elVolumeBtn = document.getElementById('btn-volume');
 const elVolumePopover = document.getElementById('volume-popover');
 const elPointerLockHint = document.getElementById('pointer-lock-hint');
+const elQualityBtn = document.getElementById('btn-quality');
 const elFullscreenBtn = document.getElementById('btn-fullscreen');
 const elStartFullscreenBtn = document.getElementById('btn-start-fullscreen');
 const elSummaryModal = document.getElementById('summary-modal');
@@ -2233,6 +2271,7 @@ function describeTarget(hit) {
   return null;
 }
 
+let lastActionHintText = '';
 function updateRaycast() {
   raycaster.setFromCamera(centerNDC, camera);
   raycaster.far = 4.9;
@@ -2244,7 +2283,10 @@ function updateRaycast() {
   const checkoutGuest = getAimedCheckoutGuest(currentTarget);
   if (checkoutGuest && !state.brewing.active) {
     elCrosshair.classList.add('active');
-    elActionHint.classList.add('hidden');
+    if (lastActionHintText !== '__inspect__') {
+      lastActionHintText = '__inspect__';
+      elActionHint.classList.add('hidden');
+    }
     elInspectCard.classList.remove('hidden');
     if (state.touchMode) elTouchExposeBtn.classList.remove('hidden');
     else elTouchExposeBtn.classList.add('hidden');
@@ -2258,14 +2300,17 @@ function updateRaycast() {
   }
 
   hideInspectCard();
-  const hint = describeTarget(currentTarget);
-  if (hint) {
-    elCrosshair.classList.add('active');
-    elActionHint.textContent = hint;
-    elActionHint.classList.remove('hidden');
-  } else {
-    elCrosshair.classList.remove('active');
-    elActionHint.classList.add('hidden');
+  const hint = describeTarget(currentTarget) || '';
+  if (hint !== lastActionHintText) {
+    lastActionHintText = hint;
+    if (hint) {
+      elCrosshair.classList.add('active');
+      elActionHint.textContent = hint;
+      elActionHint.classList.remove('hidden');
+    } else {
+      elCrosshair.classList.remove('active');
+      elActionHint.classList.add('hidden');
+    }
   }
 }
 
@@ -3461,11 +3506,31 @@ function syncFullscreenButtons() {
   if (elStartFullscreenBtn) elStartFullscreenBtn.textContent = active ? '🗗 退出全屏' : '⛶ 全屏游玩';
 }
 
+function syncQualityButton() {
+  if (!elQualityBtn) return;
+  elQualityBtn.textContent = qualityMode === 'bloom' ? '✨ 辉光' : '⚡ 流畅';
+  elQualityBtn.classList.toggle('active', qualityMode === 'bloom');
+}
+
+function toggleQualityMode() {
+  qualityMode = qualityMode === 'bloom' ? 'smooth' : 'bloom';
+  try {
+    localStorage.setItem(QUALITY_STORAGE_KEY, qualityMode);
+  } catch {
+    // Ignore storage errors
+  }
+  applyRenderViewport();
+  syncQualityButton();
+  showBanner(
+    qualityMode === 'bloom'
+      ? '✨ 已切到「辉光特效」模式（若全屏掉帧可切回流畅）'
+      : '⚡ 已切到「流畅高帧」模式（全屏更顺滑省显卡）',
+    2.4
+  );
+}
+
 function resizeViewport() {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+  applyRenderViewport();
 }
 
 async function toggleFullscreen() {
@@ -3686,8 +3751,28 @@ document.querySelectorAll('.preset-btn').forEach((btn) => {
     showBanner(`🎵 已一键切换整套「${names[preset]}」音效与音乐！`, 2.4);
   });
 });
+if (elQualityBtn) elQualityBtn.addEventListener('click', toggleQualityMode);
 elFullscreenBtn.addEventListener('click', toggleFullscreen);
 elStartFullscreenBtn.addEventListener('click', toggleFullscreen);
+syncQualityButton();
+
+// Cleanly silence & close audio when closing/hiding tab so embedded browser panes never hit audio teardown races!
+window.addEventListener('pagehide', () => {
+  saveProgress();
+  sound.shutdown();
+});
+window.addEventListener('beforeunload', () => {
+  saveProgress();
+  sound.shutdown();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    sound.suspendForBackground();
+  } else {
+    lastTime = performance.now();
+    sound.resumeFromBackground();
+  }
+});
 document.getElementById('btn-unstuck').addEventListener('click', () => {
   unstuckPlayer(false);
   if (state.phase === 'playing') requestGamePointerLock();
@@ -3819,8 +3904,13 @@ syncAllStationStockVisuals();
 
 // --- Main Loop ---
 let lastTime = performance.now();
+let lastClockText = '';
+let lastTempPct = -1;
+let lastBoilerClogFlag = false;
+let lastVignetteClass = '';
 function animate(now) {
   requestAnimationFrame(animate);
+  if (document.hidden) return;
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   const elapsed = now / 1000;
@@ -3864,7 +3954,11 @@ function animate(now) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     const mins = String(Math.floor(state.timeLeft / 60)).padStart(2, '0');
     const secs = String(Math.floor(state.timeLeft % 60)).padStart(2, '0');
-    elClock.textContent = `${mins}:${secs}`;
+    const clockStr = `${mins}:${secs}`;
+    if (clockStr !== lastClockText) {
+      lastClockText = clockStr;
+      elClock.textContent = clockStr;
+    }
 
     if (!state.boilerClogged && state.timeLeft > 25) {
       state.clogCooldown -= dt;
@@ -3884,9 +3978,13 @@ function animate(now) {
     state.boilerTemp = Math.max(10, state.boilerTemp - dt * coolRate);
     if (state.boilerTemp < 35) state.boilerWentCold = true;
     const tempPct = Math.round(state.boilerTemp);
-    elBoilerBar.style.width = `${tempPct}%`;
-    elBoilerText.textContent = state.boilerClogged ? '卡壳!' : `${tempPct}%`;
-    elBoilerPill.classList.toggle('danger', tempPct < 35 || state.boilerClogged);
+    if (tempPct !== lastTempPct || state.boilerClogged !== lastBoilerClogFlag) {
+      lastTempPct = tempPct;
+      lastBoilerClogFlag = state.boilerClogged;
+      elBoilerBar.style.width = `${tempPct}%`;
+      elBoilerText.textContent = state.boilerClogged ? '卡壳!' : `${tempPct}%`;
+      elBoilerPill.classList.toggle('danger', tempPct < 35 || state.boilerClogged);
+    }
 
     if (state.blessingTimer > 0) {
       state.blessingTimer = Math.max(0, state.blessingTimer - dt);
@@ -3896,7 +3994,11 @@ function animate(now) {
       elBlessingPill.classList.add('hidden');
     }
 
-    elVignette.className = state.blessingTimer > 0 ? 'blessed' : tempPct < 35 ? 'cold' : '';
+    const vigCls = state.blessingTimer > 0 ? 'blessed' : tempPct < 35 ? 'cold' : '';
+    if (vigCls !== lastVignetteClass) {
+      lastVignetteClass = vigCls;
+      elVignette.className = vigCls;
+    }
 
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0 && state.timeLeft > 20) {
@@ -3931,7 +4033,11 @@ function animate(now) {
   }
 
   world.updateAtmosphere(dt, elapsed, state.boilerTemp, player.pos, state.blessingTimer > 0);
-  composer.render();
+  if (qualityMode === 'bloom') {
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
 }
 
 requestAnimationFrame(animate);

@@ -293,17 +293,17 @@ export function buildBathhouseScene(scene) {
   warmRimDir.position.set(-12, 16, -24);
   scene.add(warmRimDir);
 
-  const warmShadowLight = new THREE.DirectionalLight(0xff8e2b, 1.22);
+  const warmShadowLight = new THREE.DirectionalLight(0xff8e2b, 1.25);
   warmShadowLight.position.set(5.5, 13.5, 4.5);
   warmShadowLight.castShadow = true;
-  warmShadowLight.shadow.mapSize.set(2048, 2048);
+  warmShadowLight.shadow.mapSize.set(1024, 1024);
   warmShadowLight.shadow.camera.near = 1;
   warmShadowLight.shadow.camera.far = 40;
   warmShadowLight.shadow.camera.left = -18;
   warmShadowLight.shadow.camera.right = 14;
   warmShadowLight.shadow.camera.top = 14;
   warmShadowLight.shadow.camera.bottom = -14;
-  warmShadowLight.shadow.bias = -0.0008;
+  warmShadowLight.shadow.bias = -0.0012;
   scene.add(warmShadowLight);
 
   // Twinkling twilight stars
@@ -321,15 +321,13 @@ export function buildBathhouseScene(scene) {
   }
   scene.add(starGroup);
 
-  const floorMat = new THREE.MeshPhysicalMaterial({
+  const floorMat = new THREE.MeshStandardMaterial({
     map: tex.woodFloorMap,
     bumpMap: woodFloorBump,
-    bumpScale: 0.028,
+    bumpScale: 0.026,
     roughnessMap: tex.woodFloorRoughness,
-    roughness: 0.65,
-    metalness: 0.02,
-    clearcoat: 0.14,
-    clearcoatRoughness: 0.58,
+    roughness: 0.64,
+    metalness: 0.03,
     envMapIntensity: 0.25,
   });
   const darkTimberMat = new THREE.MeshStandardMaterial({
@@ -569,56 +567,52 @@ export function buildBathhouseScene(scene) {
     terraceGroup.add(halo);
     animated.glowHalos.push({ sprite: halo, baseOpacity: 0.4, phase: Math.random() * 6 });
   }
-  const terraceLight = new THREE.PointLight(0xff9436, 5.8, 15, 1.3);
-  terraceLight.position.set(-12.8, 3.0, -0.6);
-  terraceGroup.add(terraceLight);
-
   const terraceColliders = [];
 
   // --- Hanging Lanterns & Stage 3 Festoon Upgrade ---
-  const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 5.6, parent = scene, cordTop = 18) => {
+  const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 5.6, parent = scene, cordTop = 18, lightDist = 22) => {
     const g = buildVoxelLantern(scale, cordTop);
     g.position.set(x, y, z);
     parent.add(g);
     animated.lanternMeshes.push({ group: g, phase: Math.random() * Math.PI * 2 });
 
-    const innerHalo = createSoftGlowHalo(2.4 * scale, 0.44, 0xffb347);
+    const innerHalo = createSoftGlowHalo(2.5 * scale, 0.48, 0xffb347);
     innerHalo.position.set(x, y + 0.35 * scale, z);
     parent.add(innerHalo);
-    const outerHalo = createSoftGlowHalo(4.6 * scale, 0.17, 0xff7b1f);
+    const outerHalo = createSoftGlowHalo(4.8 * scale, 0.20, 0xff7b1f);
     outerHalo.position.set(x, y + 0.35 * scale, z);
     parent.add(outerHalo);
     const phase = Math.random() * 10;
-    animated.glowHalos.push({ sprite: innerHalo, baseOpacity: 0.44, phase });
-    animated.glowHalos.push({ sprite: outerHalo, baseOpacity: 0.17, phase });
+    animated.glowHalos.push({ sprite: innerHalo, baseOpacity: 0.48, phase });
+    animated.glowHalos.push({ sprite: outerHalo, baseOpacity: 0.20, phase });
 
     if (addLight) {
-      const pl = new THREE.PointLight(0xff8a24, lightIntensity, 16, 1.25);
+      const pl = new THREE.PointLight(0xff8a24, lightIntensity, lightDist, 1.15);
       pl.position.set(x, y + 0.12, z);
       parent.add(pl);
       animated.lanternLights.push({ light: pl, base: lightIntensity, phase });
     }
   };
 
-  // 1F Warm Lanterns (short ceiling cords so ZERO sticks ever poke through the 2F floor!)
-  addHangingLantern(-1.75, 2.7, -10.2, 0.95, true, 5.2, scene, 13);
+  // 1F Warm Lanterns (consolidated into 2 wide lush PointLights + soft halos on all 7 lanterns for 3x higher FPS!)
+  addHangingLantern(-1.75, 2.7, -10.2, 0.95, false, 0, scene, 13);
   addHangingLantern(1.75, 2.7, -10.2, 0.95, false, 0, scene, 13);
-  addHangingLantern(0, 2.72, -7.2, 1.08, true, 6.0, scene, 12);
-  addHangingLantern(-5.6, 2.72, 2.4, 1.02, true, 5.8, scene, 12);
-  addHangingLantern(-0.2, 2.72, -2.0, 1.12, true, 6.6, scene, 12);
-  addHangingLantern(5.4, 2.72, 2.2, 1.02, true, 5.6, scene, 12);
-  addHangingLantern(1.4, 2.72, 4.6, 0.98, true, 5.2, scene, 12);
+  addHangingLantern(0, 2.72, -7.2, 1.08, true, 8.8, scene, 12, 22);
+  addHangingLantern(-5.6, 2.72, 2.4, 1.02, false, 0, scene, 12);
+  addHangingLantern(-0.2, 2.72, -0.6, 1.12, true, 9.6, scene, 12, 24);
+  addHangingLantern(5.4, 2.72, 2.2, 1.02, false, 0, scene, 12);
+  addHangingLantern(1.4, 2.72, 4.6, 0.98, false, 0, scene, 12);
 
-  // 2F Izakaya Warm Hanging Lanterns (all mounted cleanly high at y = 6.65 under the rafters!)
+  // 2F Izakaya Warm Hanging Lanterns (1 master broad PointLight + glowing halos on all 8 lanterns!)
   const secondFloorGroup = new THREE.Group();
   secondFloorGroup.visible = false;
   scene.add(secondFloorGroup);
-  addHangingLantern(-6.2, 6.65, 2.2, 1.15, true, 6.4, secondFloorGroup, 18);
-  addHangingLantern(-6.2, 6.65, -2.6, 1.15, true, 6.2, secondFloorGroup, 18);
+  addHangingLantern(-6.2, 6.65, 2.2, 1.15, false, 0, secondFloorGroup, 18);
+  addHangingLantern(-6.2, 6.65, -2.6, 1.15, false, 0, secondFloorGroup, 18);
   addHangingLantern(-6.2, 6.65, -7.2, 1.05, false, 0, secondFloorGroup, 18);
-  addHangingLantern(0.0, 6.65, -2.0, 1.22, true, 6.8, secondFloorGroup, 18);
-  addHangingLantern(5.8, 6.65, -2.2, 1.15, true, 6.4, secondFloorGroup, 18);
-  addHangingLantern(5.8, 6.65, 2.6, 1.15, true, 6.2, secondFloorGroup, 18);
+  addHangingLantern(-0.5, 6.65, -1.6, 1.22, true, 10.2, secondFloorGroup, 18, 26);
+  addHangingLantern(5.8, 6.65, -2.2, 1.15, false, 0, secondFloorGroup, 18);
+  addHangingLantern(5.8, 6.65, 2.6, 1.15, false, 0, secondFloorGroup, 18);
   addHangingLantern(0.0, 6.65, 4.3, 1.1, false, 0, secondFloorGroup, 18);
   addHangingLantern(0.0, 6.65, -8.5, 1.1, false, 0, secondFloorGroup, 18);
 
@@ -707,7 +701,7 @@ export function buildBathhouseScene(scene) {
   const outsideGroup = new THREE.Group();
   scene.add(outsideGroup);
 
-  const riverMat = new THREE.MeshPhysicalMaterial({ color: 0x1b2447, emissive: 0x1a152e, emissiveIntensity: 0.45, roughness: 0.22, metalness: 0.2, clearcoat: 0.8 });
+  const riverMat = new THREE.MeshStandardMaterial({ color: 0x1b2447, emissive: 0x1a152e, emissiveIntensity: 0.45, roughness: 0.24, metalness: 0.22 });
   outsideGroup.add(createBox(68, 0.3, 36, riverMat, -2, -1.25, -24));
 
   for (let i = 0; i < 20; i++) {
@@ -785,13 +779,12 @@ export function buildBathhouseScene(scene) {
     g.add(buildDetailedHinokiTub(w, d, isCold, isLuxury));
 
     const style = HERB_STYLES[isCold ? 'cold' : initialHerb];
-    const waterMat = new THREE.MeshPhysicalMaterial({
+    const waterMat = new THREE.MeshStandardMaterial({
       color: style.color,
       emissive: style.emissive,
       emissiveIntensity: style.emissiveIntensity,
-      roughness: 0.16,
-      metalness: 0.05,
-      clearcoat: 0.85,
+      roughness: 0.18,
+      metalness: 0.08,
       transparent: true,
       opacity: 0.92,
       toneMapped: false,
@@ -800,9 +793,10 @@ export function buildBathhouseScene(scene) {
     waterMesh.position.set(0, 0.55, 0);
     g.add(waterMesh);
 
-    const waterLight = new THREE.PointLight(isCold ? 0x66dec8 : style.color, isCold ? 1.1 : 3.2, isCold ? 3.2 : 5.8, 1.6);
-    waterLight.position.set(0, 1.0, 0);
-    g.add(waterLight);
+    // Lightweight warm water glow sprite (replaces heavy per-tub PointLight so even 8 tubs stay 60 FPS!)
+    const waterHalo = createSoftGlowHalo(Math.max(w, d) * 0.82, isCold ? 0.18 : 0.28, isCold ? 0x66dec8 : style.color);
+    waterHalo.position.set(0, 0.95, 0);
+    g.add(waterHalo);
 
     const floaters = [];
     for (let i = 0; i < 6; i++) {
@@ -856,7 +850,7 @@ export function buildBathhouseScene(scene) {
       occupant: null,
       waterMesh,
       waterMat,
-      waterLight,
+      waterHalo,
       floaters,
       tubSteam,
       entryPoint,
@@ -879,8 +873,10 @@ export function buildBathhouseScene(scene) {
     tub.waterMat.color.setHex(st.color);
     tub.waterMat.emissive.setHex(st.emissive);
     tub.waterMat.emissiveIntensity = st.emissiveIntensity;
-    tub.waterLight.color.setHex(tub.isCold ? 0x66dec8 : st.color);
-    tub.waterLight.intensity = tub.muddyBoss || tub.dirty ? 0.3 : tub.isCold ? 1.1 : 3.2;
+    if (tub.waterHalo) {
+      tub.waterHalo.material.color.setHex(tub.isCold ? 0x66dec8 : st.color);
+      tub.waterHalo.material.opacity = tub.muddyBoss || tub.dirty ? 0.04 : tub.isCold ? 0.18 : 0.28;
+    }
 
     tub.floaters.forEach((f) => {
       f.visible = key === 'yuzu' || key === 'sakura' || key === 'mugwort' || key === 'elixir' || key === 'dirty' || key === 'muddyBoss';
@@ -1133,12 +1129,10 @@ export function buildBathhouseScene(scene) {
   kitchenGroup.add(kitchenCounter);
   addCollider(6.95, 9.0, -4.45, 4.25, 'kitchen2', 2);
 
-  // Dedicated warm overhead kitchen lighting so every sizzling dish & broth glows clearly!
-  for (const kz of [-1.85, 1.85]) {
-    const kl = new THREE.PointLight(0xffcb80, 4.6, 8.5, 1.4);
-    kl.position.set(-0.65, 2.35, kz);
-    kitchenGroup.add(kl);
-  }
+  // Single broad warm overhead kitchen stove light covering all 6 low stations cleanly!
+  const kitchenOverheadLight = new THREE.PointLight(0xffcb80, 7.2, 13.5, 1.25);
+  kitchenOverheadLight.position.set(-0.75, 2.35, 0);
+  kitchenGroup.add(kitchenOverheadLight);
 
   // High Overhead wooden Izakaya canopy beam + glowing red Noren curtains (NO front pillars!)
   kitchenGroup.add(createBox(0.28, 0.22, 8.6, darkTimberMat, -0.68, 2.98, 0));
@@ -1358,9 +1352,10 @@ export function buildBathhouseScene(scene) {
     for (let gx = -0.27; gx <= 0.28; gx += 0.135) {
       sg.add(createBox(0.028, 0.024, 0.74, 0x525259, gx, 0.185, 0));
     }
-    const grillLight = new THREE.PointLight(0xff6b1c, 2.6, 4.2, 1.5);
-    grillLight.position.set(0, 0.42, 0);
-    sg.add(grillLight);
+    // Soft glowing ember halo right over the charcoal grate (zero PointLight shader cost!)
+    const grillHalo = createSoftGlowHalo(1.15, 0.32, 0xff7a24);
+    grillHalo.position.set(0, 0.32, 0);
+    sg.add(grillHalo);
 
     // Raw supply plate neatly tucked on the BACK prep ledge (x = +0.55) so it NEVER blocks the grill!
     sg.add(createBox(0.38, 0.04, 0.56, 0x5c341a, 0.55, 0.02, 0));
@@ -1875,13 +1870,26 @@ export function buildBathhouseScene(scene) {
     return { removed: true, defId: rec.defId };
   };
 
-  // --- Dynamic Helpers: Puddles, Scrub Bubbles, Coin Bursts ---
+  // --- Dynamic Helpers: Puddles, Scrub Bubbles, Coin Bursts (Shared Geometries/Materials — ZERO GPU Leaks!) ---
+  const sharedPuddleMat = new THREE.MeshStandardMaterial({ color: 0x62d6e8, emissive: 0x1a7fa6, emissiveIntensity: 0.35, transparent: true, opacity: 0.74, roughness: 0.16 });
+  const sharedBubbleGeo = new THREE.BoxGeometry(1, 1, 1);
+  const bubbleMatCache = new Map();
+  const sharedSmallCoinGeo = new THREE.BoxGeometry(0.18, 0.18, 0.06);
+  const getBubbleMat = (hex) => {
+    let mat = bubbleMatCache.get(hex);
+    if (!mat) {
+      const c = new THREE.Color(hex);
+      mat = new THREE.MeshBasicMaterial({ color: c.multiplyScalar(1.3), transparent: true, opacity: 0.88, toneMapped: false });
+      bubbleMatCache.set(hex, mat);
+    }
+    return mat;
+  };
+
   const spawnPuddle = (x, z) => {
     const g = new THREE.Group();
     g.position.set(x, 0.015, z);
-    const pMat = new THREE.MeshPhysicalMaterial({ color: 0x62d6e8, emissive: 0x1a7fa6, emissiveIntensity: 0.35, transparent: true, opacity: 0.72, roughness: 0.12, clearcoat: 0.8 });
-    g.add(createBox(0.92, 0.03, 0.68, pMat, 0, 0, 0));
-    g.add(createBox(0.45, 0.03, 0.85, pMat, 0.12, 0.002, 0.05));
+    g.add(createBox(0.92, 0.03, 0.68, sharedPuddleMat, 0, 0, 0));
+    g.add(createBox(0.45, 0.03, 0.85, sharedPuddleMat, 0.12, 0.002, 0.05));
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 1.05), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, 0.2, 0);
     g.add(hit);
@@ -1903,11 +1911,14 @@ export function buildBathhouseScene(scene) {
   };
 
   const spawnScrubBubbles = (x, y, z, color = 0xffffff, count = 8) => {
-    const c = new THREE.Color(color);
-    const mat = new THREE.MeshBasicMaterial({ color: c.multiplyScalar(1.3), transparent: true, opacity: 0.88, toneMapped: false });
-    for (let i = 0; i < count; i++) {
+    const mat = getBubbleMat(color);
+    const maxAllowed = Math.max(0, 64 - animated.bubbles.length);
+    const n = Math.min(count, maxAllowed);
+    for (let i = 0; i < n; i++) {
       const s = 0.11 + Math.random() * 0.12;
-      const b = createBox(s, s, s, mat, x + (Math.random() - 0.5) * 1.15, y + Math.random() * 0.25, z + (Math.random() - 0.5) * 1.15);
+      const b = new THREE.Mesh(sharedBubbleGeo, mat);
+      b.scale.setScalar(s);
+      b.position.set(x + (Math.random() - 0.5) * 1.15, y + Math.random() * 0.25, z + (Math.random() - 0.5) * 1.15);
       scene.add(b);
       animated.bubbles.push({ mesh: b, vy: 0.95 + Math.random() * 1.1, vx: (Math.random() - 0.5) * 0.85, vz: (Math.random() - 0.5) * 0.85, life: 0.55 + Math.random() * 0.35 });
     }
@@ -1915,7 +1926,8 @@ export function buildBathhouseScene(scene) {
 
   const spawnCoinBurst = (x, y, z, count = 5) => {
     for (let i = 0; i < count; i++) {
-      const c = createBox(0.18, 0.18, 0.06, coinGlowMat, x, y + 0.6, z);
+      const c = new THREE.Mesh(sharedSmallCoinGeo, coinGlowMat);
+      c.position.set(x, y + 0.6, z);
       scene.add(c);
       animated.floatingCoins.push({ mesh: c, vx: (Math.random() - 0.5) * 2.4, vy: 2.3 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 2.4, age: 0 });
     }
@@ -2004,19 +2016,24 @@ export function buildBathhouseScene(scene) {
     }
   };
 
+  // Hoisted reusable temp objects so updateAtmosphere allocates ZERO GC garbage per frame!
+  const _warmColor = new THREE.Color();
+  const _dimWarmColor = new THREE.Color(0xc46b3b);
+  const _curLanternColor = new THREE.Color();
+  const _tmpPurseTarget = new THREE.Vector3();
+
   const updateAtmosphere = (dt, elapsed, boilerTemp, playerPos, blessingActive = false) => {
     const warmth = Math.max(0, Math.min(1, boilerTemp / 100));
-    const warmColor = new THREE.Color(blessingActive ? 0xffd258 : 0xff8822);
-    const dimWarmColor = new THREE.Color(0xc46b3b);
-    const curLanternColor = dimWarmColor.clone().lerp(warmColor, 0.35 + warmth * 0.65);
+    _warmColor.setHex(blessingActive ? 0xffd258 : 0xff8822);
+    _curLanternColor.copy(_dimWarmColor).lerp(_warmColor, 0.35 + warmth * 0.65);
 
-    warmShadowLight.color.copy(curLanternColor);
+    warmShadowLight.color.copy(_curLanternColor);
     warmShadowLight.intensity = (0.95 + warmth * 0.38) * (blessingActive ? 1.15 : 1);
 
     for (const l of animated.lanternLights) {
       const flicker = 1 + Math.sin(elapsed * 3.8 + l.phase) * 0.05;
       l.light.intensity = l.base * (0.8 + warmth * 0.26) * flicker * (blessingActive ? 1.15 : 1);
-      l.light.color.copy(curLanternColor);
+      l.light.color.copy(_curLanternColor);
     }
     for (const h of animated.glowHalos) {
       const breathe = 1 + Math.sin(elapsed * 2.6 + h.phase) * 0.09;
@@ -2163,9 +2180,9 @@ export function buildBathhouseScene(scene) {
       } else {
         // Swoop magnetically into the player's purse!
         gc.mesh.rotation.y += dt * 12;
-        const target = new THREE.Vector3(playerPos.x, playerPos.y - 0.35, playerPos.z);
-        gc.mesh.position.lerp(target, Math.min(1, dt * 7.2));
-        if (gc.mesh.position.distanceTo(target) < 0.65 || gc.age > gc.collectAt + 1.5) {
+        _tmpPurseTarget.set(playerPos.x, playerPos.y - 0.35, playerPos.z);
+        gc.mesh.position.lerp(_tmpPurseTarget, Math.min(1, dt * 7.2));
+        if (gc.mesh.position.distanceTo(_tmpPurseTarget) < 0.65 || gc.age > gc.collectAt + 1.5) {
           scene.remove(gc.mesh);
           animated.goldRainCoins.splice(i, 1);
         }

@@ -413,6 +413,57 @@ class BathhouseAudio {
     this._applyGains(true);
   }
 
+  suspendForBackground() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    try {
+      this.ctx.suspend().catch(() => {});
+    } catch {
+      // Ignore suspend errors
+    }
+  }
+
+  resumeFromBackground() {
+    if (!this.ctx || this.ctx.state !== 'suspended' || this.muted) return;
+    try {
+      this.ctx.resume().catch(() => {});
+    } catch {
+      // Ignore resume errors
+    }
+  }
+
+  shutdown() {
+    this._wantsBgm = false;
+    if (this.bgmSource) {
+      try {
+        this.bgmSource.stop();
+        this.bgmSource.disconnect();
+      } catch {
+        // Ignore already-stopped source
+      }
+      this.bgmSource = null;
+    }
+    if (this.masterGain && this.ctx) {
+      try {
+        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.masterGain.gain.value = 0;
+        this.masterGain.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+    }
+    if (this.ctx && this.ctx.state !== 'closed') {
+      try {
+        this.ctx.close().catch(() => {});
+      } catch {
+        // Ignore close errors
+      }
+    }
+    this.ctx = null;
+    this.masterGain = null;
+    this.bgmGain = null;
+    this.sfxGain = null;
+  }
+
   _playDecodedBuffer(buf, { volume = 1.0, rate = 1.0, jitter = 0.0 } = {}) {
     if (!this.ctx || !buf || this.muted) return;
     const src = this.ctx.createBufferSource();
