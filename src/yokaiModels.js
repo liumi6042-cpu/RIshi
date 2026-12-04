@@ -9,10 +9,12 @@ export const YOKAI_CATALOG = {
     prefersCold: false,
     herbs: ['yuzu', 'mugwort'],
     snacks: ['milk', 'towel'],
-    basePay: 15,
+    basePay: 12,
     leavesPuddle: true,
     fakeCoinChance: 0,
     vip: false,
+    souvenir: { name: '🥒 小黄瓜盆景', buff: '河童留水渍几率减半', targetCount: 3 },
+    bio: '头顶光滑小水碟的绿皮水妖，最爱柚子与清凉冷泉，走过木板总会滴答留水渍。',
   },
   tanuki: {
     id: 'tanuki',
@@ -20,10 +22,12 @@ export const YOKAI_CATALOG = {
     prefersCold: false,
     herbs: ['yuzu', 'sakura'],
     snacks: ['dango', 'towel'],
-    basePay: 16,
+    basePay: 13,
     leavesPuddle: false,
     fakeCoinChance: 0.65,
     vip: false,
+    souvenir: { name: '🍶 迷你陶酒壶', buff: '拆穿假钱奖励额外 +6 妖币', targetCount: 3 },
+    bio: '圆滚滚爱吃三色团子的调皮狸猫，结账时总想拿头顶绿叶变假钱糊弄老板。',
   },
   lantern: {
     id: 'lantern',
@@ -31,11 +35,13 @@ export const YOKAI_CATALOG = {
     prefersCold: false,
     herbs: ['mugwort', 'yuzu'],
     snacks: ['milk', 'towel'],
-    basePay: 12,
+    basePay: 10,
     leavesPuddle: false,
     fakeCoinChance: 0,
     coldSensitive: true,
     vip: false,
+    souvenir: { name: '🏮 发光小纸灯', buff: '锅炉掉温速度永久减缓 15%', targetCount: 3 },
+    bio: '一蹦一跳的大眼红灯笼精，最怕水温变凉，泡完热汤最爱来一口冰牛奶。',
   },
   yukionna: {
     id: 'yukionna',
@@ -43,26 +49,43 @@ export const YOKAI_CATALOG = {
     prefersCold: true,
     strictCold: true,
     herbs: ['sakura'],
-    snacks: ['milk'],
-    basePay: 20,
+    snacks: ['milk', 'matcha'],
+    basePay: 17,
     leavesPuddle: false,
     fakeCoinChance: 0,
     vip: false,
+    souvenir: { name: '❄️ 冰晶小风铃', buff: '排队客人耐心大幅提升', targetCount: 3 },
+    bio: '伴着冰蓝雪花飘来的优雅雪女，只泡清凉冷泉池，最喜冰牛奶与现沏抹茶。',
   },
   inari: {
     id: 'inari',
     name: '稻荷狐神',
     prefersCold: false,
-    herbs: ['sakura', 'yuzu'],
-    snacks: ['dango', 'milk'],
-    basePay: 36,
+    herbs: ['sakura', 'elixir'],
+    snacks: ['matcha', 'dango'],
+    basePay: 32,
     leavesPuddle: false,
     fakeCoinChance: 0,
     vip: true,
+    souvenir: { name: '⛩️ 朱红小鸟居', buff: '全店所有妖币收入永久 +8%', targetCount: 2 },
+    bio: '雪白多尾的丰收神使，最爱樱花汤与现沏极品抹茶，满意后会降下招财祝福。',
+  },
+  rivergod: {
+    id: 'rivergod',
+    name: '淤泥河神',
+    prefersCold: false,
+    herbs: ['elixir'],
+    snacks: [],
+    basePay: 62,
+    leavesPuddle: true,
+    fakeCoinChance: 0,
+    vip: true,
+    boss: true,
+    souvenir: { name: '💎 金色河神玉佩', buff: '搓澡刷池速度永久 +35%', targetCount: 1 },
+    bio: '被人类垃圾淤泥缠身的古老河神！先投入「秘制神明汤」再左右狂刷搓澡，洗净瞬间蜕变金光水神撒下金币雨！',
   },
 };
 
-// Cache compiled voxel geometries per character kind so spawning is instant
 function compileVoxelCharacter(buildFn, voxelSize = 0.068, opts = {}) {
   const g = new VoxelGrid();
   buildFn(g);
@@ -80,39 +103,31 @@ function sculptKappa(g) {
   const eye = 0x201510;
   const shell = 0x3d6e22;
 
-  // Stubby legs
   g.box(-4, 0, -2, -2, 3, 2, skin);
   g.box(2, 0, -2, 4, 3, 2, skin);
-  // Plump torso + lighter belly + voxel turtle shell on back
   g.box(-5, 4, -3, 5, 10, 3, skin);
   g.box(-3, 4, 3, 3, 9, 4, skinLight);
   g.box(-4, 4, -5, 4, 10, -3, shell);
   g.box(-3, 5, -6, 3, 9, -5, hairDark);
-  // Arms
   g.box(-7, 5, -1, -5, 9, 2, skin);
   g.box(5, 5, -1, 7, 9, 2, skin);
-  // Wide cute Kappa head matching concept_01!
   g.box(-5, 11, -4, 5, 17, 4, skin);
   g.box(-6, 12, -3, 6, 16, 3, skin);
-  // Shaggy stepped leafy hair bob all around top of head
   g.box(-6, 17, -5, 6, 18, 5, hair);
   g.box(-7, 16, -4, -6, 17, 4, hairDark);
   g.box(6, 16, -4, 7, 17, 4, hairDark);
   g.box(-5, 16, -5, 5, 17, -5, hairDark);
-  // Jagged bangs across forehead
   for (let x = -5; x <= 5; x++) {
     if (Math.abs(x) % 2 === 1) g.set(x, 16, 4, hair);
   }
-  // Iconic shiny white dish on top of head
   g.box(-4, 19, -3, 4, 19, 3, plate);
   g.box(-3, 20, -2, 3, 20, 2, 0xffffff);
-  // Happy curved eyes (^^), rosy cheeks & cute ducky snout smile
   g.set(-3, 14, 5, eye); g.set(-2, 15, 5, eye); g.set(-1, 14, 5, eye);
   g.set(1, 14, 5, eye);  g.set(2, 15, 5, eye);  g.set(3, 14, 5, eye);
   g.box(-5, 12, 4, -4, 13, 5, blush);
   g.box(4, 12, 4, 5, 13, 5, blush);
   g.box(-2, 12, 5, 2, 13, 6, beak);
-  g.box(-1, 12, 6, 1, 12, 6, eye); // cute smiling beak line
+  g.box(-1, 12, 6, 1, 12, 6, eye);
 }
 
 function sculptTanuki(g) {
@@ -124,40 +139,33 @@ function sculptTanuki(g) {
   const eye = 0x1a100a;
   const wood = 0xbe7a3c;
 
-  // Feet
   g.box(-4, 0, -2, -2, 2, 2, dark);
   g.box(2, 0, -2, 4, 2, 2, dark);
-  // Plump rounded chubby voxel body & big cream belly (concept_01!)
   g.box(-6, 3, -5, 6, 11, 4, fur);
   g.box(-5, 2, -4, 5, 12, 5, furLight);
   g.box(-4, 3, 4, 4, 10, 6, cream);
   g.box(-3, 4, 6, 3, 9, 6, cream);
-  // Arms + voxel wooden bath bucket held in right paw!
   g.box(-8, 6, -1, -6, 10, 2, dark);
   g.box(6, 6, -1, 8, 10, 2, dark);
   g.box(6, 3, 2, 10, 7, 6, wood);
-  g.clearBox(7, 5, 3, 9, 7, 5); // hollow bucket interior
-  g.box(6, 4, 2, 10, 4, 6, 0x804b1e); // bucket hoop
-  // Big bushy striped raccoon tail
+  g.clearBox(7, 5, 3, 9, 7, 5);
+  g.box(6, 4, 2, 10, 4, 6, 0x804b1e);
   g.box(-3, 3, -9, 3, 7, -5, fur);
   g.box(-3, 4, -10, 3, 6, -8, dark);
   g.box(-2, 4, -11, 2, 6, -10, furLight);
-  // Wide adorable head + round ears
   g.box(-6, 12, -4, 6, 19, 5, furLight);
   g.box(-7, 13, -3, 7, 18, 4, fur);
   g.box(-6, 19, -2, -4, 21, 1, dark);
   g.set(-5, 20, 1, cream);
   g.box(4, 19, -2, 6, 21, 1, dark);
   g.set(5, 20, 1, cream);
-  // Cream muzzle + raccoon eye patches + big joyful smile!
   g.box(-3, 13, 5, 3, 15, 6, cream);
-  g.set(0, 15, 7, dark); // nose
-  g.box(-1, 13, 6, 1, 14, 6, 0xd94b58); // happy open smile
+  g.set(0, 15, 7, dark);
+  g.box(-1, 13, 6, 1, 14, 6, 0xd94b58);
   g.box(-5, 15, 5, -2, 17, 5, dark);
   g.box(2, 15, 5, 5, 17, 5, dark);
   g.set(-4, 16, 6, eye); g.set(-3, 17, 6, eye);
   g.set(4, 16, 6, eye);  g.set(3, 17, 6, eye);
-  // Iconic bright green voxel leaf perched on head!
   g.box(-2, 20, 0, 2, 20, 3, leaf);
   g.box(-1, 21, 1, 2, 21, 2, 0x72db52);
   g.set(0, 20, -1, 0x3a8c28);
@@ -170,14 +178,10 @@ function sculptLanternSpirit(g) {
   const whiteGlow = 0xfff8e6;
   const pupil = 0x1a0c08;
 
-  // Tiny stubby black legs
   g.box(-3, 0, -1, -1, 2, 1, darkCap);
   g.box(1, 0, -1, 3, 2, 1, darkCap);
-  // Bottom cap
   g.box(-4, 3, -4, 4, 3, 4, darkCap);
-  // Ribbed rounded glowing red paper lantern body (matching concept_01!)
   g.ellipsoid(0, 8, 0, 5.2, 4.6, 5.2, red, true);
-  // Bright glowing orange ribs
   for (const y of [6, 8, 10]) {
     for (let x = -5; x <= 5; x++) {
       for (let z = -5; z <= 5; z++) {
@@ -187,12 +191,10 @@ function sculptLanternSpirit(g) {
       }
     }
   }
-  // Top cap + arched wire handle
   g.box(-4, 13, -4, 4, 13, 4, darkCap);
   g.box(-2, 14, 0, -2, 16, 0, darkCap);
   g.box(2, 14, 0, 2, 16, 0, darkCap);
   g.box(-2, 16, 0, 2, 16, 0, darkCap);
-  // Crisp cute giant single eye on front!
   g.box(-2, 7, 5, 2, 10, 5, whiteGlow, true);
   g.box(-3, 8, 5, 3, 9, 5, whiteGlow, true);
   g.box(-1, 8, 6, 1, 9, 6, pupil, false);
@@ -209,29 +211,22 @@ function sculptYukiOnna(g) {
   const blush = 0xffa6c9;
   const iceGlow = 0xc2f6ff;
 
-  // Flowing white kimono robe & wide flared sleeves (concept_02!)
   g.box(-4, 0, -3, 4, 11, 3, kimono);
   g.box(-5, 0, -3, 5, 4, 3, kimonoShade);
   g.box(-4, 7, -3, 4, 9, 4, obi);
-  // Wide draping kimono sleeves
   g.box(-7, 5, -2, -5, 11, 2, kimono);
   g.box(5, 5, -2, 7, 11, 2, kimono);
   g.set(-7, 7, 2, skin);
   g.set(7, 7, 2, skin);
-  // Delicate voxel head + long layered ice-blue voxel hair
   g.box(-4, 12, -3, 4, 18, 4, skin);
-  // Hair crown, back curtain & side locks
   g.box(-5, 18, -4, 5, 20, 4, hair);
   g.box(-4, 20, -3, 4, 21, 3, hairLight);
   g.box(-5, 11, -5, 5, 18, -3, hair);
   g.box(-5, 12, -3, -4, 18, 3, hairLight);
   g.box(4, 12, -3, 5, 18, 3, hairLight);
-  // Bangs
   g.box(-4, 17, 4, 4, 18, 4, hairLight);
   g.clear(0, 17, 4);
-  // Glowing voxel snowflake hair clip on side!
   g.box(4, 19, 2, 6, 21, 4, iceGlow, true);
-  // Smiling curved eyes + blush
   g.set(-3, 15, 5, eye); g.set(-2, 16, 5, eye); g.set(-1, 15, 5, eye);
   g.set(1, 15, 5, eye);  g.set(2, 16, 5, eye);  g.set(3, 15, 5, eye);
   g.set(-3, 14, 5, blush);
@@ -244,54 +239,105 @@ function sculptInariFox(g) {
   const red = 0xd62822;
   const eye = 0x261210;
 
-  // Slender legs
   g.box(-3, 0, -2, -1, 4, 2, white);
   g.box(1, 0, -2, 3, 4, 2, white);
-  // Graceful white fox body + vibrant crimson shrine scarf (concept_02!)
   g.box(-4, 5, -3, 4, 11, 3, white);
   g.box(-3, 6, 3, 3, 10, 4, cream);
   g.box(-5, 11, -4, 5, 13, 4, red);
-  g.box(1, 7, 4, 3, 11, 5, red); // hanging scarf tail
-  // Arms
+  g.box(1, 7, 4, 3, 11, 5, red);
   g.box(-6, 6, -1, -4, 10, 2, white);
   g.box(4, 6, -1, 6, 10, 2, white);
-  // Fluffy white fox head with cheek tufts & snout
   g.box(-5, 14, -4, 5, 20, 4, white);
-  g.box(-6, 14, -2, 6, 17, 3, white); // fluffy cheeks
-  g.box(-2, 14, 4, 2, 16, 6, white);  // fox snout
-  g.set(0, 16, 7, eye); // cute dark nose
-  // Tall pointy fox ears with red inner trim
+  g.box(-6, 14, -2, 6, 17, 3, white);
+  g.box(-2, 14, 4, 2, 16, 6, white);
+  g.set(0, 16, 7, eye);
   g.box(-5, 21, -2, -2, 23, 1, white);
   g.box(-4, 24, -1, -3, 25, 1, white);
   g.box(-4, 21, 1, -3, 23, 1, red);
   g.box(2, 21, -2, 5, 23, 1, white);
   g.box(3, 24, -1, 4, 25, 1, white);
   g.box(3, 21, 1, 4, 23, 1, red);
-  // Happy curved eyes
   g.set(-3, 17, 5, eye); g.set(-2, 18, 5, eye);
   g.set(3, 17, 5, eye);  g.set(2, 18, 5, eye);
-  // Three voluminous stepped fluffy tails fanning out behind!
   g.ellipsoid(0, 9, -7, 2.5, 3.2, 4.2, white);
   g.ellipsoid(-4, 8, -6, 2.2, 2.8, 3.8, cream);
   g.ellipsoid(4, 8, -6, 2.2, 2.8, 3.8, cream);
   g.box(-1, 11, -11, 1, 12, -9, red);
 }
 
+/**
+ * BOSS Form 1: Towering Dripping Mud River God (淤泥河神 — 致敬经典名场面!)
+ */
+function sculptMudRiverGod(g) {
+  const mudDark = 0x3b3123;
+  const mudMid = 0x524530;
+  const mudSlime = 0x45522c;
+  const weed = 0x2f4d26;
+  const junk = 0x736b63;
+  const glowEye = 0xffc83d;
+
+  // Massive oozing mud mound base
+  g.ellipsoid(0, 5, 0, 8.2, 6.2, 7.6, mudDark);
+  g.ellipsoid(0, 11, 0, 7.0, 5.8, 6.5, mudMid);
+  g.ellipsoid(0, 17, 0, 5.6, 4.6, 5.4, mudDark);
+  // Dripping mud tendrils & clinging river weeds + rusty bike-handle debris
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const dx = Math.round(Math.cos(a) * 6.8);
+    const dz = Math.round(Math.sin(a) * 6.5);
+    g.box(dx - 1, 0, dz - 1, dx + 1, 6 + (i % 4), dz + 1, i % 2 ? mudSlime : mudDark);
+  }
+  g.box(-7, 13, 2, -4, 15, 5, weed);
+  g.box(4, 15, -3, 7, 19, 1, weed);
+  g.box(5, 11, 3, 8, 12, 4, junk); // little stuck rusty metal bar!
+  // Heavy drooping mud brow & weary glowing amber eyes
+  g.box(-5, 17, 4, 5, 18, 6, mudMid);
+  g.box(-4, 15, 6, -2, 16, 6, glowEye, true);
+  g.box(2, 15, 6, 4, 16, 6, glowEye, true);
+  g.box(-3, 12, 6, 3, 13, 6, 0x211b12); // weary grumbling mouth
+}
+
+/**
+ * BOSS Form 2: Radiant Purified Golden White-Bearded River Spirit (洗净蜕变的金光河神!)
+ */
+function sculptPurifiedRiverGod(g) {
+  const robeWhite = 0xfffaf0;
+  const robeGold = 0xffcf40;
+  const jade = 0x3ed9c2;
+  const skin = 0xffe4c4;
+  const beard = 0xffffff;
+  const eye = 0x261610;
+
+  // Flowing luminous white & gold deity robes
+  g.box(-6, 0, -4, 6, 13, 4, robeWhite);
+  g.box(-6, 0, -4, 6, 2, 4, robeGold, true);
+  g.box(-5, 8, -4, 5, 10, 5, jade, true); // jade sash
+  g.box(-9, 6, -2, -6, 13, 3, robeWhite);
+  g.box(6, 6, -2, 9, 13, 3, robeWhite);
+  // Wise joyful elder deity head + flowing long white beard & golden crown halo!
+  g.box(-5, 14, -4, 5, 21, 4, skin);
+  g.box(-6, 21, -4, 6, 22, 4, beard);
+  g.box(-4, 23, -3, 4, 24, 3, robeGold, true); // golden water-spirit crown
+  // Majestic long flowing white mustache & beard
+  g.box(-4, 10, 4, 4, 15, 6, beard);
+  g.box(-3, 7, 4, 3, 10, 5, beard);
+  // Joyful crescent eyes & rosy cheeks
+  g.set(-3, 18, 5, eye); g.set(-2, 19, 5, eye); g.set(-1, 18, 5, eye);
+  g.set(1, 18, 5, eye);  g.set(2, 19, 5, eye);  g.set(3, 18, 5, eye);
+  g.set(-4, 17, 5, 0xff9eb5); g.set(4, 17, 5, 0xff9eb5);
+}
+
 function sculptSootSprite(g) {
   const black = 0x1b1822;
   const fuzzy = 0x262130;
-  // Fluffy spiky voxel soot ball matching concept_01 & 03!
   g.ellipsoid(0, 5, 0, 4.4, 4.2, 4.2, black);
-  // Spiky fuzzy tufts sticking out around silhouette
   const spikes = [
     [-5, 5, 0], [5, 5, 0], [0, 10, 0], [-3, 9, 1], [3, 9, -1],
     [-4, 7, -3], [4, 7, -3], [-4, 3, 2], [4, 3, 2], [0, 6, -5],
   ];
   for (const [sx, sy, sz] of spikes) g.set(sx, sy, sz, fuzzy);
-  // Tiny legs
   g.box(-2, 0, 0, -2, 1, 0, black);
   g.box(2, 0, 0, 2, 1, 0, black);
-  // Huge expressive white voxel eyes!
   g.box(-3, 5, 4, -1, 7, 4, 0xffffff, true);
   g.box(1, 5, 4, 3, 7, 4, 0xffffff, true);
   g.set(-2, 6, 5, 0x0d0b12);
@@ -305,23 +351,18 @@ function sculptFrogAttendant(g) {
   const mouth = 0xd9414e;
   const eye = 0x1a1512;
 
-  // Feet
   g.box(-4, 0, -2, -2, 2, 3, darkGreen);
   g.box(2, 0, -2, 4, 2, 3, darkGreen);
-  // Plump frog torso + bathhouse apron (concept_02 & 03!)
   g.box(-5, 3, -3, 5, 10, 3, green);
   g.box(-4, 2, 3, 4, 9, 4, apron);
-  g.box(-5, 6, -4, 5, 6, 4, apron); // apron tie
-  // Wide frog head + raised frog eyes on top!
+  g.box(-5, 6, -4, 5, 6, 4, apron);
   g.box(-6, 11, -4, 6, 16, 4, green);
   g.box(-5, 17, -1, -2, 19, 2, green);
   g.box(2, 17, -1, 5, 19, 2, green);
   g.set(-4, 18, 3, eye); g.set(-3, 18, 3, eye);
   g.set(3, 18, 3, eye);  g.set(4, 18, 3, eye);
-  // Cheerful wide smiling frog mouth!
   g.box(-3, 12, 5, 3, 13, 5, mouth);
   g.box(-4, 13, 4, 4, 13, 5, mouth);
-  // Left waving arm
   g.box(-8, 7, -1, -6, 10, 2, green);
 }
 
@@ -333,36 +374,91 @@ function sculptFoxClerk(g) {
   const dark = 0x261812;
   const glass = 0x221b18;
 
-  // Navy kimono vest torso (concept_03!)
   g.box(-5, 0, -3, 5, 10, 3, navy);
   g.box(-2, 2, 3, 2, 10, 4, cream);
   g.box(-7, 3, -1, -5, 9, 2, cream);
   g.box(5, 3, -1, 7, 9, 2, cream);
-  // Big fluffy sculpted orange fox head
   g.box(-6, 11, -4, 6, 18, 4, orange);
   g.box(-7, 11, -2, 7, 15, 3, orangeLight);
-  g.box(-5, 11, 4, 5, 13, 5, cream); // white cheeks & chin
-  g.box(-2, 12, 5, 2, 14, 6, cream); // muzzle
+  g.box(-5, 11, 4, 5, 13, 5, cream);
+  g.box(-2, 12, 5, 2, 14, 6, cream);
   g.set(0, 14, 7, dark);
-  g.box(-1, 11, 6, 1, 12, 6, 0xd63e4a); // cheerful open smile
-  // Tall orange fox ears with dark tips
+  g.box(-1, 11, 6, 1, 12, 6, 0xd63e4a);
   g.box(-6, 19, -2, -2, 22, 1, orange);
   g.box(-5, 23, -1, -3, 24, 1, dark);
   g.box(-5, 19, 1, -3, 21, 1, cream);
   g.box(2, 19, -2, 6, 22, 1, orange);
   g.box(3, 23, -1, 5, 24, 1, dark);
   g.box(3, 19, 1, 5, 21, 1, cream);
-  // Cute round voxel spectacles!
   g.box(-4, 14, 5, -2, 16, 5, glass);
   g.box(2, 14, 5, 4, 16, 5, glass);
   g.set(-3, 15, 5, 0xffffff);
   g.set(3, 15, 5, 0xffffff);
   g.set(-3, 15, 6, dark);
   g.set(3, 15, 6, dark);
-  g.box(-1, 15, 5, 1, 15, 5, glass); // nose bridge
-  // Fluffy tail behind
+  g.box(-1, 15, 5, 1, 15, 5, glass);
   g.ellipsoid(0, 5, -6, 2.5, 2.5, 3.8, orange);
   g.box(-2, 5, -10, 2, 7, -8, cream);
+}
+
+/**
+ * 2F Master Chef: Kappa Chef in crisp white jacket & tall chef toque! (二楼河童大厨)
+ */
+function sculptKappaChef(g) {
+  const green = 0x5ab844;
+  const darkGreen = 0x3b852a;
+  const white = 0xfffaf2;
+  const redScarf = 0xd93626;
+  const beak = 0xf2b530;
+  const eye = 0x1a1410;
+
+  // Feet & crisp white chef uniform jacket + red neckerchief
+  g.box(-4, 0, -2, -2, 2, 2, darkGreen);
+  g.box(2, 0, -2, 4, 2, 2, darkGreen);
+  g.box(-5, 3, -3, 5, 11, 3, white);
+  g.box(-5, 3, -4, 5, 10, -3, darkGreen); // little shell peeking out back
+  g.box(-4, 10, 3, 4, 11, 4, redScarf);
+  g.set(0, 8, 4, 0x2a1f1b); g.set(0, 6, 4, 0x2a1f1b); // chef buttons
+  g.box(-7, 5, -1, -5, 10, 2, white);
+  g.box(5, 5, -1, 7, 10, 2, white);
+  // Happy kappa head + beak + tall puffy white chef toque hat!
+  g.box(-5, 12, -4, 5, 18, 4, green);
+  g.box(-2, 13, 4, 2, 15, 6, beak);
+  g.set(-3, 16, 5, eye); g.set(3, 16, 5, eye);
+  g.set(-4, 15, 5, 0xff94a8); g.set(4, 15, 5, 0xff94a8);
+  g.box(-5, 19, -4, 5, 20, 4, white);
+  g.ellipsoid(0, 23, 0, 5.2, 3.2, 4.6, white);
+}
+
+/**
+ * 2F Agile Server: Calico Cat-Girl Waitress in red kimono apron with tray! (二楼三花猫娘传菜员)
+ */
+function sculptCatWaiter(g) {
+  const cream = 0xfff5e4;
+  const orange = 0xe8832c;
+  const dark = 0x2c201b;
+  const kimono = 0xc9342b;
+  const apron = 0xfffaf0;
+  const pink = 0xff9eb5;
+
+  // Red kimono + crisp white waitress apron
+  g.box(-4, 0, -3, 4, 10, 3, kimono);
+  g.box(-3, 1, 3, 3, 9, 4, apron);
+  g.box(-5, 6, -4, 5, 7, 4, apron); // waist ribbon bow
+  g.box(-7, 4, -1, -5, 9, 2, kimono);
+  g.box(5, 4, -1, 7, 9, 2, kimono);
+  // Cute round calico cat head + pointy ears + twitching tail
+  g.box(-5, 11, -4, 5, 18, 4, cream);
+  g.box(-5, 15, -4, -1, 18, 4, orange); // orange calico patch
+  g.box(2, 15, -3, 5, 18, 2, dark); // dark calico patch
+  g.box(-5, 19, -1, -2, 22, 1, orange);
+  g.box(2, 19, -1, 5, 22, 1, dark);
+  g.set(-4, 20, 2, pink); g.set(4, 20, 2, pink);
+  g.set(-3, 14, 5, dark); g.set(3, 14, 5, dark);
+  g.set(0, 13, 5, pink);
+  g.set(-4, 13, 5, pink); g.set(4, 13, 5, pink);
+  g.box(-1, 4, -6, 1, 10, -4, orange); // raised cheerful cat tail!
+  g.box(-1, 10, -7, 1, 12, -5, cream);
 }
 
 export function buildYokaiMesh(kind) {
@@ -375,7 +471,6 @@ export function buildYokaiMesh(kind) {
 
   if (kind === 'kappa') {
     body.add(compileVoxelCharacter(sculptKappa, 0.068));
-    // Optional towel on head when soaking
     const tg = new VoxelGrid();
     tg.box(-3, 0, -2, 3, 1, 2, 0xffffff);
     const headTowel = tg.compile({ voxelSize: 0.068 });
@@ -413,17 +508,28 @@ export function buildYokaiMesh(kind) {
     aura.position.set(0, 1.25, 0);
     body.add(aura);
     headHeight = 1.95;
+  } else if (kind === 'rivergod') {
+    const mudForm = compileVoxelCharacter(sculptMudRiverGod, 0.085, { emissiveBoost: 1.6 });
+    const pureForm = compileVoxelCharacter(sculptPurifiedRiverGod, 0.082, { emissiveBoost: 1.6 });
+    pureForm.visible = false;
+    const pureAura = new THREE.PointLight(0xffd64d, 4.5, 7.0, 1.4);
+    pureAura.position.set(0, 1.4, 0);
+    pureForm.add(pureAura);
+    body.add(mudForm, pureForm);
+    extras.mudForm = mudForm;
+    extras.pureForm = pureForm;
+    headHeight = 2.25;
   }
 
   const bubble = createBubbleSprite();
-  bubble.position.set(0, headHeight + 0.45, 0);
+  bubble.position.set(0, headHeight + 0.48, 0);
   root.add(bubble);
 
   const hitProxy = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, headHeight + 0.2, 1.1),
+    new THREE.BoxGeometry(kind === 'rivergod' ? 1.65 : 1.1, headHeight + 0.25, kind === 'rivergod' ? 1.65 : 1.1),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  hitProxy.position.set(0, (headHeight + 0.2) / 2, 0);
+  hitProxy.position.set(0, (headHeight + 0.25) / 2, 0);
   root.add(hitProxy);
 
   return { root, body, bubble, hitProxy, extras };
@@ -437,7 +543,6 @@ export function buildWorkerMesh(role) {
 
   if (role === 'soot') {
     body.add(compileVoxelCharacter(sculptSootSprite, 0.072, { emissiveBoost: 1.25 }));
-    // Glowing HDR orange coal chunk held in front (matching concept_01 & 03!)
     const cg = new VoxelGrid();
     cg.box(-1, 0, -1, 1, 2, 1, 0xff6b1a, true);
     cg.set(0, 1, 1, 0xffcc33, true);
@@ -450,19 +555,39 @@ export function buildWorkerMesh(role) {
     extras.coal = coal;
   } else if (role === 'frog') {
     body.add(compileVoxelCharacter(sculptFrogAttendant, 0.066));
-    // Right arm holding sculpted wooden scrub brush!
     const armGroup = new THREE.Group();
     armGroup.position.set(0.42, 0.56, 0.06);
     const ag = new VoxelGrid();
     ag.box(0, -2, 0, 2, 1, 2, 0x67c437);
-    ag.box(1, -1, 2, 1, 0, 7, 0x8f5324); // brush handle
-    ag.box(0, -1, 7, 2, 0, 10, 0xbe7a3b); // brush back
-    ag.box(0, -2, 7, 2, -2, 10, 0xf2e4c4); // brush bristles
+    ag.box(1, -1, 2, 1, 0, 7, 0x8f5324);
+    ag.box(0, -1, 7, 2, 0, 10, 0xbe7a3b);
+    ag.box(0, -2, 7, 2, -2, 10, 0xf2e4c4);
     armGroup.add(ag.compile({ voxelSize: 0.066, centerX: false, centerZ: false, minYToZero: false }));
     body.add(armGroup);
     extras.rightArm = armGroup;
   } else if (role === 'foxClerk') {
     body.add(compileVoxelCharacter(sculptFoxClerk, 0.064));
+  } else if (role === 'chef') {
+    body.add(compileVoxelCharacter(sculptKappaChef, 0.064));
+    // Golden cooking ladle in right hand!
+    const armGroup = new THREE.Group();
+    armGroup.position.set(0.45, 0.56, 0.08);
+    const lg = new VoxelGrid();
+    lg.box(0, 0, 0, 1, 1, 6, 0x8f5324);
+    lg.box(-1, -1, 6, 2, 1, 8, 0xd4a438);
+    armGroup.add(lg.compile({ voxelSize: 0.062, centerX: false, centerZ: false, minYToZero: false }));
+    body.add(armGroup);
+    extras.rightArm = armGroup;
+  } else if (role === 'waiter') {
+    body.add(compileVoxelCharacter(sculptCatWaiter, 0.064));
+    // Red lacquer wooden serving tray held in front!
+    const tg = new VoxelGrid();
+    tg.box(-5, 0, -4, 5, 1, 4, 0x991e1a);
+    tg.box(-4, 1, -3, 4, 1, 3, 0xb82e22);
+    const tray = tg.compile({ voxelSize: 0.056 });
+    tray.position.set(0, 0.56, 0.42);
+    body.add(tray);
+    extras.tray = tray;
   }
 
   return { root, body, extras };

@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>百鬼汤屋 · 第一视角体素试玩</title>
+    <title>百鬼汤屋 · 第一视角自由装修经营</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <canvas id="game-canvas"></canvas>
 
-    <!-- Warm/Cold & Divine Blessing screen tint edges -->
+    <!-- Warm candlelit / blessing screen tint -->
     <div id="temp-vignette"></div>
 
     <!-- Top Status HUD -->
@@ -17,37 +17,91 @@
       <div class="hud-left">
         <div class="pill pill-night">
           <span class="dot"></span>
-          <span id="hud-night">第 1 晚</span>
+          <span id="hud-night">第 1/10 晚</span>
           <span id="hud-clock">02:30</span>
         </div>
+        <div class="pill pill-policy hidden" id="pill-policy">🌸 樱花悠闲夜</div>
+        <div class="pill pill-floor hidden" id="pill-floor">📍 1F 汤屋</div>
+        <div class="pill pill-grill hidden" id="pill-grill">🔥 二楼烤炉焦香可起锅！</div>
         <div class="pill pill-coins">
           <span>🪙</span>
-          <strong id="hud-coins">20</strong>
+          <strong id="hud-coins">35</strong>
           <span class="unit">妖币</span>
+        </div>
+        <div class="pill pill-elegance" id="pill-elegance" title="装修家具提升雅致度：每10点收益+2%（最高+30%），并解锁店铺扩建！">
+          <span>✨ 雅致</span>
+          <strong id="hud-elegance">0</strong>
         </div>
         <div class="pill pill-boiler" id="pill-boiler">
           <span>🔥 水温</span>
           <div class="mini-bar"><div id="boiler-bar"></div></div>
           <span id="hud-boiler-text">90%</span>
         </div>
+        <div class="pill pill-combo hidden" id="pill-combo">🔥 连击 x2 (+6%)</div>
         <div class="pill pill-blessing hidden" id="pill-blessing">
-          ✨ 神明祝福 · 妖币 +50% <span id="blessing-sec">20</span>s
+          ✨ 神明祝福 · 妖币 +35% <span id="blessing-sec">20</span>s
         </div>
       </div>
 
       <div class="hud-right">
-        <button id="btn-hire" class="hud-btn accent">🏗️ 扩建与雇人</button>
+        <button id="btn-decor" class="hud-btn gold">🪑 装修扩建</button>
+        <button id="btn-hire" class="hud-btn accent">👥 员工设施</button>
+        <button id="btn-codex" class="hud-btn">📖 图鉴</button>
+        <button id="btn-sound-picker" class="hud-btn" title="试听并自由挑选全套 3 选 1 音效与音乐 (V)">🎵 选音效</button>
+        <div class="volume-anchor">
+          <button id="btn-volume" class="hud-btn" title="调节总音量、音乐与音效大小">🔊 85%</button>
+          <div id="volume-popover" class="volume-popover hidden">
+            <div class="vol-row">
+              <label for="vol-master">🔊 总音量</label>
+              <input id="vol-master" type="range" min="0" max="100" value="85" />
+              <span id="vol-master-val">85%</span>
+            </div>
+            <div class="vol-row">
+              <label for="vol-bgm">🎵 背景音乐</label>
+              <input id="vol-bgm" type="range" min="0" max="100" value="70" />
+              <span id="vol-bgm-val">70%</span>
+            </div>
+            <div class="vol-row">
+              <label for="vol-sfx">✨ 游戏音效</label>
+              <input id="vol-sfx" type="range" min="0" max="100" value="90" />
+              <span id="vol-sfx-val">90%</span>
+            </div>
+            <button id="btn-mute" class="vol-mute-btn" title="一键静音或恢复 (M)">🔇 一键静音 (M)</button>
+          </div>
+        </div>
+        <a href="./cartoon.html" class="hud-btn gold" style="text-decoration:none;" title="抢先试玩圆润 3D 卡通建模风格的一楼汤屋！">🎨 卡通版一楼</a>
+        <button id="btn-quality" class="hud-btn" title="切换流畅高帧 / 辉光特效画质">⚡ 流畅</button>
+        <button id="btn-fullscreen" class="hud-btn" title="切换全屏游玩">⛶ 全屏</button>
+        <button id="btn-unstuck" class="hud-btn" title="卡住模型时一键传送回空旷大厅 (快捷键 U)">🆘 脱离卡死</button>
         <button id="btn-touch-toggle" class="hud-btn" title="切换手机触屏按键预览">📱 手机键位</button>
-        <button id="btn-mute" class="hud-btn" title="开关声音">🔊</button>
       </div>
     </header>
 
-    <!-- Toast banner for VIP arrivals & events -->
+    <!-- Toast banner for BOSS / VIP / Decor events -->
     <div id="event-banner" class="hidden"></div>
 
-    <!-- Center Crosshair & Contextual Action Prompt -->
+    <!-- Center Crosshair, Contextual Hint & Precision Hold-to-Brew Timing Meter -->
     <div id="crosshair-wrap" class="hidden">
       <div id="crosshair"></div>
+      <div id="brew-meter" class="hidden">
+        <div class="brew-title" id="brew-title">🍵 松手停在金色完美区！</div>
+        <div class="brew-track">
+          <div class="brew-sweet-spot"></div>
+          <div id="brew-cursor"></div>
+        </div>
+      </div>
+      <!-- Reception Counter Coin Authenticity Inspector (No Spoilers — Use Your Eyes!) -->
+      <div id="inspect-coin-card" class="hidden">
+        <div class="inspect-header">
+          <span id="inspect-guest-name">客人递来的妖币</span>
+          <span class="inspect-sub">瞄一眼验真伪</span>
+        </div>
+        <div id="inspect-coin-visual" class="inspect-coin-visual"></div>
+        <div class="inspect-controls">
+          <span class="act-accept">左键 / E 收钱结账</span>
+          <span class="act-expose">右键 / R 拍案拆穿假钱</span>
+        </div>
+      </div>
       <div id="action-hint" class="hidden"></div>
     </div>
 
@@ -55,7 +109,7 @@
     <div id="bottom-status" class="hidden">
       <div class="held-card">
         <span class="held-label">手中物品</span>
-        <strong id="held-name">空手（对准脏池可直接刷）</strong>
+        <strong id="held-name">空手（对准脏池左右晃动即可刷）</strong>
       </div>
       <div class="stamina-wrap">
         <span>⚡ 冲刺体力</span>
@@ -63,12 +117,37 @@
       </div>
     </div>
 
-    <!-- Desktop Quick Tips -->
-    <div id="pc-tips" class="hidden">
-      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Q</b> 放下 · <b>H</b> 雇人
+    <!-- Pointer Lock Re-engage Hint (shown only when mouse cursor is unlocked during gameplay) -->
+    <div id="pointer-lock-hint" class="hidden">
+      🖱️ 点击画面隐藏鼠标并转动视角 · 此时可点击顶部按钮或调节音量
     </div>
 
-    <!-- Mobile Touch Controls (auto on touch devices or toggleable via 📱 手机键位) -->
+    <!-- Desktop Quick Tips -->
+    <div id="pc-tips" class="hidden">
+      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Alt/Esc</b> 呼出鼠标 · <b>F</b> 装修 · <b>H</b> 雇人 · <b>V</b> 音效 · <b>U</b> 脱离卡死
+    </div>
+
+    <!-- First-Person DIY Decorate Mode Dock (Bottom drawer while walking freely in 3D!) -->
+    <section id="decor-dock" class="hidden">
+      <div class="decor-bar-top">
+        <div class="decor-tabs">
+          <button class="decor-tab active" data-tab="decor">🪑 家具饰品</button>
+          <button class="decor-tab" data-tab="tub">♨️ 一楼汤池</button>
+          <button class="decor-tab" data-tab="dining">🍜 二楼餐桌</button>
+          <button class="decor-tab" data-tab="skins">🎨 墙地换肤</button>
+          <button class="decor-tab" data-tab="expand">🏗️ 店铺扩建</button>
+        </div>
+        <div class="decor-tools">
+          <span class="decor-quota" id="decor-quota">阶段1 · 家具 0/10 · 汤池 2/2</span>
+          <button id="btn-decor-rotate" class="tool-btn">🔄 旋转 90° (R)</button>
+          <button id="btn-decor-pickup" class="tool-btn">📦 收回挪动 (X)</button>
+          <button id="btn-decor-exit" class="tool-btn done">✅ 完成装修 (F)</button>
+        </div>
+      </div>
+      <div id="decor-items-row" class="decor-items-row"></div>
+    </section>
+
+    <!-- Mobile Touch Controls -->
     <div id="touch-controls" class="hidden">
       <div id="joy-zone">
         <div id="joy-base">
@@ -76,6 +155,7 @@
         </div>
       </div>
       <div id="touch-actions">
+        <button id="touch-expose" class="touch-btn expose hidden">🍃 拆穿</button>
         <button id="touch-drop" class="touch-btn small">放下</button>
         <button id="touch-sprint" class="touch-btn sprint">⚡ 冲刺</button>
         <button id="touch-interact" class="touch-btn primary">✋ 互动</button>
@@ -85,30 +165,98 @@
     <!-- Welcome Start Overlay -->
     <div id="start-overlay" class="modal-backdrop">
       <div class="wood-card start-card">
-        <div class="lantern-badge">🏮 第一视角 3D 体素试玩</div>
+        <div class="lantern-badge">🏮 第一视角 3D 自由装修 · 自动存档</div>
         <h1>百鬼汤屋</h1>
-        <p class="subtitle">朱红木桥亮起灯笼，今晚的妖怪贵客们要来泡澡啦！</p>
+        <p class="subtitle">从简陋空木屋起步，亲自摆家具、招妖怪帮手、扩建露天樱花庭院！</p>
         <ul class="guide-list">
-          <li><b>拿药牌 &amp; 小食</b>：去右边柜台拿柚子/艾草/樱花药牌、热毛巾、冰牛奶或三色团子。</li>
-          <li><b>伺候泡汤</b>：把对应药牌丢进池子变汤色，给泡澡的妖怪递小食，冷了记得去砖炉添煤！</li>
-          <li><b>刷池 &amp; 抓假钱</b>：客人走后直接对准脏池刷干净；小心贪吃狸猫用树叶假钱糊弄你！</li>
-          <li><b>攒钱雇帮手</b>：赚够妖币就能雇<b>小煤球、青蛙伙计、狐狸账房</b>帮你一起忙活！</li>
+          <li><b>自由 DIY 装修</b>：随时按 <b>F</b>（或点右上角「🪑 装修扩建」），花妖币买红毯、长椅、屏风、宫灯、樱花盆景和额外汤池，绿光对齐自由摆放、旋转与免费收回！</li>
+          <li><b>雅致度联动扩建</b>：摆家具涨<b>✨ 雅致度</b>，解锁 4 阶段店铺扩建，最终打通西侧雕花木门直通<b>露天樱花星空庭院</b>！</li>
+          <li><b>手感与深度拉满</b>：精准控温冲泡抹茶/秘制神明汤、晃动鼠标搓澡、淤泥河神 BOSS 爆金币雨、每晚营业策略牌与三级员工养成！</li>
         </ul>
-        <button id="btn-start" class="big-btn">🔔 敲钟开张</button>
-        <p class="hint-small">电脑挪动鼠标即可顺滑转视角（不用按着屏幕），也可点右上角预览手机触屏按键</p>
+        <button id="btn-start" class="big-btn">🔔 挑选今夜策略并开张</button>
+        <div class="start-quick-row">
+          <a href="./cartoon.html" class="hud-btn gold" style="text-decoration:none;">🎨 试玩 3D 卡通建模版一楼</a>
+          <button id="btn-start-fullscreen" class="hud-btn">⛶ 全屏游玩</button>
+          <button id="btn-start-sound" class="hud-btn">🎵 试听并挑选全套音效 (3选1)</button>
+        </div>
+        <button id="btn-reset-save" class="text-link-btn hidden">重置本地存档，从毛坯第 1 晚重新开始</button>
+        <p class="hint-small">电脑直接挪动鼠标转视角，也可点右上角切出手机触屏按键</p>
       </div>
     </div>
 
-    <!-- Hire & Upgrade Drawer -->
+    <!-- Night Strategy 3-Choice Picker Modal -->
+    <div id="policy-modal" class="modal-backdrop hidden">
+      <div class="wood-card policy-card">
+        <div class="lantern-badge" id="policy-night-badge">🎴 第 1 晚经营策略</div>
+        <h2>挑选今夜的「营业木牌」</h2>
+        <p class="subtitle">不同营业牌会改变今晚的天气、妖怪客群与收益倍率，按你的汤屋阵容挑一张吧！</p>
+        <div id="policy-grid" class="policy-grid"></div>
+      </div>
+    </div>
+
+    <!-- Staff Lv.1-3 & Utility Upgrades Modal -->
     <div id="hire-modal" class="modal-backdrop hidden">
       <div class="wood-card hire-card">
         <div class="modal-header">
-          <h2>🏗️ 汤屋扩建 · 设施升级 · 雇佣帮手</h2>
+          <h2>👥 妖怪员工养成 &amp; 基础设备</h2>
           <div class="modal-coins">当前：🪙 <strong id="hire-coins">0</strong> 妖币</div>
         </div>
         <div id="hire-list" class="hire-grid"></div>
+        <div class="modal-footer two-col">
+          <button id="btn-goto-decor" class="big-btn">🪑 去买家具与扩建汤屋</button>
+          <button id="btn-close-hire" class="big-btn secondary">返回大堂</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Yokai Compendium & 3D Souvenir Buffs Modal -->
+    <div id="codex-modal" class="modal-backdrop hidden">
+      <div class="wood-card codex-card">
+        <div class="modal-header">
+          <h2>📖 妖怪图鉴 &amp; 玄关纪念品架</h2>
+          <div class="modal-coins">已集齐：🏆 <strong id="codex-count">0/6</strong></div>
+        </div>
+        <p class="subtitle">每种妖怪招待达标后，会自动把 3D 纪念品摆上玄关收银台后的陈列架，并带来永久加成！</p>
+        <div id="codex-list" class="codex-grid"></div>
         <div class="modal-footer">
-          <button id="btn-close-hire" class="big-btn secondary">返回大堂继续干活</button>
+          <button id="btn-close-codex" class="big-btn secondary">关闭图鉴</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game Sound Effect & BGM 3-Variant Audition Picker Modal -->
+    <div id="sound-modal" class="modal-backdrop hidden">
+      <div class="wood-card sound-card">
+        <div class="modal-header">
+          <h2>🎵 音效与音乐试听台（每种 3 选 1）</h2>
+          <button id="btn-sound-mute-sync" class="hud-btn">🔊 声音已开</button>
+        </div>
+        <p class="subtitle">点击任意方案按钮即可<strong>立刻试听并实时生效</strong>，所有选择都会自动记住！</p>
+        <div class="modal-volume-strip">
+          <div class="vol-row compact">
+            <label for="modal-vol-master">🔊 总音量</label>
+            <input id="modal-vol-master" type="range" min="0" max="100" value="85" />
+            <span id="modal-vol-master-val">85%</span>
+          </div>
+          <div class="vol-row compact">
+            <label for="modal-vol-bgm">🎵 音乐</label>
+            <input id="modal-vol-bgm" type="range" min="0" max="100" value="70" />
+            <span id="modal-vol-bgm-val">70%</span>
+          </div>
+          <div class="vol-row compact">
+            <label for="modal-vol-sfx">✨ 音效</label>
+            <input id="modal-vol-sfx" type="range" min="0" max="100" value="90" />
+            <span id="modal-vol-sfx-val">90%</span>
+          </div>
+        </div>
+        <div class="sound-preset-bar">
+          <button class="preset-btn" data-preset="a">🏮 全套 A · 温润和风</button>
+          <button class="preset-btn" data-preset="b">✨ 全套 B · 清脆灵动</button>
+          <button class="preset-btn" data-preset="c">🌙 全套 C · 梦幻治愈</button>
+        </div>
+        <div id="sound-list" class="sound-list"></div>
+        <div class="modal-footer">
+          <button id="btn-close-sound" class="big-btn secondary">选好啦，返回汤屋</button>
         </div>
       </div>
     </div>
@@ -116,20 +264,22 @@
     <!-- Night-End Settlement & Yokai Review Wall -->
     <div id="summary-modal" class="modal-backdrop hidden">
       <div class="wood-card summary-card">
-        <div class="lantern-badge">🌙 午夜打烊结算</div>
+        <div class="lantern-badge" id="summary-badge">🌙 午夜打烊结算</div>
         <h2 id="summary-title">第 1 晚营业结束</h2>
         <div class="summary-stats">
           <div class="stat-box"><span>招待妖怪</span><strong id="sum-guests">0 位</strong></div>
-          <div class="stat-box"><span>本晚收入</span><strong id="sum-earned">+0 妖币</strong></div>
-          <div class="stat-box"><span>口碑评分</span><strong id="sum-rating">★★★★★</strong></div>
+          <div class="stat-box"><span>本晚营收</span><strong id="sum-earned">+0 妖币</strong></div>
+          <div class="stat-box"><span>最高连击</span><strong id="sum-combo">x1</strong></div>
         </div>
+        <div id="sum-bill" class="summary-bill">🧾 维护与薪水：-15 妖币 · 净赚 +0 妖币</div>
         <div class="reviews-box">
           <h3>📜 今晚的妖怪好评墙</h3>
           <div id="review-list"></div>
         </div>
-        <div class="summary-actions">
-          <button id="btn-summary-hire" class="big-btn secondary">👥 雇帮手/升级</button>
-          <button id="btn-next-night" class="big-btn">🔔 开启下一晚</button>
+        <div class="summary-actions three-col">
+          <button id="btn-summary-decor" class="big-btn secondary">🪑 装修扩建</button>
+          <button id="btn-summary-hire" class="big-btn secondary">👥 雇人升级</button>
+          <button id="btn-next-night" class="big-btn">🎴 下一晚</button>
         </div>
       </div>
     </div>

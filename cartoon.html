@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>百鬼汤屋 · 3D 卡通建模风一楼试玩版</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+    <div id="temp-vignette"></div>
+
+    <!-- Top HUD -->
+    <header id="top-hud" class="hidden">
+      <div class="hud-left">
+        <div class="pill pill-night">
+          <span class="dot"></span>
+          <span>🎨 卡通建模试玩 · 1F</span>
+        </div>
+        <div class="pill pill-coins">
+          <span>🪙</span>
+          <strong id="hud-coins">60</strong>
+          <span class="unit">妖币</span>
+        </div>
+        <div class="pill pill-elegance">
+          <span>♨️ 已招待</span>
+          <strong id="hud-served">0</strong>
+          <span class="unit">位</span>
+        </div>
+        <div class="pill pill-boiler" id="pill-boiler">
+          <span>🔥 水温</span>
+          <div class="mini-bar"><div id="boiler-bar"></div></div>
+          <span id="hud-boiler-text">92%</span>
+        </div>
+        <div class="pill pill-combo hidden" id="pill-combo">🔥 连击 x2</div>
+      </div>
+
+      <div class="hud-right">
+        <a href="./index.html" class="hud-btn gold" style="text-decoration: none;" title="返回完整方块体素版（含二楼与装修）">⬅ 返回完整版</a>
+        <div class="volume-anchor">
+          <button id="btn-volume" class="hud-btn" title="调节音量大小">🔊 85%</button>
+          <div id="volume-popover" class="volume-popover hidden">
+            <div class="vol-row">
+              <label for="vol-master">🔊 总音量</label>
+              <input id="vol-master" type="range" min="0" max="100" value="85" />
+              <span id="vol-master-val">85%</span>
+            </div>
+            <div class="vol-row">
+              <label for="vol-bgm">🎵 背景音乐</label>
+              <input id="vol-bgm" type="range" min="0" max="100" value="70" />
+              <span id="vol-bgm-val">70%</span>
+            </div>
+            <div class="vol-row">
+              <label for="vol-sfx">✨ 游戏音效</label>
+              <input id="vol-sfx" type="range" min="0" max="100" value="90" />
+              <span id="vol-sfx-val">90%</span>
+            </div>
+            <button id="btn-mute" class="vol-mute-btn">🔇 一键静音 (M)</button>
+          </div>
+        </div>
+        <button id="btn-fullscreen" class="hud-btn">⛶ 全屏</button>
+        <button id="btn-unstuck" class="hud-btn" title="一键回到空旷大厅 (U)">🆘 脱离卡死</button>
+      </div>
+    </header>
+
+    <div id="event-banner" class="hidden"></div>
+
+    <!-- Center Crosshair, Hold-to-Brew Bar & Coin Authenticity Card -->
+    <div id="crosshair-wrap" class="hidden">
+      <div id="crosshair"></div>
+      <div id="brew-meter" class="hidden">
+        <div class="brew-title" id="brew-title">🍵 按住冲泡热抹茶 · 金色区松手出极品！</div>
+        <div class="brew-track">
+          <div class="brew-sweet-spot"></div>
+          <div id="brew-cursor"></div>
+        </div>
+      </div>
+      <div id="inspect-coin-card" class="hidden">
+        <div class="inspect-header">
+          <span id="inspect-guest-name">客人递来的妖币</span>
+          <span class="inspect-sub">瞄一眼验真伪</span>
+        </div>
+        <div id="inspect-coin-visual" class="inspect-coin-visual"></div>
+        <div class="inspect-controls">
+          <span class="act-accept">左键 / E 收钱结账</span>
+          <span class="act-expose">右键 / R 拍案拆穿假钱</span>
+        </div>
+      </div>
+      <div id="action-hint" class="hidden"></div>
+    </div>
+
+    <!-- Bottom-left Held Item + Stamina -->
+    <div id="bottom-status" class="hidden">
+      <div class="held-card">
+        <span class="held-label">手中物品</span>
+        <strong id="held-name">柚子药牌</strong>
+      </div>
+      <div class="stamina-wrap">
+        <span>⚡ 冲刺体力</span>
+        <div class="stamina-track"><div id="stamina-fill"></div></div>
+      </div>
+    </div>
+
+    <div id="pointer-lock-hint" class="hidden">
+      🖱️ 点击画面隐藏鼠标并自由转动视角 · 按 Alt 或 Esc 可呼出鼠标
+    </div>
+
+    <div id="pc-tips" class="hidden">
+      挪动鼠标转视角 · <b>WASD</b> 走动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>右键/R</b> 放下或拆穿假钱 · <b>Alt/Esc</b> 呼出鼠标 · <b>U</b> 脱离卡死
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="modal-backdrop">
+      <div class="wood-card start-card">
+        <div class="lantern-badge">🎨 3D 圆润卡通建模风 · 一楼实机可玩版</div>
+        <h1>百鬼汤屋 · 卡通版一楼</h1>
+        <p class="subtitle">圆润桧木大浴桶、圆顶砖炉、手绘柚子药牌与圆滚滚的河童、狸猫、九尾狐神实机体验！</p>
+        <ul class="guide-list">
+          <li><b>完整一楼营业玩法</b>：拿药牌丢进圆木桶泡汤、递冰牛奶/三色团子/现沏抹茶、往圆顶砖炉添煤升温、左右晃鼠标刷脏池！</li>
+          <li><b>收银台验假钱 &amp; 狐神金币雨</b>：招财猫收银台前看清狸猫递的真假树叶钱，招待九尾稻荷狐神还能看满地金币雨！</li>
+          <li><b>丝滑流畅运行</b>：所有建筑、汤桶与妖怪均为平滑 3D 卡通建模，全屏 60 帧顺滑游览。</li>
+        </ul>
+        <button id="btn-start" class="big-btn">♨️ 走进卡通汤屋开始试玩</button>
+        <div class="start-quick-row">
+          <button id="btn-start-fullscreen" class="hud-btn">⛶ 全屏试玩</button>
+          <a href="./index.html" class="hud-btn" style="text-decoration: none;">⬅ 返回方块完整版</a>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/cartoonDemo.js"></script>
+  </body>
+</html>
