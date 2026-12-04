@@ -329,10 +329,10 @@ const state = {
 };
 
 const player = {
-  pos: new THREE.Vector3(2.4, 1.58, 5.8),
-  yaw: 0.28,
-  pitch: -0.06,
-  radius: 0.42,
+  pos: new THREE.Vector3(0.8, 1.58, 1.4),
+  yaw: 0.35,
+  pitch: -0.05,
+  radius: 0.40,
   stepAccum: 0,
 };
 
@@ -2669,10 +2669,12 @@ window.addEventListener('keydown', (e) => {
     if (code === 'KeyH' || code === 'Tab') { e.preventDefault(); openHireModal(); }
     if (code === 'KeyB') openCodexModal();
     if (code === 'KeyV') openSoundModal();
+    if (code === 'KeyU') unstuckPlayer();
     if (code === 'KeyM') toggleMute();
   } else if (state.phase === 'decorate') {
     if (code === 'KeyE' || code === 'Space') performDecorateAction();
     if (code === 'KeyR') { state.decorRotY += Math.PI / 2; sound.pickup(); }
+    if (code === 'KeyU') unstuckPlayer();
     if (code === 'KeyX') {
       state.decorPickupMode = !state.decorPickupMode;
       renderDecorDock();
@@ -2881,25 +2883,78 @@ function syncTouchModeUI() {
   }
 }
 
-// --- Movement & Multi-Floor Collision (1F Bath Hall <-> Red Staircase <-> 2F Yokai Izakaya!) ---
+// --- Movement, Multi-Floor Collision & One-Click Unstuck Rescue ---
+function isBlockedOnFloor(nx, nz, activeFloor, onStairs = false) {
+  if (onStairs && (nz < 6.32 || nz > 7.66)) return true;
+  for (const c of world.colliders) {
+    if (c.floor !== 'both' && c.floor !== activeFloor) continue;
+    // Ignore stair side rails while actively walking inside the stair corridor so you never snag!
+    if (onStairs && (c.tag === 'stairSide1' || c.tag === 'stairRail2N' || c.tag === 'stairRail2E')) continue;
+    if (nx + player.radius > c.minX && nx - player.radius < c.maxX && nz + player.radius > c.minZ && nz - player.radius < c.maxZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function unstuckPlayer(silent = false) {
+  const curGroundY = Math.max(0, player.pos.y - 1.58);
+  const currentlyOn2F = state.shopStage >= 2 && curGroundY >= world.FLOOR2_Y * 0.5;
+  const now = performance.now();
+  // Pressing Unstuck twice quickly from 2F drops you safely back to 1F foyer!
+  const forceTo1F = currentlyOn2F && now - (state._lastUnstuckAt || 0) < 3500;
+  state._lastUnstuckAt = now;
+
+  const candidates = currentlyOn2F && !forceTo1F
+    ? [
+        { x: -4.6, z: 6.95, y: world.FLOOR2_Y, floor: 2, label: '二楼楼梯口空旷处' },
+        { x: -4.6, z: 4.3, y: world.FLOOR2_Y, floor: 2, label: '二楼走廊' },
+        { x: 0.8, z: 1.4, y: 0, floor: 1, label: '一楼大厅中央' },
+        { x: 0.0, z: -9.2, y: 0, floor: 1, label: '一楼玄关门口' },
+      ]
+    : [
+        { x: 0.8, z: 1.4, y: 0, floor: 1, label: '一楼大厅中央' },
+        { x: 0.0, z: -5.2, y: 0, floor: 1, label: '一楼前厅中央' },
+        { x: 0.0, z: -9.2, y: 0, floor: 1, label: '一楼玄关门口' },
+        { x: 2.0, z: -6.5, y: 0, floor: 1, label: '一楼收银台前' },
+      ];
+
+  let safe = candidates[candidates.length - 1];
+  for (const cand of candidates) {
+    if (!isBlockedOnFloor(cand.x, cand.z, cand.floor, false)) {
+      safe = cand;
+      break;
+    }
+  }
+
+  player.pos.set(safe.x, 1.58 + safe.y, safe.z);
+  player.yaw = safe.floor === 2 ? -Math.PI / 2 : 0.35;
+  player.pitch = -0.05;
+  if (state.shopStage >= 2) {
+    elFloorPill.classList.remove('hidden');
+    elFloorPill.textContent = safe.floor === 2 ? '📍 2F 百鬼食堂' : '📍 1F 汤屋大堂';
+  }
+  if (!silent) {
+    sound.pickup();
+    world.spawnScrubBubbles(safe.x, safe.y + 0.9, safe.z, 0xffe485, 10);
+    showBanner(`🆘 已脱离卡死，安全传送到「${safe.label}」！`, 2.4);
+  }
+}
+
 function tryMovePlayer(dx, dz) {
   const curGroundY = Math.max(0, player.pos.y - 1.58);
-  const onStairs = curGroundY > 0.22 && curGroundY < world.FLOOR2_Y - 0.22;
+  const onStairs = curGroundY > 0.15 && curGroundY < world.FLOOR2_Y - 0.15;
   const activeFloor = curGroundY >= world.FLOOR2_Y * 0.5 ? 2 : 1;
 
-  const tryAxis = (nx, nz) => {
-    // Keep player neatly inside the wooden staircase rails while climbing/descending!
-    if (onStairs && (nz < 6.14 || nz > 7.76)) return false;
-    for (const c of world.colliders) {
-      if (c.floor !== 'both' && c.floor !== activeFloor) continue;
-      if (nx + player.radius > c.minX && nx - player.radius < c.maxX && nz + player.radius > c.minZ && nz - player.radius < c.maxZ) {
-        return false;
-      }
-    }
-    return true;
-  };
-  if (tryAxis(player.pos.x + dx, player.pos.z)) player.pos.x += dx;
-  if (tryAxis(player.pos.x, player.pos.z + dz)) player.pos.z += dz;
+  // Auto-escape assist: if player somehow starts overlapping a collider (e.g. just placed furniture on feet), allow walking out!
+  const currentlyStuck = isBlockedOnFloor(player.pos.x, player.pos.z, activeFloor, onStairs);
+  if (currentlyStuck) {
+    player.pos.x = Math.max(-15.5, Math.min(8.4, player.pos.x + dx));
+    player.pos.z = Math.max(-14.2, Math.min(7.8, player.pos.z + dz));
+  } else {
+    if (!isBlockedOnFloor(player.pos.x + dx, player.pos.z, activeFloor, onStairs)) player.pos.x += dx;
+    if (!isBlockedOnFloor(player.pos.x, player.pos.z + dz, activeFloor, onStairs)) player.pos.z += dz;
+  }
 
   const newGroundY = world.getWalkableFloorY(player.pos.x, player.pos.z, curGroundY);
   player.pos.y = 1.58 + newGroundY + (newGroundY < 0.05 ? getBridgeY(player.pos.z) : 0);
@@ -3372,6 +3427,13 @@ function startNight(nightNum) {
   }
   state.chopping = { hits: 0, firstHitTime: 0 };
   elGrillPill.classList.add('hidden');
+  // Place player cleanly at a guaranteed collision-free spot in the spacious 1F bath hall!
+  player.pos.set(0.8, 1.58, 1.4);
+  player.yaw = 0.35;
+  player.pitch = -0.05;
+  if (isBlockedOnFloor(player.pos.x, player.pos.z, 1, false)) {
+    unstuckPlayer(true);
+  }
   if (state.shopStage >= 2) {
     elFloorPill.classList.remove('hidden');
     elFloorPill.textContent = player.pos.y >= world.FLOOR2_Y * 0.5 + 1.0 ? '📍 2F 百鬼食堂' : '📍 1F 汤屋大堂';
@@ -3454,6 +3516,10 @@ document.querySelectorAll('.preset-btn').forEach((btn) => {
 });
 elFullscreenBtn.addEventListener('click', toggleFullscreen);
 elStartFullscreenBtn.addEventListener('click', toggleFullscreen);
+document.getElementById('btn-unstuck').addEventListener('click', () => {
+  unstuckPlayer(false);
+  if (state.phase === 'playing') requestGamePointerLock();
+});
 document.addEventListener('fullscreenchange', () => { syncFullscreenButtons(); setTimeout(resizeViewport, 50); });
 document.addEventListener('webkitfullscreenchange', () => { syncFullscreenButtons(); setTimeout(resizeViewport, 50); });
 document.getElementById('btn-summary-decor').addEventListener('click', () => enterDecorateMode('decor'));
@@ -3603,8 +3669,8 @@ function animate(now) {
   }
 
   if (state.phase === 'title' || state.phase === 'policy' || (state.phase === 'sound' && state.returnPhase === 'title')) {
-    camera.position.set(2.4, 1.65, 5.8);
-    camera.lookAt(-2.0, 1.3, -2.8);
+    camera.position.set(1.4, 1.75, 4.2);
+    camera.lookAt(-2.0, 1.35, -2.8);
   } else if (state.phase === 'decorate') {
     // Walk freely in first-person while peacefully placing & arranging your dream bathhouse!
     updatePlayer(dt);

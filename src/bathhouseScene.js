@@ -468,7 +468,7 @@ export function buildBathhouseScene(scene) {
 
   // 2F Colliders protecting Atrium & Stairwell drop-offs
   addCollider(-3.5, 3.4, -6.8, 2.8, 'atrium2', 2);
-  addCollider(-3.5, 3.4, 5.72, 6.02, 'stairRail2N', 2);
+  addCollider(-3.5, 3.4, 5.70, 5.94, 'stairRail2N', 2);
   addCollider(3.22, 3.58, 5.82, 8.4, 'stairRail2E', 2);
 
   // 16-Step Carved Red-Lacquer Staircase (South Wall: x = 2.6 -> -3.6, z in [5.95, 7.95], y = 0 -> 3.90)
@@ -507,8 +507,8 @@ export function buildBathhouseScene(scene) {
       stairGroup.add(createBox(0.18, 0.08, 0.18, goldRailMat, px, py + 0.98, rz));
     }
   }
-  // 1F collider under/along North side of stairs (prevents clipping sideways under stairs!)
-  addCollider(-3.8, 2.6, 5.75, 6.08, 'stairSide1', 1);
+  // 1F collider under/along North side of stairs (kept cleanly north of z=5.94 so climbing stairs never snags!)
+  addCollider(-3.8, 2.6, 5.68, 5.94, 'stairSide1', 1);
   // Locked Stage 1 Staircase Renovation Barrier & Clickable Wooden Sign!
   const stairGateGroup = new THREE.Group();
   stairGateGroup.position.set(2.68, 0, 6.95);
