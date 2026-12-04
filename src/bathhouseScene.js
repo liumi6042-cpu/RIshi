@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSharedTextures, createBox, createPixelTexture, getVoxelMaterial } from './voxelBuilder.js';
+import { buildSharedTextures, createBox, createContactShadow, createPixelTexture, getVoxelMaterial } from './voxelBuilder.js';
 import { VoxelGrid } from './voxelEngine.js';
 import {
   buildAnimatedManekiNeko,
@@ -39,113 +39,153 @@ function buildVoxelLantern(scale = 1.0, cordTop = 26) {
   const g = new VoxelGrid();
   const darkWood = 0x3b1e0e;
   const trim = 0x6e391b;
+  const gold = 0xde9e32;
   const paper = 0xffdd8f;
-  const paperHot = 0xfff0b8;
-  const motif = 0xd4671c;
+  const paperHot = 0xfff3c4;
+  const rib = 0xdba04c;
+  const motif = 0xcc3c1c;
 
-  g.box(-3, 0, -3, 3, 0, 3, darkWood);
-  g.box(-4, 1, -4, 4, 1, 4, trim);
-  g.box(-4, 10, -4, 4, 10, 4, trim);
-  g.box(-3, 11, -3, 3, 11, 3, darkWood);
-  g.box(-4, 2, -4, 4, 9, 4, paper, true);
-  g.box(-3, 3, -3, 3, 8, 3, paperHot, true);
-  for (const cx of [-4, 4]) {
-    for (const cz of [-4, 4]) g.box(cx, 2, cz, cx, 9, cz, trim);
+  // Rounded ribbed micro-voxel chochin lantern (2x finer!)
+  g.cylinder(0, 0, 1, 0, 5.2, 5.2, darkWood);
+  g.cylinder(0, 2, 3, 0, 6.4, 6.4, trim);
+  g.cylinder(0, 19, 20, 0, 6.4, 6.4, trim);
+  g.cylinder(0, 21, 22, 0, 5.2, 5.2, darkWood);
+  g.cylinder(0, 20, 20, 0, 6.8, 6.8, gold);
+  g.ellipsoid(0, 11, 0, 8.2, 8.8, 8.2, paper, true);
+  g.ellipsoid(0, 11, 0, 6.4, 6.8, 6.4, paperHot, true);
+  // Subtle horizontal bamboo paper ribs & crisp red diamond crest on 4 sides!
+  for (const ry of [6, 11, 16]) {
+    for (let x = -8; x <= 8; x++) {
+      for (let z = -8; z <= 8; z++) {
+        if (g.has(x, ry, z) && x * x + z * z >= 46) g.set(x, ry, z, rib, false);
+      }
+    }
   }
-  const pattern = [
-    [0, 3], [-1, 4], [1, 4], [-2, 5], [2, 5], [-2, 6], [2, 6],
-    [-1, 7], [1, 7], [0, 8], [0, 5], [0, 6],
+  const crest = [
+    [0, 7], [-1, 8], [1, 8], [-2, 9], [2, 9], [-3, 10], [3, 10],
+    [-3, 11], [3, 11], [-2, 12], [2, 12], [-1, 13], [1, 13], [0, 14],
+    [0, 10], [0, 11],
   ];
-  for (const [u, y] of pattern) {
-    g.set(u, y, 4, motif, false);
-    g.set(u, y, -4, motif, false);
-    g.set(4, y, u, motif, false);
-    g.set(-4, y, u, motif, false);
+  for (const [u, y] of crest) {
+    g.set(u, y, 8, motif, false);
+    g.set(u, y, -8, motif, false);
+    g.set(8, y, u, motif, false);
+    g.set(-8, y, u, motif, false);
   }
-  if (cordTop >= 12) g.box(0, 12, 0, 0, cordTop, 0, darkWood);
-  return g.compile({ voxelSize: 0.072 * scale, emissiveBoost: 1.45, castShadow: false, receiveShadow: false });
+  if (cordTop >= 12) g.box(0, 23, 0, 1, cordTop * 2 + 3, 1, darkWood);
+  return g.compile({ voxelSize: 0.036 * scale, emissiveBoost: 1.42, castShadow: false, receiveShadow: false });
 }
 
 function buildVoxelBoilerFurnace() {
   const g = new VoxelGrid();
-  const s1 = 0xa89b90, s2 = 0x918378, s3 = 0xb8aa9e, darkBrick = 0x5c4d44;
-  const fireBright = 0xffcf40, fireOrange = 0xff6212, fireRed = 0xd9320a;
-  const pickStone = (x, y, z) => {
-    const h = Math.abs(x * 7 + y * 13 + z * 5) % 4;
-    return h === 0 ? s3 : h === 1 ? s1 : h === 2 ? s2 : 0x9c8e82;
+  const s1 = 0xa89688, s2 = 0x8f7e71, s3 = 0xbaaa9c, s4 = 0x9c8b7e, darkBrick = 0x4f4139;
+  const mortar = 0x695a50;
+  const iron = 0x3b3430, brass = 0xd99e32;
+  const woodLog = 0x542612;
+  const fireBright = 0xffdf52, fireOrange = 0xff6e1a, fireRed = 0xd9320a;
+
+  // Authentic coursed stone-brick texture picker (2.7x finer micro-voxels!)
+  const pickBrick = (x, y, z) => {
+    if (y % 4 === 0) return mortar;
+    const row = Math.floor(y / 4);
+    const seamShift = (row % 2) * 3;
+    if ((Math.abs(x + z) + seamShift) % 6 === 0) return mortar;
+    const h = Math.abs(x * 7 + row * 19 + z * 11) % 4;
+    return h === 0 ? s3 : h === 1 ? s1 : h === 2 ? s2 : s4;
   };
-  for (let x = -7; x <= 7; x++) {
-    for (let z = -8; z <= 8; z++) {
-      g.set(x, 0, z, pickStone(x, 0, z));
-      if (x >= -6 && z >= -7 && z <= 7) g.set(x, 1, z, pickStone(x, 1, z));
-    }
-  }
-  for (let y = 2; y <= 14; y++) {
-    for (let x = -5; x <= 6; x++) {
-      for (let z = -6; z <= 6; z++) {
-        const inArchX = x <= 1;
-        const inArchZ = Math.abs(z) <= 3;
-        const inArchY = y <= 8 || (y === 9 && Math.abs(z) <= 2) || (y === 10 && Math.abs(z) <= 1);
-        if (inArchX && inArchZ && inArchY) {
-          if (x === 1) g.set(x, y, z, darkBrick);
+
+  // Stepped rounded stone hearth apron base (y = 0..4)
+  g.roundBox(-18, 0, -20, 18, 2, 20, s2);
+  g.roundBox(-16, 3, -18, 16, 4, 18, s3);
+
+  // Main domed stone-brick furnace body with arched keystone fire mouth (y = 5..38)!
+  for (let y = 5; y <= 38; y++) {
+    const t = Math.max(0, (y - 22) / 16);
+    const rx = Math.round(15 - t * 4.5);
+    const rz = Math.round(16 - t * 4.5);
+    for (let x = -rx; x <= 16; x++) {
+      for (let z = -rz; z <= rz; z++) {
+        // Taper rounded back/front edges gently
+        if (x < -rx + 2 && Math.abs(z) > rz - 2) continue;
+        // Arched hearth fire chamber opening facing -X!
+        const archR = 9.5;
+        const dy = Math.max(0, y - 14);
+        const inArchZ = z * z + dy * dy <= archR * archR;
+        const inArchX = x <= 2;
+        if (inArchX && y >= 5 && y <= 24 && inArchZ) {
+          if (x === 2) g.set(x, y, z, darkBrick);
           continue;
         }
-        g.set(x, y, z, pickStone(x, y, z));
+        // Subtle protruding dark stone keystone arch ring around mouth!
+        const ringDist = Math.hypot(z, dy);
+        if (x <= -rx + 2 && y >= 5 && y <= 26 && ringDist > archR && ringDist <= archR + 2.1) {
+          g.set(x, y, z, darkBrick);
+          continue;
+        }
+        g.set(x, y, z, pickBrick(x, y, z));
       }
     }
   }
-  for (let x = -6; x <= 6; x++) {
-    for (let z = -7; z <= 7; z++) g.set(x, 15, z, pickStone(x, 15, z));
-  }
-  for (let y = 16; y <= 23; y++) {
-    const shrink = y < 19 ? 1 : y < 22 ? 2 : 3;
-    for (let x = -5 + shrink; x <= 6; x++) {
-      for (let z = -6 + shrink; z <= 6 - shrink; z++) g.set(x, y, z, pickStone(x, y, z));
+
+  // Carved stone cornice rim + wooden boiler lid + banded dark iron flue cleanly reaching 2F underside (y = 60 -> 3.48m)!
+  g.roundBox(-12, 39, -13, 15, 41, 13, darkBrick);
+  g.cylinder(2, 42, 44, 0, 10.5, 10.5, 0x8f5228);
+  g.cylinder(4, 45, 60, 0, 5.2, 5.2, iron);
+  g.cylinder(4, 48, 49, 0, 5.7, 5.7, brass);
+  g.cylinder(4, 56, 57, 0, 5.7, 5.7, brass);
+
+  // Stacked glowing firewood logs & multi-layered voxel flames inside arched hearth!
+  g.box(-10, 5, -6, -4, 7, 6, woodLog);
+  g.box(-9, 6, -5, -2, 8, 5, woodLog);
+  for (let x = -9; x <= 0; x++) {
+    for (let z = -6; z <= 6; z++) {
+      if (x * x * 0.25 + z * z <= 32) {
+        g.set(x, 6, z, fireRed, true);
+        if (Math.abs(z) <= 4) g.set(x, 8, z, fireOrange, true);
+      }
     }
   }
-  for (let x = -3; x <= 0; x++) {
-    for (let z = -2; z <= 2; z++) {
-      g.set(x, 2, z, fireRed, true);
-      if (Math.abs(z) <= 1 || x >= -1) g.set(x, 3, z, fireOrange, true);
-    }
-  }
-  g.box(-2, 4, -1, 0, 5, 1, fireOrange, true);
-  g.box(-1, 4, -1, 0, 6, 1, fireBright, true);
-  g.set(-1, 7, 0, fireBright, true);
-  return g.compile({ voxelSize: 0.155, roughness: 0.88, jitter: 0.055, emissiveBoost: 1.9 });
+  g.cone(-4, 8, 17, 0, 4.5, 1.0, fireOrange, true);
+  g.cone(-5, 9, 15, -3, 2.8, 0.8, fireRed, true);
+  g.cone(-5, 9, 15, 3, 2.8, 0.8, fireRed, true);
+  g.cone(-4, 9, 19, 0, 2.6, 0.5, fireBright, true);
+
+  return g.compile({ voxelSize: 0.058, roughness: 0.84, jitter: 0.032, emissiveBoost: 1.85 });
 }
 
 function buildVoxelPagoda() {
   const g = new VoxelGrid();
-  const roof = 0x2b263d, roofEdge = 0x453b59, wood = 0x7a2b1c, glow = 0xffc864;
+  const roof = 0x2b263d, roofEdge = 0x453b59, wood = 0x7a2b1c, glow = 0xffcf6e;
   for (let tier = 0; tier < 3; tier++) {
-    const baseY = tier * 9;
-    const halfW = 7 - tier;
-    g.box(-halfW + 2, baseY + 1, -halfW + 2, halfW - 2, baseY + 6, halfW - 2, glow, true);
-    for (const sx of [-halfW + 2, halfW - 2]) {
-      for (const sz of [-halfW + 2, halfW - 2]) g.box(sx, baseY + 1, sz, sx, baseY + 6, sz, wood);
+    const baseY = tier * 17;
+    const halfW = 13 - tier * 2;
+    g.box(-halfW + 3, baseY + 1, -halfW + 3, halfW - 3, baseY + 11, halfW - 3, glow, true);
+    for (const sx of [-halfW + 3, halfW - 3]) {
+      for (const sz of [-halfW + 3, halfW - 3]) g.box(sx, baseY + 1, sz, sx, baseY + 11, sz, wood);
     }
-    const rw = halfW + 2;
-    g.box(-rw, baseY + 7, -rw, rw, baseY + 7, rw, roof);
-    g.box(-rw + 1, baseY + 8, -rw + 1, rw - 1, baseY + 8, rw - 1, roofEdge);
-    for (const cx of [-rw - 1, rw + 1]) {
-      for (const cz of [-rw - 1, rw + 1]) {
-        g.set(cx, baseY + 8, cz, roofEdge);
-        g.set(cx, baseY + 9, cz, roofEdge);
+    const rw = halfW + 4;
+    g.box(-rw, baseY + 12, -rw, rw, baseY + 13, rw, roof);
+    g.box(-rw + 2, baseY + 14, -rw + 2, rw - 2, baseY + 15, rw - 2, roofEdge);
+    g.box(-rw + 4, baseY + 16, -rw + 4, rw - 4, baseY + 16, rw - 4, roof);
+    for (const cx of [-rw - 2, rw + 2]) {
+      for (const cz of [-rw - 2, rw + 2]) {
+        g.box(cx - 1, baseY + 14, cz - 1, cx + 1, baseY + 15, cz + 1, roofEdge);
+        g.set(cx, baseY + 16, cz, 0xffcc52, true);
       }
     }
   }
-  g.box(0, 27, 0, 0, 34, 0, 0xffcc52, true);
-  return g.compile({ voxelSize: 0.34, emissiveBoost: 1.4, castShadow: false, receiveShadow: false });
+  g.cylinder(0, 51, 66, 0, 1.2, 1.2, 0xffcc52, true);
+  return g.compile({ voxelSize: 0.18, emissiveBoost: 1.4, castShadow: false, receiveShadow: false });
 }
 
 function buildVoxelYuzuFloater() {
   const g = new VoxelGrid();
-  g.ellipsoid(0, 2, 0, 2.3, 1.9, 2.3, 0xffbe0b, true);
-  g.box(-1, 3, -1, 1, 3, 1, 0xffdf59, true);
-  g.set(1, 4, 0, 0x45a832);
-  g.set(2, 4, 0, 0x52c43a);
-  return g.compile({ voxelSize: 0.075, emissiveBoost: 1.2, castShadow: false });
+  g.ellipsoid(0, 4, 0, 4.4, 3.6, 4.4, 0xffbe0b, true);
+  g.ellipsoid(0, 6, 0, 2.6, 1.5, 2.6, 0xffe066, true);
+  g.box(1, 8, -1, 4, 8, 1, 0x45a832);
+  g.box(3, 9, 0, 5, 9, 1, 0x5cd442);
+  g.set(0, 8, 0, 0x3b6e22);
+  return g.compile({ voxelSize: 0.036, emissiveBoost: 1.18, castShadow: false });
 }
 
 function buildVoxelSteamPuff() {
@@ -155,11 +195,11 @@ function buildVoxelSteamPuff() {
     emissive: 0xffc882,
     emissiveIntensity: 0.35,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.30,
     roughness: 1.0,
     depthWrite: false,
   });
-  for (const [x, y, z, s] of [[0, 0, 0, 0.36], [0.2, 0.16, 0.08, 0.28], [-0.18, 0.18, -0.06, 0.26], [0.04, 0.34, 0.02, 0.22]]) {
+  for (const [x, y, z, s] of [[0, 0, 0, 0.28], [0.16, 0.13, 0.06, 0.22], [-0.14, 0.15, -0.05, 0.20], [0.03, 0.28, 0.02, 0.16]]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat);
     m.position.set(x, y, z);
     group.add(m);
@@ -169,45 +209,50 @@ function buildVoxelSteamPuff() {
 
 function buildVoxelTokenOnTray(iconColor, accentColor) {
   const g = new VoxelGrid();
-  g.box(-4, 0, -4, 4, 1, 4, 0x6e3b1b);
-  g.box(-3, 2, -3, 3, 2, 3, 0xc27f40);
-  g.box(-2, 3, -1, 2, 3, 1, iconColor, true);
-  g.box(-1, 3, -2, 1, 3, 2, iconColor, true);
-  g.set(0, 3, 2, accentColor);
-  return g.compile({ voxelSize: 0.068, emissiveBoost: 1.25 });
+  g.roundBox(-8, 0, -8, 8, 1, 8, 0x6e3b1b);
+  g.roundBox(-6, 2, -6, 6, 3, 6, 0xc78342);
+  g.ellipsoid(0, 4, 0, 3.6, 1.2, 3.6, iconColor, true);
+  g.box(1, 5, 2, 3, 5, 4, accentColor);
+  return g.compile({ voxelSize: 0.034, emissiveBoost: 1.25 });
 }
 
 export function buildBathhouseScene(scene) {
   const tex = buildSharedTextures();
-  tex.woodFloorMap.repeat.set(11, 12);
-  tex.woodFloorRoughness.repeat.set(11, 12);
+  tex.woodFloorMap.repeat.set(8, 9);
+  tex.woodFloorRoughness.repeat.set(8, 9);
 
-  // Additional Floor Skin Textures (Redwood & Japanese Hot-Spring Stone!)
-  const redwoodFloorMap = createPixelTexture('redwoodFloorMap', 64, 64, (ctx, w, h) => {
+  // Additional Floor Skin Textures (192x192 fine-grain Redwood & Japanese Hot-Spring Stone!)
+  const redwoodFloorMap = createPixelTexture('redwoodFloorMap', 192, 192, (ctx, w, h) => {
     ctx.fillStyle = '#5e1f14';
     ctx.fillRect(0, 0, w, h);
-    const cols = ['#6b2416', '#591c11', '#75291a', '#4f180f'];
-    for (let row = 0; row < 4; row++) {
-      const y = row * 16;
+    const cols = ['#6b2416', '#591c11', '#75291a', '#4f180f', '#642114', '#541a10'];
+    const rowH = 32;
+    for (let row = 0; row < 6; row++) {
+      const y = row * rowH;
       ctx.fillStyle = cols[row % cols.length];
-      ctx.fillRect(0, y, w, 15);
+      ctx.fillRect(0, y, w, rowH - 2);
+      ctx.fillStyle = 'rgba(255,180,140,0.06)';
+      ctx.fillRect(0, y + 6, w, 3);
+      ctx.fillRect(0, y + 18, w, 2);
       ctx.fillStyle = '#2b0b06';
-      ctx.fillRect(0, y + 15, w, 1);
-      ctx.fillRect((row * 19 + 11) % w, y, 1, 15);
+      ctx.fillRect(0, y + rowH - 2, w, 2);
+      ctx.fillRect((row * 53 + 29) % w, y, 2, rowH - 2);
     }
-  }, 11, 12, true);
+  }, 8, 9, true);
 
-  const stoneFloorMap = createPixelTexture('stoneFloorMap', 64, 64, (ctx, w, h) => {
-    ctx.fillStyle = '#5c5852';
+  const stoneFloorMap = createPixelTexture('stoneFloorMap', 192, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#47433e';
     ctx.fillRect(0, 0, w, h);
     const cols = ['#6e6961', '#635e57', '#787269', '#5a554f'];
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
         ctx.fillStyle = cols[(r * 3 + c) % cols.length];
-        ctx.fillRect(c * 16 + 1, r * 16 + 1, 14, 14);
+        ctx.fillRect(c * 32 + 2, r * 32 + 2, 28, 28);
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.fillRect(c * 32 + 3, r * 32 + 3, 26, 3);
       }
     }
-  }, 11, 12, true);
+  }, 8, 9, true);
 
   const colliders = [];
   const interactables = [];
@@ -269,18 +314,19 @@ export function buildBathhouseScene(scene) {
     return curY >= FLOOR2_Y * 0.5 ? FLOOR2_Y : 0;
   };
 
-  const woodFloorBump = createPixelTexture('woodFloorBump', 64, 64, (ctx, w, h) => {
+  const woodFloorBump = createPixelTexture('woodFloorBump', 192, 192, (ctx, w, h) => {
     ctx.fillStyle = '#c8c8c8';
     ctx.fillRect(0, 0, w, h);
-    for (let row = 0; row < 4; row++) {
-      const y = row * 16;
+    const rowH = 32;
+    for (let row = 0; row < 6; row++) {
+      const y = row * rowH;
       ctx.fillStyle = '#e0e0e0';
-      ctx.fillRect(0, y + 1, w, 13);
+      ctx.fillRect(0, y + 2, w, rowH - 4);
       ctx.fillStyle = '#181818';
-      ctx.fillRect(0, y + 15, w, 1);
-      ctx.fillRect((row * 19 + 11) % w, y, 1, 15);
+      ctx.fillRect(0, y + rowH - 2, w, 2);
+      ctx.fillRect((row * 53 + 29) % w, y, 2, rowH - 2);
     }
-  }, 11, 12, false);
+  }, 8, 9, false);
 
   // --- 100% ALL-WARM SOFT ATMOSPHERIC LIGHTING RIG ---
   scene.background = new THREE.Color(0x16142e);
@@ -777,6 +823,7 @@ export function buildBathhouseScene(scene) {
     scene.add(g);
 
     g.add(buildDetailedHinokiTub(w, d, isCold, isLuxury));
+    g.add(createContactShadow(w + 0.75, d + 0.75, 0.48));
 
     const style = HERB_STYLES[isCold ? 'cold' : initialHerb];
     const waterMat = new THREE.MeshStandardMaterial({
@@ -893,6 +940,7 @@ export function buildBathhouseScene(scene) {
   receptionGroup.position.set(4.8, 0, -8.2);
   scene.add(receptionGroup);
   receptionGroup.add(buildDetailedCounter(2.55, 1.12, 0.96));
+  receptionGroup.add(createContactShadow(3.15, 1.72, 0.45));
 
   // Invisible tabletop raycast surface so Daruma/Maneki-Neko can be placed right on the desk!
   const receptionTop = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.04, 1.12), new THREE.MeshBasicMaterial({ visible: false }));
@@ -936,6 +984,7 @@ export function buildBathhouseScene(scene) {
   const serviceCounter = buildDetailedCounter(5.85, 1.48, 0.96);
   serviceCounter.rotation.y = Math.PI / 2;
   serviceGroup.add(serviceCounter);
+  serviceGroup.add(createContactShadow(2.1, 6.4, 0.45));
   addCollider(6.9, 9.0, -0.25, 5.85);
 
   const cabinet = buildDetailedApothecaryCabinet();
@@ -1026,25 +1075,31 @@ export function buildBathhouseScene(scene) {
   }, true);
   addPickupStation(0.62, 'towel', '拿取「热毛巾」', (sg) => {
     const tg = new VoxelGrid();
-    for (let layer = 0; layer < 4; layer++) tg.box(-4, layer * 2, -3, 4, layer * 2 + 1, 3, layer % 2 ? 0xf5efe6 : 0xffffff);
-    sg.add(tg.compile({ voxelSize: 0.068, roughness: 0.9 }));
+    for (let layer = 0; layer < 4; layer++) {
+      tg.roundBox(-8, layer * 3, -6, 8, layer * 3 + 2, 6, layer % 2 ? 0xf5efe6 : 0xffffff);
+    }
+    sg.add(tg.compile({ voxelSize: 0.034, roughness: 0.9 }));
   });
   addPickupStation(1.34, 'milk', '拿取「冰牛奶」', (sg) => {
-    sg.add(createBox(0.62, 0.06, 0.62, 0x78441f, 0, 0.03, 0));
-    for (const [mx, mz] of [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.14], [0.15, 0.14]]) {
-      sg.add(createBox(0.17, 0.34, 0.17, 0xf2f7ff, mx, 0.22, mz));
-      sg.add(createBox(0.11, 0.1, 0.11, 0xd8e8ff, mx, 0.42, mz));
-      sg.add(createBox(0.13, 0.07, 0.13, 0xe6353b, mx, 0.5, mz));
+    const mg = new VoxelGrid();
+    mg.roundBox(-9, 0, -9, 9, 1, 9, 0x78441f);
+    for (const [mx, mz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) {
+      mg.cylinder(mx, 2, 11, mz, 2.4, 2.4, 0xf5f9ff);
+      mg.cylinder(mx, 12, 14, mz, 1.5, 1.5, 0xd8e8ff);
+      mg.cylinder(mx, 15, 16, mz, 1.8, 1.8, 0xe6353b);
     }
+    sg.add(mg.compile({ voxelSize: 0.032, roughness: 0.35 }));
   });
   addPickupStation(2.04, 'dango', '拿取「三色团子」', (sg) => {
-    sg.add(createBox(0.64, 0.06, 0.64, 0x78441f, 0, 0.03, 0));
-    for (const sz of [-0.15, 0.15]) {
-      sg.add(createBox(0.54, 0.04, 0.04, 0xc79252, 0, 0.13, sz));
-      sg.add(createBox(0.15, 0.15, 0.15, 0xff85b3, -0.15, 0.14, sz));
-      sg.add(createBox(0.15, 0.15, 0.15, 0xfff8e7, 0, 0.14, sz));
-      sg.add(createBox(0.15, 0.15, 0.15, 0x78c94b, 0.15, 0.14, sz));
+    const dg = new VoxelGrid();
+    dg.roundBox(-9, 0, -9, 9, 1, 9, 0x78441f);
+    for (const sz of [-4, 4]) {
+      dg.box(-8, 4, sz, 8, 4, sz, 0xc79252);
+      dg.ellipsoid(-5, 4, sz, 2.4, 2.3, 2.4, 0xff85b3);
+      dg.ellipsoid(0, 4, sz, 2.4, 2.3, 2.4, 0xfff8e7);
+      dg.ellipsoid(5, 4, sz, 2.4, 2.3, 2.4, 0x78c94b);
     }
+    sg.add(dg.compile({ voxelSize: 0.032, roughness: 0.55 }));
   });
   addPickupStation(2.68, 'matcha', '按住精准现沏「热抹茶」', (sg) => {
     const matchaSet = buildDetailedMatchaAndLantern(); matchaSet.rotation.y = Math.PI / 2; sg.add(matchaSet);
@@ -1055,6 +1110,7 @@ export function buildBathhouseScene(scene) {
   boilerGroup.position.set(7.7, 0, -3.2);
   scene.add(boilerGroup);
   boilerGroup.add(buildVoxelBoilerFurnace());
+  boilerGroup.add(createContactShadow(2.9, 3.1, 0.50));
 
   for (let i = 0; i < 7; i++) {
     const fc = createBox(
@@ -1647,6 +1703,7 @@ export function buildBathhouseScene(scene) {
     (isCustom ? scene : secondFloorGroup).add(g);
 
     g.add(buildIzakayaDiningTable(isVip));
+    g.add(createContactShadow(isVip ? 3.2 : 2.8, isVip ? 2.3 : 2.0, 0.44));
 
     const dishHolder = new THREE.Group();
     dishHolder.position.set(0.05, 0.78, 0.05);

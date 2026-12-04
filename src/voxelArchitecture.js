@@ -50,108 +50,99 @@ export function createSoftGlowHalo(scale = 2.6, opacity = 0.55, tint = 0xffa644)
  */
 export function buildDetailedVermilionPillar(heightMeters = 6.2, isThick = true) {
   const g = new VoxelGrid();
-  const vs = 0.095;
+  const vs = 0.056;
   const totalV = Math.round(heightMeters / vs);
-  const r = isThick ? 3 : 2;
+  const r = isThick ? 5 : 4;
   const red = 0xc22f1a;
-  const redDark = 0x9c2212;
+  const redDark = 0x992011;
   const darkWood = 0x452210;
-  const cedar = 0x6b381b;
+  const cedar = 0x6e391b;
   const stone = 0x736962;
-  const stoneLight = 0x8c8179;
-  const gold = 0xd99b2e;
+  const stoneLight = 0x8f847c;
+  const gold = 0xe3a432;
 
-  // Carved stepped stone plinth base (柱础)
-  g.box(-r - 1, 0, -r - 1, r + 1, 1, r + 1, stone);
-  g.box(-r, 2, -r, r, 2, r, stoneLight);
-  // Decorative dark wood & brass collar band near bottom
-  g.box(-r, 3, -r, r, 4, r, darkWood);
+  // Finely stepped octagonal stone plinth base (柱础)
+  g.roundBox(-r - 2, 0, -r - 2, r + 2, 2, r + 2, stone);
+  g.roundBox(-r - 1, 3, -r - 1, r + 1, 4, r + 1, stoneLight);
+  // Decorative dark wood & gleaming brass collar band near bottom
+  g.roundBox(-r - 1, 5, -r - 1, r + 1, 7, r + 1, darkWood);
   for (const sx of [-r, r]) {
     for (const sz of [-r, r]) {
-      g.set(sx, 3, sz, gold);
+      g.set(sx, 6, sz, gold);
     }
   }
+  g.roundBox(-r, 8, -r, r, 8, r, gold);
 
-  // Main lacquered vermilion shaft with slightly chamfered vertical corners!
-  for (let y = 5; y <= totalV; y++) {
-    g.box(-r, y, -r, r, y, r, red);
-    // Chamfered subtle corner groove for octagonal/crafted timber silhouette
-    for (const sx of [-r, r]) {
-      for (const sz of [-r, r]) {
-        g.set(sx, y, sz, y % 9 === 0 ? redDark : null);
-      }
-    }
+  // Smooth chamfered octagonal lacquered vermilion shaft!
+  for (let y = 9; y <= totalV; y++) {
+    g.roundBox(-r, y, -r, r, y, r, y % 18 === 0 ? redDark : red);
   }
 
-  // Mid-height dark cedar belt & stepped DouGong corbel brackets (斗拱) supporting mezzanine gallery!
+  // Mid-height dark cedar belt & intricate stepped DouGong corbel brackets (斗拱)!
   const galleryY = Math.round(3.75 / vs);
-  g.box(-r - 1, galleryY - 3, -r - 1, r + 1, galleryY - 2, r + 1, darkWood);
-  // Stepped bracket arms flaring outward in X and Z
-  g.box(-r - 2, galleryY - 1, -1, r + 2, galleryY, 1, cedar);
-  g.box(-1, galleryY - 1, -r - 2, 1, galleryY, r + 2, cedar);
-  g.box(-r - 3, galleryY + 1, -2, r + 3, galleryY + 2, 2, darkWood);
-  g.box(-2, galleryY + 1, -r - 3, 2, galleryY + 2, r + 3, darkWood);
-  // Subtle gold trim studs on corbel tips
-  g.set(-r - 3, galleryY + 1, 0, gold);
-  g.set(r + 3, galleryY + 1, 0, gold);
-  g.set(0, galleryY + 1, -r - 3, gold);
-  g.set(0, galleryY + 1, r + 3, gold);
+  g.roundBox(-r - 2, galleryY - 4, -r - 2, r + 2, galleryY - 3, r + 2, darkWood);
+  g.box(-r - 4, galleryY - 2, -2, r + 4, galleryY, 2, cedar);
+  g.box(-2, galleryY - 2, -r - 4, 2, galleryY, r + 4, cedar);
+  g.box(-r - 6, galleryY + 1, -3, r + 6, galleryY + 3, 3, darkWood);
+  g.box(-3, galleryY + 1, -r - 6, 3, galleryY + 3, r + 6, darkWood);
+  // Gold trim studs on corbel tips
+  for (const [gx, gz] of [[-r - 6, 0], [r + 6, 0], [0, -r - 6], [0, r + 6]]) {
+    g.box(gx, galleryY + 1, gz, gx, galleryY + 2, gz, gold);
+  }
 
   // Upper ceiling bracket crown
-  g.box(-r - 2, totalV - 2, -r - 2, r + 2, totalV, r + 2, darkWood);
+  g.roundBox(-r - 3, totalV - 4, -r - 3, r + 3, totalV, r + 3, darkWood);
 
   return g.compile({
     voxelSize: vs,
-    roughness: 0.62,
-    jitter: 0.035,
+    roughness: 0.58,
+    jitter: 0.028,
   });
 }
 
 /**
- * Genuine 3D Recessed Shoji Lattice Wall Panel (立体木格障子墙 + 下层竖条护墙板)
- * — real protruding cedar mullions over warm glowing rice paper, zero flat painted box look!
+ * Genuine 3D Fine-Voxel Recessed Shoji Lattice Wall Panel (精致立体木格障子墙 + 细腻护墙板)
  */
 export function buildDetailedShojiWall(widthMeters = 4.4, heightMeters = 3.85) {
   const g = new VoxelGrid();
-  const vs = 0.095;
-  const wV = Math.max(12, Math.round(widthMeters / vs));
+  const vs = 0.062;
+  const wV = Math.max(18, Math.round(widthMeters / vs));
   const hV = Math.round(heightMeters / vs);
   const halfW = Math.floor(wV / 2);
 
-  const darkWood = 0x4a2512;
-  const cedar = 0x6e3a1c;
-  const warmTimber = 0x854822;
+  const darkWood = 0x472310;
+  const cedar = 0x6b381b;
+  const warmTimber = 0x854924;
   const paperWarm = 0xffcf7a;
-  const paperCore = 0xffe2a3;
-  const wainscotH = 12;
+  const paperCore = 0xffe4a8;
+  const wainscotH = 19;
 
-  // Lower wainscoted wooden wall with vertical carved plank grooves!
+  // Lower wainscoted wooden wall with crisp vertical carved plank flutes!
   for (let x = -halfW; x <= halfW; x++) {
-    const isGroove = Math.abs(x) % 3 === 0;
+    const isGroove = Math.abs(x) % 4 === 0;
     for (let y = 0; y <= wainscotH; y++) {
       g.set(x, y, 0, isGroove ? darkWood : cedar);
       g.set(x, y, 1, isGroove ? darkWood : warmTimber);
       g.set(x, y, -1, cedar);
     }
   }
-  // Baseboard plinth & waist sill rail protruding in 3D
-  g.box(-halfW, 0, -1, halfW, 1, 2, darkWood);
-  g.box(-halfW, wainscotH, -1, halfW, wainscotH + 1, 2, darkWood);
+  // Stepped baseboard plinth & beveled waist sill rail protruding in 3D
+  g.box(-halfW, 0, -1, halfW, 2, 2, darkWood);
+  g.box(-halfW, wainscotH - 1, -1, halfW, wainscotH + 1, 2, darkWood);
 
-  // Upper 3D Shoji Lattice Window (y = wainscotH+2 .. hV-3)
-  const winTop = hV - 3;
+  // Upper 3D Fine Shoji Lattice Window (y = wainscotH+2 .. hV-4)
+  const winTop = hV - 4;
   for (let x = -halfW; x <= halfW; x++) {
     for (let y = wainscotH + 2; y <= winTop; y++) {
-      // Recessed warm glowing paper pane at z = 0
       const distCenter = Math.abs(y - (wainscotH + winTop) * 0.5) / ((winTop - wainscotH) * 0.5);
-      g.set(x, y, 0, distCenter < 0.55 ? paperCore : paperWarm, true);
+      g.set(x, y, 0, distCenter < 0.58 ? paperCore : paperWarm, true);
     }
   }
 
-  // Real 3D protruding horizontal & vertical wooden kumiko lattice bars!
+  // Ultra-crisp slender 3D protruding cedar kumiko lattice bars!
   for (let x = -halfW; x <= halfW; x++) {
-    const isMainPost = x === -halfW || x === halfW || Math.abs(x) % 12 === 0;
-    const isSubBar = Math.abs(x) % 4 === 0;
+    const isMainPost = x === -halfW || x === halfW || Math.abs(x) % 18 === 0;
+    const isSubBar = Math.abs(x) % 6 === 0;
     if (isMainPost || isSubBar) {
       const col = isMainPost ? darkWood : cedar;
       for (let y = wainscotH + 2; y <= winTop; y++) {
@@ -162,8 +153,8 @@ export function buildDetailedShojiWall(widthMeters = 4.4, heightMeters = 3.85) {
     }
   }
   for (let y = wainscotH + 2; y <= winTop; y++) {
-    const isMajor = y === wainscotH + 2 || y === winTop || (y - wainscotH) % 9 === 0;
-    const isMinor = (y - wainscotH) % 3 === 0;
+    const isMajor = y === wainscotH + 2 || y === winTop || (y - wainscotH) % 12 === 0;
+    const isMinor = (y - wainscotH) % 4 === 0;
     if (isMajor || isMinor) {
       const col = isMajor ? darkWood : cedar;
       for (let x = -halfW; x <= halfW; x++) {
@@ -173,14 +164,14 @@ export function buildDetailedShojiWall(widthMeters = 4.4, heightMeters = 3.85) {
     }
   }
 
-  // Heavy top transom beam (过梁) with decorative ranma vents!
+  // Heavy top transom beam (过梁)
   g.box(-halfW, winTop + 1, -1, halfW, hV, 2, darkWood);
 
   return g.compile({
     voxelSize: vs,
-    roughness: 0.74,
-    emissiveBoost: 1.22,
-    jitter: 0.03,
+    roughness: 0.72,
+    emissiveBoost: 1.15,
+    jitter: 0.022,
   });
 }
 
@@ -270,98 +261,98 @@ export function buildDetailedBalcony(lengthMeters = 13.6) {
  */
 export function buildDetailedHinokiTub(wMeters = 3.3, dMeters = 2.7, isCold = false, isLuxury = false) {
   const g = new VoxelGrid();
-  const vs = 0.085;
+  const vs = 0.052; // ~1.7x finer delicate cedar staves & chamfered rim!
   const hw = Math.round(wMeters / vs / 2);
   const hd = Math.round(dMeters / vs / 2);
-  const rimH = 8; // ~0.68m
+  const rimH = 13; // ~0.68m
 
-  const stave1 = isLuxury ? 0xa3321f : isCold ? 0x996942 : 0xbd793d;
-  const stave2 = isLuxury ? 0x8a2616 : isCold ? 0x875a36 : 0xa86832;
-  const stave3 = isLuxury ? 0xb83c25 : isCold ? 0xa6744b : 0xc98547;
+  const stave1 = isLuxury ? 0xa3321f : isCold ? 0x996942 : 0xc47e40;
+  const stave2 = isLuxury ? 0x8a2616 : isCold ? 0x875a36 : 0xb06e35;
+  const stave3 = isLuxury ? 0xb83c25 : isCold ? 0xa6744b : 0xd18c4d;
   const seam = isLuxury ? 0x4f180e : 0x5c3315;
-  const cap = isLuxury ? 0xd99e26 : 0x7a421c;
-  const capLight = isLuxury ? 0xf2c144 : 0xd69654;
+  const cap = isLuxury ? 0xd99e26 : 0x7d451e;
+  const capLight = isLuxury ? 0xf5c84c : 0xdba060;
   const stone = 0x6b6763;
-  const stoneLight = 0x85807b;
-  const bamboo = 0x628f3d;
-  const bambooDark = 0x486e2b;
+  const stoneLight = 0x8a847e;
+  const bamboo = 0x62943d;
+  const bambooDark = 0x426b26;
   const innerFloor = isCold ? 0x265e66 : isLuxury ? 0x592616 : 0x613a1c;
 
-  const pickStave = (idx) => (idx % 4 === 0 ? seam : idx % 3 === 0 ? stave3 : idx % 2 === 0 ? stave1 : stave2);
+  const pickStave = (idx) => (idx % 5 === 0 ? seam : idx % 3 === 0 ? stave3 : idx % 2 === 0 ? stave1 : stave2);
 
-  // Recessed inner tub floor
-  g.box(-hw + 2, 0, -hd + 2, hw - 2, 1, hd - 2, innerFloor);
+  g.box(-hw + 3, 0, -hd + 3, hw - 3, 2, hd - 3, innerFloor);
 
-  // Front & back vertical stave walls
-  for (let x = -hw; x <= hw; x++) {
+  for (let x = -hw + 1; x <= hw - 1; x++) {
     const col = pickStave(Math.abs(x));
     for (let y = 0; y < rimH; y++) {
-      g.box(x, y, hd - 2, x, y, hd, col);
-      g.box(x, y, -hd, x, y, -hd + 2, col);
+      g.box(x, y, hd - 3, x, y, hd, col);
+      g.box(x, y, -hd, x, y, -hd + 3, col);
     }
-    g.box(x, rimH, hd - 3, x, rimH, hd + 1, Math.abs(x) % 6 === 0 ? cap : capLight);
-    g.box(x, rimH, -hd - 1, x, rimH, -hd + 3, Math.abs(x) % 6 === 0 ? cap : capLight);
+    const rCol = Math.abs(x) % 8 === 0 ? cap : capLight;
+    g.box(x, rimH, hd - 4, x, rimH + 1, hd + 1, rCol);
+    g.box(x, rimH, -hd - 1, x, rimH + 1, -hd + 4, rCol);
   }
 
-  // Left & right vertical stave walls
-  for (let z = -hd; z <= hd; z++) {
+  for (let z = -hd + 1; z <= hd - 1; z++) {
     const col = pickStave(Math.abs(z));
     for (let y = 0; y < rimH; y++) {
-      g.box(-hw, y, z, -hw + 2, y, z, col);
-      g.box(hw - 2, y, z, hw, y, z, col);
+      g.box(-hw, y, z, -hw + 3, y, z, col);
+      g.box(hw - 3, y, z, hw, y, z, col);
     }
-    g.box(-hw - 1, rimH, z, -hw + 3, rimH, z, Math.abs(z) % 6 === 0 ? cap : capLight);
-    g.box(hw - 3, rimH, z, hw + 1, rimH, z, Math.abs(z) % 6 === 0 ? cap : capLight);
+    const rCol = Math.abs(z) % 8 === 0 ? cap : capLight;
+    g.box(-hw - 1, rimH, z, -hw + 4, rimH + 1, z, rCol);
+    g.box(hw - 4, rimH, z, hw + 1, rimH + 1, z, rCol);
   }
 
-  // Stepped corner timber posts & binding bands
   for (const cx of [-hw, hw]) {
     for (const cz of [-hd, hd]) {
-      g.box(cx - 1, 0, cz - 1, cx + 1, rimH + 1, cz + 1, cap);
-      if (isLuxury) g.set(cx, rimH + 2, cz, 0xffe066, true);
+      g.roundBox(cx - 2, 0, cz - 2, cx + 2, rimH + 2, cz + 2, cap);
+      if (isLuxury) g.box(cx - 1, rimH + 3, cz - 1, cx + 1, rimH + 3, cz + 1, 0xffe066, true);
     }
   }
-  const hoopCol = isLuxury ? 0xe0a528 : seam;
-  g.box(-hw - 1, 3, hd + 1, hw + 1, 3, hd + 1, hoopCol);
-  g.box(-hw - 1, 3, -hd - 1, hw + 1, 3, -hd - 1, hoopCol);
-  g.box(-hw - 1, 3, -hd - 1, -hw - 1, 3, hd + 1, hoopCol);
-  g.box(hw + 1, 3, -hd - 1, hw + 1, 3, hd + 1, hoopCol);
+  const hoopCol = isLuxury ? 0xe6ac2e : seam;
+  for (const hy of [3, 9]) {
+    g.box(-hw - 1, hy, hd + 1, hw + 1, hy, hd + 1, hoopCol);
+    g.box(-hw - 1, hy, -hd - 1, hw + 1, hy, -hd - 1, hoopCol);
+    g.box(-hw - 1, hy, -hd - 1, -hw - 1, hy, hd + 1, hoopCol);
+    g.box(hw + 1, hy, -hd - 1, hw + 1, hy, hd + 1, hoopCol);
+  }
 
-  // Traditional Bamboo Hot-Spring Water Spout mounted on natural stacked river stones!
-  g.box(-4, 0, -hd - 2, 4, 8, -hd + 1, stone);
-  g.box(-3, 9, -hd - 1, 3, 11, -hd + 1, stoneLight);
-  g.box(-2, 12, -hd - 1, 2, 13, -hd, stone);
-  g.box(-1, 10, -hd + 1, 1, 11, -hd + 7, bamboo);
-  g.box(-1, 10, -hd + 4, 1, 11, -hd + 4, bambooDark);
-  const waterCol = isCold ? 0x62ede4 : 0xffdf78;
-  g.box(0, 6, -hd + 7, 0, 10, -hd + 7, waterCol, true);
+  // Detailed Natural River-Stone Stack + Multi-Jointed Bamboo Hot-Spring Spout + Warm Wax Candle!
+  g.ellipsoid(0, 6, -hd - 1, 6.2, 7.2, 4.2, stone);
+  g.ellipsoid(-2, 14, -hd - 1, 4.5, 4.2, 3.2, stoneLight);
+  g.ellipsoid(2, 17, -hd - 1, 3.2, 3.0, 2.5, stone);
+  g.box(-1, 15, -hd + 1, 1, 17, -hd + 11, bamboo);
+  g.box(-1, 15, -hd + 5, 1, 17, -hd + 5, bambooDark);
+  g.box(-1, 15, -hd + 9, 1, 17, -hd + 9, bambooDark);
+  const waterCol = isCold ? 0x62ede4 : 0xffe382;
+  g.box(0, 9, -hd + 11, 0, 15, -hd + 11, waterCol, true);
+  g.set(0, 10, -hd + 12, 0xffffff, true);
+  // Cute ivory wax candle perched on corner rim!
+  g.box(-hw, rimH + 3, -hd + 5, -hw + 1, rimH + 6, -hd + 6, 0xfff4de);
+  g.set(-hw, rimH + 7, -hd + 5, 0xffd24d, true);
 
   return g.compile({
     voxelSize: vs,
-    roughness: 0.64,
+    roughness: 0.62,
     emissiveBoost: 1.25,
-    jitter: 0.035,
+    jitter: 0.028,
   });
 }
 
-/**
- * Cute wooden bathhouse stool + pouring bucket prop set placed beside tubs (1:1 concept_01!).
- */
 export function buildBathDeckProps() {
   const g = new VoxelGrid();
-  const wood = 0xbe7a3c;
+  const wood = 0xc47e3c;
   const dark = 0x734019;
   const hoop = 0x4f2a10;
-  // Wooden bath bucket
-  g.box(-2, 0, -2, 2, 4, 2, wood);
-  g.clearBox(-1, 2, -1, 1, 4, 1);
-  g.box(-2, 1, -2, 2, 1, 2, hoop);
-  g.box(-2, 3, -2, 2, 3, 2, hoop);
-  // Little wooden bath stool beside it
-  g.box(5, 0, -2, 6, 3, 2, dark);
-  g.box(10, 0, -2, 11, 3, 2, dark);
-  g.box(4, 3, -3, 12, 4, 3, wood);
-  return g.compile({ voxelSize: 0.068, roughness: 0.68 });
+  g.cylinder(-3, 0, 7, 0, 3.6, 3.6, wood);
+  g.clearBox(-5, 3, -2, -1, 7, 2);
+  g.cylinder(-3, 2, 2, 0, 3.8, 3.8, hoop);
+  g.cylinder(-3, 5, 5, 0, 3.8, 3.8, hoop);
+  g.box(6, 0, -4, 8, 5, 4, dark);
+  g.box(15, 0, -4, 17, 5, 4, dark);
+  g.roundBox(5, 5, -5, 18, 7, 5, wood);
+  return g.compile({ voxelSize: 0.040, roughness: 0.65 });
 }
 
 /**
@@ -394,57 +385,52 @@ export function buildForegroundRailing() {
 export function buildDetailedBridge(startZ = -10.8) {
   const group = new THREE.Group();
   const g = new VoxelGrid();
-  const vs = 0.125;
+  const vs = 0.078; // Much finer arched crimson bridge planks & railings!
 
   const plank1 = 0x874822;
   const plank2 = 0x753c1b;
   const red = 0xc42e1a;
-  const redBright = 0xd93a22;
+  const redBright = 0xdb3d24;
   const darkWood = 0x42200e;
-  const gold = 0xe8ad38;
+  const gold = 0xebaf38;
   const stone = 0x857d75;
   const paper = 0xffe49e;
 
-  const totalZ = 108; // ~13.5m long
-  const halfW = 17;   // ~4.25m wide
+  const totalZ = 172; // ~13.4m long
+  const halfW = 27;   // ~4.2m wide
 
   for (let zi = 0; zi <= totalZ; zi++) {
     const t = zi / totalZ;
-    const archY = Math.round(Math.sin(t * Math.PI) * 5.5);
+    const archY = Math.round(Math.sin(t * Math.PI) * 9.0);
     const z = -zi;
 
-    // Cambered deck planks with subtle plank-to-plank variation & side fascia beams
-    const pCol = zi % 3 === 0 ? plank2 : plank1;
+    const pCol = zi % 5 === 0 ? plank2 : plank1;
     g.box(-halfW + 1, archY - 1, z, halfW - 1, archY, z, pCol);
-    g.box(-halfW, archY - 2, z, -halfW, archY + 1, z, red);
-    g.box(halfW, archY - 2, z, halfW, archY + 1, z, red);
+    g.box(-halfW, archY - 3, z, -halfW, archY + 1, z, red);
+    g.box(halfW, archY - 3, z, halfW, archY + 1, z, red);
 
-    // Upper & lower vermilion railings
-    g.box(-halfW, archY + 7, z, -halfW, archY + 8, z, redBright);
-    g.box(halfW, archY + 7, z, halfW, archY + 8, z, redBright);
-    g.box(-halfW, archY + 4, z, -halfW, archY + 4, z, red);
-    g.box(halfW, archY + 4, z, halfW, archY + 4, z, red);
+    g.box(-halfW, archY + 11, z, -halfW, archY + 12, z, redBright);
+    g.box(halfW, archY + 11, z, halfW, archY + 12, z, redBright);
+    g.box(-halfW, archY + 6, z, -halfW, archY + 6, z, red);
+    g.box(halfW, archY + 6, z, halfW, archY + 6, z, red);
 
-    // Decorative lattice balusters every 4 steps
-    if (zi % 4 === 0) {
-      g.box(-halfW, archY + 1, z, -halfW, archY + 7, z, red);
-      g.box(halfW, archY + 1, z, halfW, archY + 7, z, red);
+    if (zi % 6 === 0) {
+      g.box(-halfW, archY + 1, z, -halfW, archY + 11, z, red);
+      g.box(halfW, archY + 1, z, halfW, archY + 11, z, red);
     }
 
-    // Major bridge posts with brass Giboshi finial caps every 12 steps
-    if (zi % 12 === 0) {
+    if (zi % 20 === 0) {
       for (const sx of [-halfW, halfW]) {
-        g.box(sx - 1, archY, z - 1, sx + 1, archY + 9, z + 1, red);
-        g.box(sx - 1, archY + 10, z - 1, sx + 1, archY + 10, z + 1, gold);
-        g.set(sx, archY + 11, z, gold);
+        g.box(sx - 1, archY, z - 1, sx + 1, archY + 14, z + 1, red);
+        g.box(sx - 1, archY + 15, z - 1, sx + 1, archY + 16, z + 1, gold);
+        g.set(sx, archY + 17, z, gold);
       }
-      // Sculpted glowing wooden bridge lanterns on stone bases every 24 steps (1:1 concept_02!)
-      if (zi % 24 === 0 && zi > 0 && zi < totalZ) {
+      if (zi % 40 === 0 && zi > 0 && zi < totalZ - 10) {
         for (const sx of [-halfW, halfW]) {
-          g.box(sx - 1, archY + 1, z - 1, sx + 1, archY + 4, z + 1, stone);
-          g.box(sx - 1, archY + 10, z - 1, sx + 1, archY + 13, z + 1, paper, true);
-          g.box(sx - 2, archY + 14, z - 2, sx + 2, archY + 14, z + 2, darkWood);
-          g.box(sx - 1, archY + 15, z - 1, sx + 1, archY + 15, z + 1, darkWood);
+          g.box(sx - 2, archY + 1, z - 2, sx + 2, archY + 6, z + 2, stone);
+          g.box(sx - 2, archY + 16, z - 2, sx + 2, archY + 21, z + 2, paper, true);
+          g.box(sx - 3, archY + 22, z - 3, sx + 3, archY + 22, z + 3, darkWood);
+          g.box(sx - 1, archY + 23, z - 1, sx + 1, archY + 24, z + 1, darkWood);
         }
       }
     }
@@ -455,17 +441,16 @@ export function buildDetailedBridge(startZ = -10.8) {
     centerX: true,
     centerZ: false,
     minYToZero: false,
-    roughness: 0.66,
-    emissiveBoost: 1.55,
-    jitter: 0.03,
+    roughness: 0.64,
+    emissiveBoost: 1.5,
+    jitter: 0.025,
   });
   mesh.position.set(0, -0.05, startZ);
   group.add(mesh);
 
-  // Add soft warm radiating glow halos on the bridge lanterns!
-  for (const zi of [24, 48, 72, 96]) {
+  for (const zi of [40, 80, 120, 160]) {
     const t = zi / totalZ;
-    const ay = Math.sin(t * Math.PI) * 5.5 * vs + 11.5 * vs;
+    const ay = Math.sin(t * Math.PI) * 9.0 * vs + 18.5 * vs;
     const az = startZ - zi * vs;
     for (const sx of [-halfW * vs, halfW * vs]) {
       const halo = createSoftGlowHalo(1.9, 0.42, 0xff9b38);
@@ -483,131 +468,107 @@ export function buildDetailedBridge(startZ = -10.8) {
  */
 export function buildDetailedCounter(widthMeters = 2.4, depthMeters = 1.0, heightMeters = 0.96) {
   const g = new VoxelGrid();
-  const vs = 0.075;
+  const vs = 0.048; // ~1.6x finer slatted kumiko cabinetry & beveled slab top!
   const hw = Math.round(widthMeters / vs / 2);
   const hd = Math.round(depthMeters / vs / 2);
   const hV = Math.round(heightMeters / vs);
 
   const dark = 0x452210;
   const cedar = 0x6e3a1c;
-  const warmWood = 0x8f4f26;
-  const topWood = 0xb87239;
-  const topLight = 0xc98245;
+  const warmWood = 0x915228;
+  const topWood = 0xba753a;
+  const topLight = 0xcf8748;
 
-  // Recessed dark plinth kickplate
-  g.box(-hw + 1, 0, -hd + 1, hw - 1, 1, hd - 1, dark);
-  // Core cabinet body
-  g.box(-hw + 1, 2, -hd + 1, hw - 1, hV - 2, hd - 1, cedar);
-  // Slatted vertical Japanese kumiko ribs along front & back panels!
+  g.box(-hw + 1, 0, -hd + 1, hw - 1, 2, hd - 1, dark);
+  g.box(-hw + 1, 3, -hd + 1, hw - 1, hV - 3, hd - 1, cedar);
   for (let x = -hw + 1; x <= hw - 1; x++) {
-    const isRib = Math.abs(x) % 3 === 0;
-    for (let y = 2; y <= hV - 2; y++) {
+    const isRib = Math.abs(x) % 4 === 0;
+    for (let y = 3; y <= hV - 3; y++) {
       g.set(x, y, hd, isRib ? dark : warmWood);
       g.set(x, y, -hd, isRib ? dark : warmWood);
     }
   }
   for (let z = -hd + 1; z <= hd - 1; z++) {
-    const isRib = Math.abs(z) % 3 === 0;
-    for (let y = 2; y <= hV - 2; y++) {
+    const isRib = Math.abs(z) % 4 === 0;
+    for (let y = 3; y <= hV - 3; y++) {
       g.set(-hw, y, z, isRib ? dark : warmWood);
       g.set(hw, y, z, isRib ? dark : warmWood);
     }
   }
-  // Framing horizontal rails & corner posts
-  g.box(-hw, 2, -hd, hw, 2, hd, dark);
-  g.box(-hw, hV - 2, -hd, hw, hV - 2, hd, dark);
+  g.box(-hw, 3, -hd, hw, 4, hd, dark);
+  g.box(-hw, hV - 3, -hd, hw, hV - 2, hd, dark);
   for (const cx of [-hw, hw]) {
     for (const cz of [-hd, hd]) {
-      g.box(cx, 0, cz, cx, hV - 1, cz, dark);
+      g.box(cx, 0, cz, cx, hV - 2, cz, dark);
     }
   }
-  // Thick overhanging hinoki slab countertop with subtle plank lines
   for (let x = -hw - 1; x <= hw + 1; x++) {
-    g.box(x, hV - 1, -hd - 1, x, hV, hd + 1, Math.abs(x) % 5 === 0 ? topWood : topLight);
+    g.box(x, hV - 1, -hd - 1, x, hV, hd + 1, Math.abs(x) % 7 === 0 ? topWood : topLight);
   }
 
-  return g.compile({ voxelSize: vs, roughness: 0.64, jitter: 0.03 });
+  return g.compile({ voxelSize: vs, roughness: 0.62, jitter: 0.025 });
 }
 
-/**
- * Detailed Back-Wall Apothecary Herb Cabinet with carved cubbies, ceramic jars & tea tins (1:1 concept_03!).
- */
 export function buildDetailedApothecaryCabinet() {
   const g = new VoxelGrid();
-  const vs = 0.078;
+  const vs = 0.048;
   const dark = 0x452210;
   const cedar = 0x6e3a1c;
-  const jarColors = [0xd6c3a5, 0x73a85b, 0xc77442, 0x9c826b, 0x5c7d48];
+  const jarColors = [0xd6c3a5, 0x73a85b, 0xc77442, 0x9c826b, 0x5c7d48, 0xe0aa58];
 
-  // Outer carved frame & shelves (facing -X into the hall)
-  g.box(0, 0, -28, 4, 42, 28, dark);
-  // Carve 3 deep display shelves
-  for (const [y0, y1] of [[15, 22], [24, 31], [33, 40]]) {
-    g.clearBox(0, y0, -26, 3, y1, 26);
-    // Vertical dividers creating cozy cubbies
-    for (let z = -18; z <= 18; z += 12) {
-      g.box(0, y0, z, 3, y1, z, cedar);
+  g.box(0, 0, -45, 6, 68, 45, dark);
+  for (const [y0, y1] of [[24, 35], [38, 49], [52, 64]]) {
+    g.clearBox(0, y0, -42, 4, y1, 42);
+    for (let z = -28; z <= 28; z += 18) {
+      g.box(0, y0, z, 4, y1, z + 1, cedar);
     }
-    // Stock cute voxel herbal ceramic jars & wooden lids inside every cubby!
-    for (let z = -23; z <= 23; z += 5) {
-      if (Math.abs(z) % 12 <= 1) continue;
+    for (let z = -38; z <= 38; z += 7) {
+      if (Math.abs(z % 18) <= 2) continue;
       const col = jarColors[Math.abs(z + y0) % jarColors.length];
-      g.box(1, y0, z - 1, 3, y0 + 3, z + 1, col);
-      g.box(1, y0 + 4, z - 1, 3, y0 + 4, z + 1, 0x4a2813);
+      g.roundBox(1, y0, z - 2, 4, y0 + 5, z + 2, col);
+      g.box(2, y0 + 6, z - 1, 3, y0 + 7, z + 1, 0x4a2813);
     }
   }
 
-  return g.compile({ voxelSize: vs, roughness: 0.74, jitter: 0.035 });
+  return g.compile({ voxelSize: vs, roughness: 0.72, jitter: 0.028 });
 }
 
-/**
- * Detailed 1:1 Sculpted Voxel Tea & Matcha Ceremony Set + Tabletop Lantern (concept_03!).
- */
 export function buildDetailedMatchaAndLantern() {
   const g = new VoxelGrid();
-  const vs = 0.048;
-  // Wooden serving tray
-  g.box(-7, 0, -5, 7, 1, 5, 0x6e3b1b);
-  // Dark ceramic chawan matcha bowl + vibrant green matcha foam inside
-  g.box(-5, 2, -3, 1, 5, 3, 0x3b472a);
-  g.clearBox(-4, 4, -2, 0, 5, 2);
-  g.box(-4, 4, -2, 0, 4, 2, 0x74b835, true);
-  // Bamboo chasen whisk standing next to bowl
-  g.box(3, 2, -1, 5, 7, 1, 0xd49d4e);
-  g.box(4, 2, 0, 4, 3, 0, 0x9c6a2b);
-  return g.compile({ voxelSize: vs, roughness: 0.66, emissiveBoost: 1.1 });
+  const vs = 0.030;
+  g.roundBox(-11, 0, -8, 11, 1, 8, 0x6e3b1b);
+  g.cylinder(-3, 2, 7, 0, 5.2, 5.2, 0x3b472a);
+  g.clearBox(-6, 5, -3, 0, 7, 3);
+  g.cylinder(-3, 5, 6, 0, 3.8, 3.8, 0x74bd38, true);
+  g.cylinder(-3, 6, 6, 0, 2.2, 2.2, 0xd9f7a8, true);
+  g.cylinder(6, 2, 5, 0, 1.4, 1.4, 0x9c6a2b);
+  g.cone(6, 5, 11, 0, 1.5, 2.8, 0xdba556);
+  return g.compile({ voxelSize: vs, roughness: 0.62, emissiveBoost: 1.1 });
 }
 
-/**
- * Sculpted Voxel Grand Entrance Overhead Timber Beam & Carved Eaves Frame (门口雕花红木牌坊门梁).
- */
 export function buildEntranceArchBeam() {
   const g = new VoxelGrid();
-  const vs = 0.1;
+  const vs = 0.062;
   const red = 0xc22f1a;
   const dark = 0x42200e;
   const cedar = 0x6e3a1c;
-  const gold = 0xe6a832;
+  const gold = 0xebad38;
 
-  // Massive vermilion lintel beam spanning doorway
-  g.box(-28, 3, -3, 28, 8, 3, red);
-  g.box(-29, 2, -2, 29, 2, 2, dark);
-  g.box(-29, 9, -4, 29, 10, 4, dark);
-  // Ornamental overhanging rafter tails (椽子头) across front & back eaves
-  for (let x = -24; x <= 24; x += 4) {
-    g.box(x, 0, -6, x + 1, 2, 6, cedar);
-    g.set(x, 1, -6, gold);
-    g.set(x, 1, 6, gold);
+  g.box(-45, 5, -5, 45, 13, 5, red);
+  g.box(-46, 3, -3, 46, 4, 3, dark);
+  g.box(-46, 14, -6, 46, 16, 6, dark);
+  for (let x = -40; x <= 40; x += 6) {
+    g.box(x, 0, -9, x + 2, 3, 9, cedar);
+    g.box(x, 1, -9, x + 2, 2, -9, gold);
+    g.box(x, 1, 9, x + 2, 2, 9, gold);
   }
-  // Centered ornate plaque frame above doorway
-  g.box(-7, 1, 3, 7, 9, 4, dark);
-  g.box(-6, 2, 4, 6, 8, 4, 0x2b150b);
-  g.box(-5, 3, 4, 5, 7, 4, gold, true);
-  g.box(-4, 4, 4, 4, 6, 4, 0x3a1c0d);
-  // Stylized golden emblem in center of plaque (zero garbled text)
-  g.box(-1, 4, 4, 1, 6, 4, gold, true);
+  g.box(-11, 2, 5, 11, 14, 6, dark);
+  g.box(-9, 3, 6, 9, 13, 6, 0x2b150b);
+  g.box(-8, 4, 6, 8, 12, 6, gold, true);
+  g.box(-6, 6, 6, 6, 10, 6, 0x3a1c0d);
+  g.box(-2, 6, 6, 2, 10, 6, gold, true);
 
-  return g.compile({ voxelSize: vs, roughness: 0.65, emissiveBoost: 1.25 });
+  return g.compile({ voxelSize: vs, roughness: 0.62, emissiveBoost: 1.25 });
 }
 
 /**
@@ -817,53 +778,48 @@ export function buildReceptionDeskProps() {
  */
 export function buildFineSakuraTree() {
   const g = new VoxelGrid();
-  const vs = 0.115; // 2x finer than before!
+  const vs = 0.082; // Finer micro-voxel gnarled trunk & airy lacy sakura sprays!
   const bark = 0x4d2a1b;
   const barkDark = 0x381d11;
   const barkLight = 0x633723;
   const pinks = [0xf06b9e, 0xff8ab8, 0xffa8cc, 0xffc6df, 0xffe0ee];
 
-  // Flared gnarled root base + gracefully curving multi-stepped trunk
-  g.box(-4, 0, -4, 4, 2, 4, barkDark);
-  g.box(-5, 0, -2, 5, 1, 2, bark);
-  g.box(-2, 0, -5, 2, 1, 5, bark);
-  for (let y = 2; y <= 24; y++) {
-    const leanX = Math.round(Math.sin(y * 0.14) * 2.2);
-    const leanZ = Math.round(Math.cos(y * 0.11) * 1.4);
-    const r = y < 8 ? 3 : y < 18 ? 2 : 1;
-    g.box(leanX - r, y, leanZ - r, leanX + r, y, leanZ + r, y % 4 === 0 ? barkLight : bark);
+  g.roundBox(-5, 0, -5, 5, 3, 5, barkDark);
+  g.box(-7, 0, -2, 7, 2, 2, bark);
+  g.box(-2, 0, -7, 2, 2, 7, bark);
+  for (let y = 3; y <= 34; y++) {
+    const leanX = Math.round(Math.sin(y * 0.1) * 3.0);
+    const leanZ = Math.round(Math.cos(y * 0.08) * 2.0);
+    const r = y < 11 ? 4 : y < 24 ? 3 : 2;
+    g.cylinder(leanX, y, y, leanZ, r, r, y % 5 === 0 ? barkLight : bark);
   }
 
-  // Sweeping graceful primary & secondary branches arching outward
-  const drawBranch = (x0, y0, z0, x1, y1, z1, thick = 1) => {
+  const drawBranch = (x0, y0, z0, x1, y1, z1, thick = 2) => {
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
     for (let i = 0; i <= steps; i++) {
       const t = i / Math.max(1, steps);
       const bx = Math.round(x0 + (x1 - x0) * t);
-      const by = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 2.2);
+      const by = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 3.2);
       const bz = Math.round(z0 + (z1 - z0) * t);
-      const r = t < 0.5 ? thick : Math.max(0, thick - 1);
+      const r = t < 0.45 ? thick : Math.max(1, thick - 1);
       g.box(bx - r, by - r, bz - r, bx + r, by + r, bz + r, bark);
     }
   };
-  drawBranch(1, 18, 0, -14, 27, 5, 1);
-  drawBranch(1, 20, 0, 14, 29, -4, 1);
-  drawBranch(0, 21, 0, -6, 31, -13, 1);
-  drawBranch(0, 19, 1, 9, 26, 12, 1);
-  drawBranch(0, 23, 0, 1, 35, 1, 1);
+  drawBranch(1, 25, 0, -19, 38, 7, 2);
+  drawBranch(1, 28, 0, 19, 41, -6, 2);
+  drawBranch(0, 29, 0, -8, 43, -18, 2);
+  drawBranch(0, 27, 1, 13, 37, 17, 2);
+  drawBranch(0, 32, 0, 1, 49, 1, 2);
 
-  // Delicate airy multi-layered sakura blossom clouds with drooping weeping petal fringes!
   const sprays = [
-    [-14, 29, 5, 9.5, 4.5, 8.5],
-    [-8, 32, 9, 7.5, 4.0, 7.5],
-    [14, 31, -4, 10.0, 4.8, 8.8],
-    [9, 28, 11, 8.5, 4.2, 8.0],
-    [-6, 33, -12, 9.0, 4.4, 8.5],
-    [1, 37, 1, 10.5, 5.2, 10.5],
-    [7, 35, 4, 7.5, 3.8, 7.5],
-    [-8, 35, -3, 8.0, 4.0, 7.5],
-    [15, 27, 5, 6.8, 3.6, 6.5],
-    [-15, 25, -4, 7.0, 3.6, 6.8],
+    [-19, 40, 7, 13.0, 6.2, 11.5],
+    [-11, 44, 12, 10.5, 5.4, 10.0],
+    [19, 43, -6, 13.5, 6.5, 12.0],
+    [13, 39, 15, 11.5, 5.6, 11.0],
+    [-8, 46, -17, 12.5, 6.0, 11.5],
+    [1, 51, 1, 14.2, 7.0, 14.0],
+    [10, 48, 6, 10.2, 5.2, 10.0],
+    [-11, 48, -4, 11.0, 5.4, 10.5],
   ];
 
   for (const [cx, cy, cz, rx, ry, rz] of sprays) {
@@ -875,25 +831,12 @@ export function buildFineSakuraTree() {
         for (let z = z0; z <= z1; z++) {
           const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2;
           const h = Math.abs((x * 37 + y * 17 + z * 53) % 100) / 100;
-          // Lacy organic silhouette with crisp air pockets at outer edges!
-          if (d < 0.58 || (d < 0.96 && h > 0.34)) {
-            // Gradient: deeper rose underneath, pale blush & glowing petal tips on top!
+          if (d < 0.56 || (d < 0.96 && h > 0.36)) {
             const heightRatio = (y - (cy - ry)) / Math.max(1, ry * 2);
             const shadeIdx = Math.min(4, Math.max(0, Math.floor(heightRatio * 4.2 + (h - 0.5) * 1.4)));
-            const isSunlitTip = shadeIdx === 4 && h > 0.78;
-            g.set(x, y, z, pinks[shadeIdx], isSunlitTip);
+            g.set(x, y, z, pinks[shadeIdx], shadeIdx === 4 && h > 0.80);
           }
         }
-      }
-    }
-    // Delicate drooping cherry blossom tendrils hanging under the edges
-    for (let k = 0; k < 5; k++) {
-      const a = k * 1.25 + cx * 0.3;
-      const tx = Math.round(cx + Math.cos(a) * (rx * 0.72));
-      const tz = Math.round(cz + Math.sin(a) * (rz * 0.72));
-      const dropLen = 2 + (k % 3);
-      for (let dy = 0; dy < dropLen; dy++) {
-        g.set(tx, Math.round(cy - ry + 1 - dy), tz, pinks[2 + (dy % 2)]);
       }
     }
   }
@@ -902,7 +845,7 @@ export function buildFineSakuraTree() {
     voxelSize: vs,
     roughness: 0.82,
     emissiveBoost: 1.08,
-    jitter: 0.025,
+    jitter: 0.022,
     castShadow: false,
     receiveShadow: false,
   });
@@ -914,34 +857,31 @@ export function buildFineSakuraTree() {
 export function buildFoyerWaitingSet() {
   const group = new THREE.Group();
   const g = new VoxelGrid();
-  const vs = 0.072;
+  const vs = 0.044;
   const dark = 0x472311;
   const cedar = 0x7d4320;
   const redCushion = 0xb82e22;
   const goldTrim = 0xde9e32;
   const paper = 0xffe49e;
 
-  // Traditional Japanese wooden bench with red seat cushion
-  g.box(-14, 0, -4, -12, 6, 4, dark);
-  g.box(12, 0, -4, 14, 6, 4, dark);
-  g.box(-15, 6, -5, 15, 7, 5, cedar);
-  g.box(-13, 8, -4, 13, 9, 4, redCushion);
-  g.box(-14, 8, -4, -14, 8, 4, goldTrim);
-  g.box(14, 8, -4, 14, 8, 4, goldTrim);
+  g.box(-23, 0, -7, -20, 10, 7, dark);
+  g.box(20, 0, -7, 23, 10, 7, dark);
+  g.box(-20, 3, -2, 20, 5, 2, dark);
+  g.roundBox(-25, 10, -8, 25, 12, 8, cedar);
+  g.roundBox(-21, 13, -7, 21, 15, 7, redCushion);
+  g.box(-22, 13, -7, -22, 14, 7, goldTrim);
+  g.box(22, 13, -7, 22, 14, 7, goldTrim);
 
-  // Standing Wooden Floor Palace Lantern (落地木宫灯) beside bench
-  const lx = 21;
-  g.box(lx - 3, 0, -3, lx + 3, 1, 3, dark);
-  g.box(lx - 2, 2, -2, lx + 2, 13, 2, cedar);
-  g.box(lx - 3, 14, -3, lx + 3, 15, 3, dark);
-  g.box(lx - 3, 16, -3, lx + 3, 23, 3, paper, true);
-  for (const cx of [lx - 3, lx + 3]) {
-    for (const cz of [-3, 3]) {
-      g.box(cx, 16, cz, cx, 23, cz, dark);
-    }
+  const lx = 34;
+  g.roundBox(lx - 5, 0, -5, lx + 5, 2, 5, dark);
+  g.box(lx - 3, 3, -3, lx + 3, 21, 3, cedar);
+  g.roundBox(lx - 5, 22, -5, lx + 5, 24, 5, dark);
+  g.box(lx - 5, 25, -5, lx + 5, 37, 5, paper, true);
+  for (const cx of [lx - 5, lx + 5]) {
+    for (const cz of [-5, 5]) g.box(cx, 25, cz, cx, 37, cz, dark);
   }
-  g.box(lx - 4, 24, -4, lx + 4, 24, 4, dark);
-  g.box(lx - 2, 25, -2, lx + 2, 25, 2, dark);
+  g.roundBox(lx - 7, 38, -7, lx + 7, 39, 7, dark);
+  g.roundBox(lx - 4, 40, -4, lx + 4, 41, 4, dark);
 
   group.add(g.compile({ voxelSize: vs, roughness: 0.72, emissiveBoost: 1.4 }));
   const halo = createSoftGlowHalo(2.0, 0.36, 0xffaa44);
@@ -955,7 +895,7 @@ export function buildFoyerWaitingSet() {
  */
 export function buildEntryWelcomeCarpet(lengthMeters = 6.2) {
   const g = new VoxelGrid();
-  const vs = 0.085;
+  const vs = 0.052;
   const halfL = Math.round(lengthMeters / vs / 2);
   const red = 0x9c241b;
   const redLight = 0xb52d22;
@@ -963,14 +903,14 @@ export function buildEntryWelcomeCarpet(lengthMeters = 6.2) {
   const border = 0x4f1810;
 
   for (let z = -halfL; z <= halfL; z++) {
-    for (let x = -14; x <= 14; x++) {
-      let col = (Math.abs(x) + Math.abs(z)) % 6 === 0 ? redLight : red;
-      if (Math.abs(x) === 14 || Math.abs(z) === halfL) col = border;
-      else if (Math.abs(x) === 12 || Math.abs(z) === halfL - 2) col = gold;
+    for (let x = -22; x <= 22; x++) {
+      let col = (Math.abs(x) + Math.abs(z)) % 8 === 0 ? redLight : red;
+      if (Math.abs(x) >= 21 || Math.abs(z) >= halfL - 1) col = border;
+      else if (Math.abs(x) === 18 || Math.abs(z) === halfL - 4) col = gold;
       g.set(x, 0, z, col);
     }
   }
-  return g.compile({ voxelSize: vs, roughness: 0.88, castShadow: false, receiveShadow: true, jitter: 0.015 });
+  return g.compile({ voxelSize: vs, roughness: 0.88, castShadow: false, receiveShadow: true, jitter: 0.014 });
 }
 
 /**
@@ -978,30 +918,28 @@ export function buildEntryWelcomeCarpet(lengthMeters = 6.2) {
  */
 export function buildExpansionSitePlaceholder() {
   const g = new VoxelGrid();
-  const vs = 0.085;
+  const vs = 0.052;
   const tatami = 0xb8a363;
   const border = 0x4f3a1e;
   const post = 0x6b3a1b;
   const gold = 0xe6ab38;
-  // Low tatami mat deck with 4 corner wooden posts ready to become the 4th luxury tub!
-  g.box(-17, 0, -13, 17, 1, 13, tatami);
-  for (let x = -17; x <= 17; x++) {
-    g.set(x, 1, -13, border);
-    g.set(x, 1, 13, border);
+  g.box(-28, 0, -21, 28, 1, 21, tatami);
+  for (let x = -28; x <= 28; x++) {
+    g.box(x, 1, -21, x, 1, -20, border);
+    g.box(x, 1, 20, x, 1, 21, border);
   }
-  for (let z = -13; z <= 13; z++) {
-    g.set(-17, 1, z, border);
-    g.set(17, 1, z, border);
+  for (let z = -21; z <= 21; z++) {
+    g.box(-28, 1, z, -27, 1, z, border);
+    g.box(27, 1, z, 28, 1, z, border);
   }
-  for (const cx of [-16, 16]) {
-    for (const cz of [-12, 12]) {
-      g.box(cx, 2, cz, cx, 9, cz, post);
-      g.set(cx, 10, cz, gold, true);
+  for (const cx of [-26, 26]) {
+    for (const cz of [-19, 19]) {
+      g.box(cx - 1, 2, cz - 1, cx + 1, 15, cz + 1, post);
+      g.box(cx - 1, 16, cz - 1, cx + 1, 17, cz + 1, gold, true);
     }
   }
-  // Low wooden tea table in center of resting area
-  g.box(-5, 2, -4, 5, 4, 4, 0x5c3016);
-  g.box(-6, 5, -5, 6, 5, 5, 0x99582a);
+  g.box(-8, 2, -6, 8, 7, 6, 0x5c3016);
+  g.roundBox(-10, 8, -8, 10, 9, 8, 0x99582a);
   return g.compile({ voxelSize: vs, roughness: 0.78, emissiveBoost: 1.3 });
 }
 
@@ -1010,20 +948,17 @@ export function buildExpansionSitePlaceholder() {
  */
 export function buildIndoorSakuraBonsai() {
   const g = new VoxelGrid();
-  const vs = 0.068;
-  // Glazed ceramic pot
-  g.box(-5, 0, -5, 5, 5, 5, 0x3a2e2b);
-  g.box(-6, 5, -6, 6, 6, 6, 0x57423a);
-  g.box(-4, 6, -4, 4, 6, 4, 0x3b2416);
-  // Twisting bonsai trunk
-  g.box(-1, 7, -1, 1, 16, 1, 0x4d2a1b);
-  g.box(-5, 13, 0, 0, 16, 1, 0x4d2a1b);
-  g.box(0, 15, -1, 6, 18, 1, 0x4d2a1b);
-  // Pink sakura blossom tufts
-  g.ellipsoid(-5, 19, 1, 4.5, 3.0, 4.0, 0xff94be);
-  g.ellipsoid(6, 21, 0, 4.8, 3.2, 4.2, 0xffb3d1);
-  g.ellipsoid(0, 23, -1, 5.2, 3.2, 4.5, 0xffd1e6, true);
-  return g.compile({ voxelSize: vs, roughness: 0.76, emissiveBoost: 1.15 });
+  const vs = 0.042;
+  g.roundBox(-8, 0, -8, 8, 7, 8, 0x3a2e2b);
+  g.roundBox(-9, 7, -9, 9, 9, 9, 0x57423a);
+  g.box(-6, 9, -6, 6, 9, 6, 0x3b2416);
+  g.cylinder(0, 10, 24, 0, 2.2, 2.2, 0x4d2a1b);
+  g.box(-8, 20, -1, 0, 24, 1, 0x4d2a1b);
+  g.box(0, 23, -1, 9, 27, 1, 0x4d2a1b);
+  g.ellipsoid(-8, 29, 1, 7.2, 4.6, 6.2, 0xff94be);
+  g.ellipsoid(9, 32, 0, 7.6, 5.0, 6.6, 0xffb3d1);
+  g.ellipsoid(0, 35, -1, 8.2, 5.0, 7.0, 0xffd1e6, true);
+  return g.compile({ voxelSize: vs, roughness: 0.74, emissiveBoost: 1.15 });
 }
 
 /**
@@ -1033,66 +968,63 @@ export function buildIndoorSakuraBonsai() {
 export function buildSouvenirDisplayShelf() {
   const root = new THREE.Group();
   const g = new VoxelGrid();
-  const vs = 0.068;
+  const vs = 0.044;
   const dark = 0x452210;
   const cedar = 0x733d1e;
   const gold = 0xde9e2f;
 
-  // Handsome 2-tier Japanese wooden trophy display cabinet
-  g.box(-14, 0, -4, 14, 2, 4, dark);
-  g.box(-14, 2, -4, -12, 30, 4, dark);
-  g.box(12, 2, -4, 14, 30, 4, dark);
-  g.box(-12, 2, -4, 12, 30, -3, cedar);
-  g.box(-12, 11, -3, 12, 12, 4, dark); // lower display tier
-  g.box(-12, 21, -3, 12, 22, 4, dark); // upper display tier
-  g.box(-15, 30, -5, 15, 31, 5, dark); // cornice top
-  g.box(-4, 32, -2, 4, 33, 2, gold, true);
+  g.box(-22, 0, -6, 22, 3, 6, dark);
+  g.box(-22, 3, -6, -19, 46, 6, dark);
+  g.box(19, 3, -6, 22, 46, 6, dark);
+  g.box(-19, 3, -6, 19, 46, -4, cedar);
+  g.box(-19, 17, -4, 19, 19, 6, dark);
+  g.box(-19, 32, -4, 19, 34, 6, dark);
+  g.roundBox(-24, 46, -8, 24, 48, 8, dark);
+  g.box(-7, 49, -3, 7, 51, 3, gold, true);
   root.add(g.compile({ voxelSize: vs, roughness: 0.72, emissiveBoost: 1.2 }));
 
   const trophies = {};
   const makeTrophy = (id, x, y, drawFn) => {
     const tg = new VoxelGrid();
     drawFn(tg);
-    const mesh = tg.compile({ voxelSize: 0.042, roughness: 0.6, emissiveBoost: 1.45 });
+    const mesh = tg.compile({ voxelSize: 0.028, roughness: 0.6, emissiveBoost: 1.45 });
     mesh.position.set(x, y, 0.04);
     mesh.visible = false;
     root.add(mesh);
     trophies[id] = mesh;
   };
 
-  // Lower shelf (y = 13 * vs = 0.884m): Kappa cucumber, Tanuki sake jug, Lantern mini-lamp
   makeTrophy('kappa', -0.52, 0.88, (tg) => {
-    tg.box(-3, 0, -3, 3, 2, 3, 0x754424);
-    tg.box(-1, 3, -1, 1, 9, 1, 0x4bbf39);
-    tg.set(0, 10, 0, 0xffe066, true);
+    tg.roundBox(-5, 0, -5, 5, 3, 5, 0x754424);
+    tg.cylinder(0, 4, 14, 0, 1.8, 1.8, 0x4bbf39);
+    tg.box(-1, 15, -1, 1, 16, 1, 0xffe066, true);
   });
   makeTrophy('tanuki', 0.0, 0.88, (tg) => {
-    tg.box(-2, 0, -2, 2, 5, 2, 0xc79252);
-    tg.box(-1, 6, -1, 1, 8, 1, 0x99582a);
-    tg.box(-2, 3, 2, 2, 4, 2, 0xd6362b);
+    tg.ellipsoid(0, 4, 0, 3.4, 4.2, 3.4, 0xc79252);
+    tg.cylinder(0, 8, 12, 0, 1.6, 1.6, 0x99582a);
+    tg.box(-3, 5, 3, 3, 7, 3, 0xd6362b);
   });
   makeTrophy('lantern', 0.52, 0.88, (tg) => {
-    tg.box(-2, 0, -2, 2, 1, 2, 0x3b1e0e);
-    tg.box(-2, 2, -2, 2, 7, 2, 0xff4522, true);
-    tg.box(-2, 8, -2, 2, 8, 2, 0x3b1e0e);
+    tg.roundBox(-3, 0, -3, 3, 2, 3, 0x3b1e0e);
+    tg.ellipsoid(0, 7, 0, 3.4, 4.4, 3.4, 0xff4522, true);
+    tg.roundBox(-3, 12, -3, 3, 13, 3, 0x3b1e0e);
   });
 
-  // Upper shelf (y = 23 * vs = 1.564m): Yuki-onna ice chime, Inari red torii, River God golden jade!
   makeTrophy('yukionna', -0.52, 1.56, (tg) => {
-    tg.box(-2, 6, -2, 2, 8, 2, 0x9ef4ff, true);
-    tg.box(-1, 3, -1, 1, 5, 1, 0x5cc4ff, true);
-    tg.box(0, 0, 0, 0, 3, 0, 0xffffff);
+    tg.ellipsoid(0, 11, 0, 3.2, 2.4, 3.2, 0x9ef4ff, true);
+    tg.box(-2, 5, -2, 2, 9, 2, 0x5cc4ff, true);
+    tg.box(0, 0, 0, 0, 5, 0, 0xffffff);
   });
   makeTrophy('inari', 0.0, 1.56, (tg) => {
-    tg.box(-3, 0, 0, -2, 7, 1, 0xd93025);
-    tg.box(2, 0, 0, 3, 7, 1, 0xd93025);
-    tg.box(-5, 7, 0, 5, 8, 1, 0xd93025);
-    tg.box(-4, 5, 0, 4, 5, 1, 0x2b1710);
+    tg.box(-5, 0, 0, -3, 11, 2, 0xd93025);
+    tg.box(3, 0, 0, 5, 11, 2, 0xd93025);
+    tg.box(-8, 11, 0, 8, 13, 2, 0xd93025);
+    tg.box(-6, 8, 0, 6, 9, 2, 0x2b1710);
   });
   makeTrophy('rivergod', 0.52, 1.56, (tg) => {
-    tg.box(-3, 0, -2, 3, 1, 2, 0x452210);
-    tg.box(-2, 2, -1, 2, 7, 1, 0xffd23f, true);
-    tg.box(-1, 3, 0, 1, 6, 1, 0x3ed9c2, true);
+    tg.roundBox(-5, 0, -3, 5, 2, 3, 0x452210);
+    tg.roundBox(-3, 3, -2, 3, 11, 2, 0xffd23f, true);
+    tg.box(-2, 5, 0, 2, 9, 2, 0x3ed9c2, true);
   });
 
   return { group: root, trophies };

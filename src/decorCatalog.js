@@ -76,40 +76,51 @@ export const WALL_SKINS = [
 
 function buildBenchOnly() {
   const g = new VoxelGrid();
-  const vs = 0.072;
+  const vs = 0.042;
   const dark = 0x472311;
   const cedar = 0x7d4320;
   const redCushion = 0xb82e22;
+  const redBright = 0xd43b2c;
   const goldTrim = 0xde9e32;
-  g.box(-14, 0, -4, -12, 6, 4, dark);
-  g.box(12, 0, -4, 14, 6, 4, dark);
-  g.box(-15, 6, -5, 15, 7, 5, cedar);
-  g.box(-13, 8, -4, 13, 9, 4, redCushion);
-  g.box(-14, 8, -4, -14, 8, 4, goldTrim);
-  g.box(14, 8, -4, 14, 8, 4, goldTrim);
-  return g.compile({ voxelSize: vs, roughness: 0.72 });
+  g.box(-24, 0, -7, -20, 10, 7, dark);
+  g.box(20, 0, -7, 24, 10, 7, dark);
+  g.box(-20, 3, -2, 20, 5, 2, dark); // stretcher beam
+  g.roundBox(-26, 10, -8, 26, 12, 8, cedar);
+  g.roundBox(-22, 13, -7, 22, 15, 7, redCushion);
+  g.box(-20, 15, -5, 20, 15, 5, redBright);
+  g.box(-23, 13, -7, -23, 14, 7, goldTrim);
+  g.box(23, 13, -7, 23, 14, 7, goldTrim);
+  return g.compile({ voxelSize: vs, roughness: 0.72, jitter: 0.025 });
 }
 
 function buildFloorPalaceLamp() {
   const group = new THREE.Group();
   const g = new VoxelGrid();
-  const vs = 0.072;
+  const vs = 0.042;
   const dark = 0x452210;
   const cedar = 0x7d4320;
   const paper = 0xffe49e;
+  const paperCore = 0xfff3cc;
 
-  g.box(-3, 0, -3, 3, 1, 3, dark);
-  g.box(-2, 2, -2, 2, 13, 2, cedar);
-  g.box(-3, 14, -3, 3, 15, 3, dark);
-  g.box(-3, 16, -3, 3, 23, 3, paper, true);
-  for (const cx of [-3, 3]) {
-    for (const cz of [-3, 3]) {
-      g.box(cx, 16, cz, cx, 23, cz, dark);
-    }
+  g.roundBox(-6, 0, -6, 6, 2, 6, dark);
+  g.box(-3, 3, -3, 3, 22, 3, cedar);
+  g.box(-4, 11, -4, 4, 13, 4, dark);
+  g.roundBox(-6, 23, -6, 6, 25, 6, dark);
+  g.box(-5, 26, -5, 5, 39, 5, paper, true);
+  g.box(-3, 28, -3, 3, 37, 3, paperCore, true);
+  for (const cx of [-6, 6]) {
+    for (const cz of [-6, 6]) g.box(cx, 26, cz, cx, 39, cz, dark);
   }
-  g.box(-4, 24, -4, 4, 24, 4, dark);
-  g.box(-2, 25, -2, 2, 25, 2, dark);
-  group.add(g.compile({ voxelSize: vs, roughness: 0.72, emissiveBoost: 1.4 }));
+  for (const y of [30, 35]) {
+    g.box(-6, y, -6, 6, y, -6, dark);
+    g.box(-6, y, 6, 6, y, 6, dark);
+    g.box(-6, y, -6, -6, y, 6, dark);
+    g.box(6, y, -6, 6, y, 6, dark);
+  }
+  g.roundBox(-8, 40, -8, 8, 41, 8, dark);
+  g.roundBox(-5, 42, -5, 5, 43, 5, dark);
+  g.box(-2, 44, -2, 2, 45, 2, 0xe8b548, true);
+  group.add(g.compile({ voxelSize: vs, roughness: 0.7, emissiveBoost: 1.4 }));
   const halo = createSoftGlowHalo(2.1, 0.38, 0xffaa44);
   halo.position.set(0, 1.45, 0);
   group.add(halo);
@@ -118,39 +129,38 @@ function buildFloorPalaceLamp() {
 
 function buildFoldingScreen() {
   const g = new VoxelGrid();
-  const vs = 0.072;
+  const vs = 0.044;
   const dark = 0x452210;
   const cedar = 0x6e3a1c;
   const paper = 0xfce6bd;
   const gold = 0xe8b548;
   const pine = 0x4b7a3d;
+  const pineDark = 0x35592b;
 
-  // 3 gently zig-zagged standing folding panels (和风三折屏风!)
   const panels = [
-    { x0: -18, x1: -7, z: -1 },
-    { x0: -6, x1: 6, z: 1 },
-    { x0: 7, x1: 18, z: -1 },
+    { x0: -29, x1: -11, z: -2 },
+    { x0: -10, x1: 10, z: 2 },
+    { x0: 11, x1: 29, z: -2 },
   ];
   for (const p of panels) {
-    g.box(p.x0, 0, p.z, p.x1, 24, p.z, paper, true);
-    // Dark wood border frame
-    g.box(p.x0, 0, p.z, p.x1, 1, p.z, dark);
-    g.box(p.x0, 23, p.z, p.x1, 24, p.z, dark);
-    g.box(p.x0, 0, p.z, p.x0, 24, p.z, dark);
-    g.box(p.x1, 0, p.z, p.x1, 24, p.z, dark);
-    // Mid muntins
-    g.box(p.x0, 7, p.z, p.x1, 7, p.z, cedar);
-    // Golden cloud & pine silhouette painted on panel!
+    g.box(p.x0, 0, p.z, p.x1, 39, p.z, paper, true);
+    g.box(p.x0, 0, p.z, p.x1, 2, p.z, dark);
+    g.box(p.x0, 37, p.z, p.x1, 39, p.z, dark);
+    g.box(p.x0, 0, p.z, p.x0 + 1, 39, p.z, dark);
+    g.box(p.x1 - 1, 0, p.z, p.x1, 39, p.z, dark);
+    g.box(p.x0, 11, p.z, p.x1, 12, p.z, cedar);
     const mid = Math.round((p.x0 + p.x1) / 2);
-    g.box(mid - 3, 15, p.z, mid + 3, 17, p.z, gold, true);
-    g.box(mid - 2, 9, p.z, mid + 2, 12, p.z, pine);
+    g.box(mid - 6, 25, p.z, mid + 6, 28, p.z, gold, true);
+    g.box(mid - 4, 29, p.z, mid + 3, 30, p.z, gold, true);
+    g.box(mid - 4, 15, p.z, mid + 4, 20, p.z, pine);
+    g.box(mid - 2, 13, p.z, mid + 2, 15, p.z, pineDark);
   }
   return g.compile({ voxelSize: vs, roughness: 0.78, emissiveBoost: 1.05 });
 }
 
 function buildBambooWaterBasin() {
   const g = new VoxelGrid();
-  const vs = 0.068;
+  const vs = 0.040;
   const stone = 0x736c66;
   const stoneLight = 0x8f8880;
   const moss = 0x4d8032;
@@ -158,49 +168,44 @@ function buildBambooWaterBasin() {
   const bambooNode = 0x3e6622;
   const water = 0x52e0d4;
 
-  // River pebble bed & carved stone tsukubai basin (青竹石钵流水景)
-  g.box(-7, 0, -7, 7, 1, 7, stone);
-  g.box(-5, 2, -5, 5, 7, 5, stoneLight);
-  g.clearBox(-3, 5, -3, 3, 7, 3);
-  g.box(-3, 5, -3, 3, 6, 3, water, true); // glowing clear basin water
-  g.box(-6, 1, 4, -3, 2, 6, moss);
-  g.box(4, 1, -6, 6, 2, -4, moss);
-  // Tall upright bamboo feeder & tilting shishi-odoshi bamboo spout!
-  g.box(-1, 2, -6, 1, 16, -4, bamboo);
-  g.box(-1, 7, -6, 1, 7, -4, bambooNode);
-  g.box(-1, 12, -6, 1, 12, -4, bambooNode);
-  g.box(0, 12, -4, 0, 13, 1, bamboo);
-  g.box(0, 7, 1, 0, 12, 1, water, true); // crystal water trickle!
-  return g.compile({ voxelSize: vs, roughness: 0.78, emissiveBoost: 1.2 });
+  g.roundBox(-12, 0, -12, 12, 2, 12, stone);
+  g.cylinder(0, 3, 12, 0, 8.5, 8.5, stoneLight);
+  g.clearBox(-5, 8, -5, 5, 13, 5);
+  g.cylinder(0, 8, 10, 0, 5.5, 5.5, water, true);
+  g.ellipsoid(-8, 3, 7, 3.2, 1.8, 2.8, moss);
+  g.ellipsoid(8, 3, -7, 3.0, 1.6, 2.5, moss);
+  g.cylinder(0, 3, 27, -9, 2.0, 2.0, bamboo);
+  for (const y of [10, 18, 25]) g.cylinder(0, y, y, -9, 2.3, 2.3, bambooNode);
+  g.box(-1, 20, -8, 1, 22, 2, bamboo);
+  g.box(-1, 20, -3, 1, 22, -3, bambooNode);
+  g.box(0, 11, 2, 0, 20, 2, water, true);
+  return g.compile({ voxelSize: vs, roughness: 0.78, emissiveBoost: 1.2, jitter: 0.025 });
 }
 
 function buildStoneGardenLantern() {
   const group = new THREE.Group();
   const g = new VoxelGrid();
-  const vs = 0.072;
+  const vs = 0.042;
   const s1 = 0x8a827a;
   const s2 = 0x736b64;
   const moss = 0x558237;
   const fire = 0xffcf59;
 
-  // Classic carved Japanese Tōrō stone lantern (庭院石灯笼)
-  g.box(-4, 0, -4, 4, 2, 4, s2);
-  g.box(-2, 3, -2, 2, 12, 2, s1);
-  g.box(-4, 13, -4, 4, 14, 4, s2);
-  // Firebox chamber glowing warm amber!
-  g.box(-2, 15, -2, 2, 19, 2, fire, true);
-  for (const cx of [-3, 3]) {
-    for (const cz of [-3, 3]) {
-      g.box(cx, 15, cz, cx, 19, cz, s1);
-    }
+  g.roundBox(-7, 0, -7, 7, 3, 7, s2);
+  g.cylinder(0, 4, 21, 0, 3.6, 3.6, s1);
+  g.roundBox(-7, 22, -7, 7, 24, 7, s2);
+  g.box(-4, 25, -4, 4, 32, 4, fire, true);
+  for (const cx of [-6, 6]) {
+    for (const cz of [-6, 6]) g.box(cx - 1, 25, cz - 1, cx, 32, cz, s1);
   }
-  // Wide pyramidal stone pagoda roof cap + lotus finial + moss flecks
-  g.box(-5, 20, -5, 5, 21, 5, s2);
-  g.box(-4, 22, -4, 4, 22, 4, s1);
-  g.box(-2, 23, -2, 2, 23, 2, s1);
-  g.box(-1, 24, -1, 1, 25, 1, s2);
-  g.set(-4, 22, 3, moss); g.set(3, 21, -4, moss); g.set(-3, 2, 4, moss);
-  group.add(g.compile({ voxelSize: vs, roughness: 0.88, emissiveBoost: 1.5 }));
+  g.roundBox(-9, 33, -9, 9, 35, 9, s2);
+  g.roundBox(-7, 36, -7, 7, 37, 7, s1);
+  g.roundBox(-4, 38, -4, 4, 39, 4, s1);
+  g.cone(0, 40, 44, 0, 2.5, 0.5, s2);
+  g.box(-7, 36, 5, -5, 37, 7, moss);
+  g.box(5, 35, -7, 7, 36, -5, moss);
+  g.box(-6, 3, 5, -4, 4, 7, moss);
+  group.add(g.compile({ voxelSize: vs, roughness: 0.88, emissiveBoost: 1.5, jitter: 0.03 }));
 
   const halo = createSoftGlowHalo(1.9, 0.36, 0xffaa44);
   halo.position.set(0, 1.22, 0);
@@ -210,33 +215,30 @@ function buildStoneGardenLantern() {
 
 function buildFoxStoneStatue() {
   const g = new VoxelGrid();
-  const vs = 0.064;
+  const vs = 0.038;
   const stone = 0x9c958d;
   const stoneDark = 0x7a736c;
   const red = 0xd93025;
   const gold = 0xf2bf38;
 
-  // Carved shrine plinth
-  g.box(-5, 0, -5, 5, 4, 5, stoneDark);
-  g.box(-4, 5, -4, 4, 5, 4, stone);
-  // Seated sacred Inari Kitsune stone statue + vibrant crimson cloth bib (红围兜)!
-  g.box(-3, 6, -3, 3, 12, 2, stone);
-  g.box(-3, 6, 2, -1, 9, 4, stone);
-  g.box(1, 6, 2, 3, 9, 4, stone);
-  g.box(-3, 9, 2, 3, 12, 3, red); // crimson bib
-  g.set(0, 11, 3, gold, true);
-  // Alert sculpted fox head + tall pointy ears + curling stone tail
-  g.box(-3, 13, -2, 3, 17, 3, stone);
-  g.box(-1, 13, 3, 1, 15, 5, stone);
-  g.box(-3, 18, -1, -1, 21, 1, stone);
-  g.box(1, 18, -1, 3, 21, 1, stone);
-  g.box(-2, 7, -6, 2, 14, -3, stone);
-  return g.compile({ voxelSize: vs, roughness: 0.86, emissiveBoost: 1.2 });
+  g.roundBox(-9, 0, -9, 9, 6, 9, stoneDark);
+  g.roundBox(-7, 7, -7, 7, 9, 7, stone);
+  g.ellipsoid(0, 15, -1, 5.2, 6.2, 4.4, stone);
+  g.box(-5, 10, 3, -2, 16, 6, stone);
+  g.box(2, 10, 3, 5, 16, 6, stone);
+  g.box(-5, 15, 3, 5, 20, 5, red);
+  g.box(-1, 18, 5, 1, 19, 6, gold, true);
+  g.ellipsoid(0, 25, 0, 5.0, 4.4, 4.8, stone);
+  g.box(-2, 22, 4, 2, 25, 8, stone);
+  g.cone(-4, 29, 36, -1, 2.2, 0.6, stone);
+  g.cone(4, 29, 36, -1, 2.2, 0.6, stone);
+  g.ellipsoid(0, 17, -7, 3.6, 6.8, 3.0, stone);
+  return g.compile({ voxelSize: vs, roughness: 0.86, emissiveBoost: 1.2, jitter: 0.028 });
 }
 
 function buildTatamiTeaTable() {
   const g = new VoxelGrid();
-  const vs = 0.072;
+  const vs = 0.044;
   const tatami = 0xb5a362;
   const border = 0x3b4d2e;
   const wood = 0x7a421e;
@@ -244,102 +246,95 @@ function buildTatamiTeaTable() {
   const cushion = 0xb82e22;
   const pot = 0x3a4a32;
 
-  // Woven tatami mat base
-  g.box(-14, 0, -10, 14, 1, 10, tatami);
-  for (let x = -14; x <= 14; x++) {
-    g.set(x, 1, -10, border);
-    g.set(x, 1, 10, border);
+  g.box(-23, 0, -16, 23, 1, 16, tatami);
+  for (let x = -23; x <= 23; x++) {
+    g.box(x, 1, -16, x, 1, -15, border);
+    g.box(x, 1, 15, x, 1, 16, border);
   }
-  for (let z = -10; z <= 10; z++) {
-    g.set(-14, 1, z, border);
-    g.set(14, 1, z, border);
+  for (let z = -16; z <= 16; z++) {
+    g.box(-23, 1, z, -22, 1, z, border);
+    g.box(22, 1, z, 23, 1, z, border);
   }
-  // Low Japanese chabudai tea table in center
-  g.box(-6, 2, -5, -5, 5, -4, dark);
-  g.box(5, 2, -5, 6, 5, -4, dark);
-  g.box(-6, 2, 4, -5, 5, 5, dark);
-  g.box(5, 2, 4, 6, 5, 5, dark);
-  g.box(-7, 6, -6, 7, 7, 6, wood);
-  // Teapot & two cute tea cups on table!
-  g.box(-2, 8, -1, 1, 10, 2, pot);
-  g.set(2, 9, 0, pot);
-  g.box(3, 8, -3, 4, 9, -2, 0xf2e8d5);
-  g.box(-4, 8, 2, -3, 9, 3, 0xf2e8d5);
-  // Two red zabuton floor cushions flanking table
-  g.box(-13, 2, -3, -8, 3, 3, cushion);
-  g.box(8, 2, -3, 13, 3, 3, cushion);
-  return g.compile({ voxelSize: vs, roughness: 0.78 });
+  for (const [lx, lz] of [[-10, -8], [8, -8], [-10, 6], [8, 6]]) {
+    g.box(lx, 2, lz, lx + 2, 8, lz + 2, dark);
+  }
+  g.roundBox(-12, 9, -10, 12, 11, 10, wood);
+  g.ellipsoid(-2, 14, 0, 3.0, 2.6, 3.0, pot);
+  g.box(1, 14, -1, 3, 15, 1, pot);
+  g.cylinder(6, 12, 14, -4, 1.5, 1.5, 0xf2e8d5);
+  g.cylinder(-7, 12, 14, 4, 1.5, 1.5, 0xf2e8d5);
+  g.roundBox(-21, 2, -5, -13, 4, 5, cushion);
+  g.roundBox(13, 2, -5, 21, 4, 5, cushion);
+  return g.compile({ voxelSize: vs, roughness: 0.78, jitter: 0.02 });
 }
 
 function buildDarumaDoll() {
   const g = new VoxelGrid();
-  const vs = 0.045;
+  const vs = 0.028;
   const red = 0xd62b22;
   const gold = 0xf2bf38;
   const face = 0xfff0d4;
   const ink = 0x1e1410;
 
-  g.ellipsoid(0, 5, 0, 5.2, 5.4, 4.8, red);
-  g.box(-3, 5, 3, 3, 8, 5, face);
-  // Iconic bold daruma eyebrows, big round eyes & golden belly markings
-  g.box(-3, 8, 5, -1, 8, 5, ink);
-  g.box(1, 8, 5, 3, 8, 5, ink);
-  g.set(-2, 6, 5, ink);
-  g.set(2, 6, 5, ink);
-  g.box(-2, 2, 5, 2, 3, 5, gold, true);
-  g.set(0, 1, 5, gold, true);
-  return g.compile({ voxelSize: vs, roughness: 0.55, emissiveBoost: 1.15 });
+  g.ellipsoid(0, 8, 0, 8.2, 8.6, 7.6, red);
+  g.ellipsoid(0, 10, 5, 5.2, 3.6, 3.2, face);
+  g.box(-5, 12, 7, -1, 13, 8, ink);
+  g.box(1, 12, 7, 5, 13, 8, ink);
+  g.box(-4, 9, 8, -2, 11, 8, ink);
+  g.box(2, 9, 8, 4, 11, 8, ink);
+  g.set(-3, 10, 8, 0xffffff, true);
+  g.set(3, 10, 8, 0xffffff, true);
+  g.box(-3, 4, 7, 3, 5, 8, gold, true);
+  g.box(-1, 2, 7, 1, 3, 8, gold, true);
+  return g.compile({ voxelSize: vs, roughness: 0.52, emissiveBoost: 1.15 });
 }
 
 export function buildIzakayaDiningTable(isVip = false) {
   const group = new THREE.Group();
   const g = new VoxelGrid();
-  const vs = 0.072;
+  const vs = 0.044; // ~1.65x finer carved Izakaya table, mini lantern & stools!
   const dark = isVip ? 0x3b160c : 0x452210;
-  const topWood = isVip ? 0x8f2419 : 0x995a2b;
-  const trim = isVip ? 0xf0be42 : 0x6b3818;
+  const topWood = isVip ? 0x8f2419 : 0x9c5c2c;
+  const trim = isVip ? 0xf2c244 : 0x6b3818;
   const cushion = isVip ? 0xd93829 : 0xb82e22;
   const matCol = isVip ? 0xc2b26e : 0xa39356;
 
-  // Woven tatami rug under VIP booth table
   if (isVip) {
-    g.box(-17, 0, -13, 17, 0, 13, matCol);
-    for (let x = -17; x <= 17; x++) {
-      g.set(x, 0, -13, 0x3a4d2c);
-      g.set(x, 0, 13, 0x3a4d2c);
+    g.box(-28, 0, -21, 28, 0, 21, matCol);
+    for (let x = -28; x <= 28; x++) {
+      g.set(x, 0, -21, 0x3a4d2c);
+      g.set(x, 0, 21, 0x3a4d2c);
     }
   }
-  // Sturdy carved Izakaya table legs & tabletop (height ~0.78m)
-  for (const [lx, lz] of [[-9, -6], [9, -6], [-9, 6], [9, 6]]) {
-    g.box(lx - 1, 0, lz - 1, lx + 1, 9, lz + 1, dark);
+  for (const [lx, lz] of [[-15, -10], [15, -10], [-15, 10], [15, 10]]) {
+    g.roundBox(lx - 2, 0, lz - 2, lx + 2, 15, lz + 2, dark);
   }
-  g.box(-11, 9, -8, 11, 10, 8, topWood);
-  for (let x = -11; x <= 11; x++) {
-    g.set(x, 10, -8, trim, isVip);
-    g.set(x, 10, 8, trim, isVip);
+  g.roundBox(-18, 15, -13, 18, 17, 13, topWood);
+  for (let x = -17; x <= 17; x++) {
+    g.set(x, 17, -13, trim, isVip);
+    g.set(x, 17, 13, trim, isVip);
   }
-  for (let z = -8; z <= 8; z++) {
-    g.set(-11, 10, z, trim, isVip);
-    g.set(11, 10, z, trim, isVip);
+  for (let z = -12; z <= 12; z++) {
+    g.set(-18, 17, z, trim, isVip);
+    g.set(18, 17, z, trim, isVip);
   }
-  // Tiny tabletop paper lantern on corner + chopsticks & soy sauce bottle
-  g.box(-9, 11, -6, -7, 15, -4, 0xffe49e, true);
-  g.box(-9, 11, -6, -7, 11, -4, dark);
-  g.box(-9, 15, -6, -7, 15, -4, dark);
-  g.box(6, 11, -5, 7, 13, -4, 0x2a1d17);
-  g.set(6, 14, -5, 0xd93025);
+  // Delicate glowing tabletop paper lantern + soy sauce carafe!
+  g.roundBox(-15, 18, -10, -11, 25, -6, 0xffe49e, true);
+  g.box(-15, 18, -10, -11, 18, -6, dark);
+  g.box(-15, 25, -10, -11, 25, -6, dark);
+  g.cylinder(11, 18, 22, -8, 1.5, 1.5, 0x2a1d17);
+  g.set(11, 23, -8, 0xd93025);
 
-  // Two cozy red-cushioned wooden Izakaya stools on opposite sides!
-  for (const sx of [-14, 14]) {
-    g.box(sx - 2, 0, -3, sx + 2, 4, 3, dark);
-    g.box(sx - 2, 5, -3, sx + 2, 6, 3, cushion);
+  for (const sx of [-23, 23]) {
+    g.roundBox(sx - 3, 0, -5, sx + 3, 7, 5, dark);
+    g.roundBox(sx - 3, 8, -5, sx + 3, 10, 5, cushion);
     if (isVip) {
-      g.set(sx - 2, 5, -3, trim, true);
-      g.set(sx + 2, 5, 3, trim, true);
+      g.box(sx - 3, 8, -5, sx + 3, 8, -5, trim, true);
+      g.box(sx - 3, 8, 5, sx + 3, 8, 5, trim, true);
     }
   }
 
-  group.add(g.compile({ voxelSize: vs, roughness: 0.68, emissiveBoost: 1.35 }));
+  group.add(g.compile({ voxelSize: vs, roughness: 0.65, emissiveBoost: 1.35 }));
   const halo = createSoftGlowHalo(1.4, 0.34, 0xffaa44);
   halo.position.set(-0.58, 1.05, -0.36);
   group.add(halo);
@@ -348,76 +343,71 @@ export function buildIzakayaDiningTable(isVip = false) {
 
 export function buildServedDishMesh(dishId) {
   const g = new VoxelGrid();
-  const vs = 0.042;
+  const vs = 0.024; // Ultra-fine 2.4cm micro-voxel culinary miniatures!
   if (dishId === 'dirty') {
-    // Stacked used bowls & scattered chopsticks
-    g.box(-4, 0, -4, 4, 2, 4, 0xd6cab8);
-    g.box(-3, 3, -3, 3, 5, 3, 0xbdb19e);
-    g.box(2, 0, 2, 7, 1, 5, 0x5c3824);
-    g.box(-6, 0, 3, 4, 0, 3, 0xc79252);
+    g.cylinder(0, 0, 3, 0, 7.2, 7.2, 0xd6cab8);
+    g.cylinder(0, 4, 7, 0, 5.4, 5.4, 0xbdb19e);
+    g.roundBox(3, 0, 3, 11, 2, 8, 0x5c3824);
+    g.box(-10, 0, 5, 7, 1, 5, 0xc79252);
     return g.compile({ voxelSize: vs, roughness: 0.8 });
   }
   if (dishId === 'eel') {
-    // Lacquer jubako box with glossy glazed charcoal grilled eel!
-    g.box(-5, 0, -4, 5, 2, 4, 0x26120c);
-    g.box(-4, 2, -3, 4, 2, 3, 0xfff6e0); // rice
-    g.box(-4, 3, -2, 4, 4, 2, 0x994214); // caramelized eel fillets
-    g.box(-3, 4, -1, 3, 4, 1, 0xd97324, true); // golden glaze sheen
-    g.set(0, 5, 0, 0x62b83b); // sansho leaf garnish
-    return g.compile({ voxelSize: vs, roughness: 0.38, emissiveBoost: 1.15 });
+    g.roundBox(-9, 0, -7, 9, 4, 7, 0x26120c);
+    g.box(-8, 4, -6, 8, 4, 6, 0xfff7e6);
+    g.roundBox(-7, 5, -4, 7, 7, 4, 0x9c4214);
+    for (const gx of [-4, 0, 4]) g.box(gx, 7, -4, gx, 7, 4, 0x451a08);
+    g.box(-6, 7, -2, 6, 7, 2, 0xe07a24, true);
+    g.box(-1, 8, -1, 1, 8, 1, 0x5cc43a);
+    return g.compile({ voxelSize: vs, roughness: 0.35, emissiveBoost: 1.15 });
   }
   if (dishId === 'fish') {
-    // Rectangular ceramic plate + crispy salt-grilled Pacific saury + lemon wedge
-    g.box(-6, 0, -3, 6, 1, 3, 0xe8e0d0);
-    g.box(-5, 2, -1, 5, 3, 1, 0xc29252);
-    g.box(-3, 3, -1, 3, 3, 1, 0xedd398);
-    g.box(5, 2, -2, 6, 3, 2, 0x7a6548); // tail fin
-    g.box(-4, 2, 2, -2, 3, 2, 0xffd233, true); // yuzu wedge
-    return g.compile({ voxelSize: vs, roughness: 0.45, emissiveBoost: 1.1 });
+    g.roundBox(-11, 0, -5, 11, 2, 5, 0xe8e0d0);
+    g.ellipsoid(-1, 4, 0, 8.5, 2.2, 2.6, 0xc29252);
+    g.box(-6, 5, -1, 4, 6, 1, 0xf2d99e);
+    g.box(7, 3, -3, 10, 5, 3, 0x7a6548);
+    g.ellipsoid(-7, 3, 3.5, 2.2, 1.5, 1.5, 0xffd233, true);
+    return g.compile({ voxelSize: vs, roughness: 0.42, emissiveBoost: 1.1 });
   }
   if (dishId === 'ramen') {
-    // Steaming red-gold ramen bowl with chashu, ajitama egg, nori & narutomaki!
-    g.box(-4, 0, -4, 4, 4, 4, 0xb8271c);
-    g.box(-4, 4, -4, 4, 4, 4, 0x26140f);
-    g.clearBox(-3, 2, -3, 3, 4, 3);
-    g.box(-3, 3, -3, 3, 3, 3, 0xf2ba52, true); // rich golden broth
-    g.box(-2, 4, -2, 0, 4, 0, 0xfff5e0); // narutomaki
-    g.set(-1, 4, -1, 0xff6b94);
-    g.box(1, 4, -2, 2, 4, 0, 0x9e4b20); // chashu
-    g.box(-2, 4, 1, 0, 4, 2, 0xffa61a, true); // soft yolk egg
-    g.box(2, 4, 2, 3, 7, 2, 0x1b2419); // standing nori seaweed
-    return g.compile({ voxelSize: vs, roughness: 0.5, emissiveBoost: 1.2 });
+    g.cylinder(0, 0, 7, 0, 7.6, 7.6, 0xb8271c);
+    g.cylinder(0, 6, 7, 0, 7.8, 7.8, 0x26140f);
+    g.clearBox(-6, 4, -6, 6, 7, 6);
+    g.cylinder(0, 5, 6, 0, 6.2, 6.2, 0xf5be54, true);
+    g.cylinder(-3, 7, 7, -2, 2.2, 2.2, 0xfff6e6); // narutomaki
+    g.set(-3, 7, -2, 0xff6b94);
+    g.ellipsoid(3, 7, -2, 2.6, 1.0, 2.2, 0xa84d22); // chashu
+    g.ellipsoid(-2, 7, 3, 2.4, 1.1, 2.0, 0xfff8eb);
+    g.box(-3, 8, 2, -1, 8, 4, 0xffa61a, true); // soft yolk
+    g.box(4, 7, 3, 6, 12, 4, 0x1b2419); // standing nori sheet
+    return g.compile({ voxelSize: vs, roughness: 0.48, emissiveBoost: 1.2 });
   }
   if (dishId === 'oden') {
-    // Warm earthenware bowl with daikon radish, egg, konnyaku & chikuwa
-    g.box(-4, 0, -4, 4, 3, 4, 0x5c3c28);
-    g.clearBox(-3, 2, -3, 3, 3, 3);
-    g.box(-3, 2, -3, 3, 2, 3, 0xd49b46, true);
-    g.box(-2, 3, -2, 0, 4, 0, 0xfff2d6); // tender daikon
-    g.box(1, 3, -1, 2, 4, 1, 0xd9a05b); // chikuwa
-    g.box(-2, 3, 1, 0, 4, 2, 0x6e6a64); // konnyaku triangle
-    return g.compile({ voxelSize: vs, roughness: 0.55, emissiveBoost: 1.15 });
+    g.cylinder(0, 0, 6, 0, 7.2, 7.2, 0x5c3c28);
+    g.clearBox(-5, 4, -5, 5, 6, 5);
+    g.cylinder(0, 4, 5, 0, 5.8, 5.8, 0xd49b46, true);
+    g.cylinder(-3, 6, 7, -2, 2.4, 2.4, 0xfff3d9); // daikon
+    g.roundBox(1, 6, -2, 4, 8, 2, 0xd9a05b); // chikuwa
+    g.roundBox(-4, 6, 2, 0, 8, 5, 0x6e6a64); // konnyaku
+    return g.compile({ voxelSize: vs, roughness: 0.52, emissiveBoost: 1.15 });
   }
   if (dishId === 'sushi') {
-    // Wooden sushi geta board with 4 crisp Kappa cucumber sushi rolls!
-    g.box(-5, 0, -3, 5, 1, 3, 0xc79252);
-    for (const sx of [-3, -1, 1, 3]) {
-      g.box(sx, 2, -2, sx + 1, 3, 0, 0x1b2b1d); // nori wrap
-      g.set(sx, 3, -1, 0xffffff); // sushi rice
-      g.set(sx, 4, -1, 0x4cc940, true); // fresh emerald cucumber core!
+    g.roundBox(-9, 0, -5, 9, 2, 5, 0xd19c5a);
+    for (const sx of [-6, -2, 2, 6]) {
+      g.cylinder(sx, 3, 6, -1, 1.8, 1.8, 0x1b2b1d);
+      g.cylinder(sx, 6, 6, -1, 1.3, 1.3, 0xffffff);
+      g.set(sx, 7, -1, 0x4cc940, true);
     }
-    g.box(-4, 2, 2, -2, 2, 2, 0xff9cb8); // pickled ginger
-    g.set(3, 2, 2, 0x6dd645); // wasabi dab
-    return g.compile({ voxelSize: vs, roughness: 0.5, emissiveBoost: 1.15 });
+    g.roundBox(-7, 3, 3, -3, 4, 4, 0xff9cb8);
+    g.box(5, 3, 3, 6, 4, 4, 0x6dd645);
+    return g.compile({ voxelSize: vs, roughness: 0.48, emissiveBoost: 1.15 });
   }
-  // Warm Sakura Sake carafe (tokkuri) + glowing ochoko cup on red tray!
-  g.box(-4, 0, -3, 4, 0, 3, 0x991e1a);
-  g.box(-2, 1, -1, 0, 4, 1, 0xf7efe0);
-  g.box(-1, 5, 0, -1, 6, 0, 0xf7efe0);
-  g.set(-1, 3, 1, 0xff85b3, true); // sakura emblem
-  g.box(2, 1, -1, 3, 2, 1, 0xfff5e6);
-  g.set(2, 2, 0, 0xffd1e0, true); // warm fragrant sake
-  return g.compile({ voxelSize: vs, roughness: 0.4, emissiveBoost: 1.25 });
+  g.roundBox(-7, 0, -5, 7, 1, 5, 0x991e1a);
+  g.cylinder(-2, 2, 7, 0, 2.6, 2.6, 0xf7efe0);
+  g.cylinder(-2, 8, 11, 0, 1.4, 1.4, 0xf7efe0);
+  g.box(-3, 5, 2, -1, 6, 2, 0xff85b3, true);
+  g.cylinder(4, 2, 4, 0, 1.6, 1.6, 0xfff5e6);
+  g.set(4, 4, 0, 0xffd1e0, true);
+  return g.compile({ voxelSize: vs, roughness: 0.38, emissiveBoost: 1.25 });
 }
 
 export const DECOR_CATALOG = [

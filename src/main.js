@@ -1560,7 +1560,7 @@ function updateGuests(dt, elapsed) {
       if (g.def.boss) {
         g.body.position.y = Math.sin(elapsed * 2.2) * 0.05;
         if (!g.bossElixirApplied) {
-          updateBubbleSprite(g.bubble, { icon: '🟣', label: '需秘制神明汤!', progress: 1, border: '#c77dff', barColor: '#c77dff' });
+          updateBubbleSprite(g.bubble, { icon: '✨', label: '需秘制神明汤', progress: 1, border: '#c77dff', barColor: '#c77dff' });
         } else if (!g.bossPurified) {
           const pct = Math.round(g.bossScrubProgress * 100);
           updateBubbleSprite(g.bubble, { icon: '🧽', label: `晃动狂刷 ${pct}%`, progress: g.bossScrubProgress, border: '#ffe066', barColor: '#ffe066' });
@@ -1629,7 +1629,7 @@ function updateGuests(dt, elapsed) {
         }
         g.snackRequested = false;
         g.state = 'toCheckout';
-        updateBubbleSprite(g.bubble, { icon: '🪙', label: '去结账', progress: 1, border: '#ffd64d', barColor: '#ffd64d' });
+        updateBubbleSprite(g.bubble, { icon: '💰', label: '去结账', progress: 1, border: '#ffd64d', barColor: '#ffd64d' });
       }
     } else if (g.state === 'toCheckout') {
       const checkoutPos = world.receptionPoint.clone().add(new THREE.Vector3((i % 2) * 0.55 - 0.25, 0, 0.5));
@@ -1637,7 +1637,7 @@ function updateGuests(dt, elapsed) {
       g.walkPhase += dt * 9;
       g.body.position.y = Math.abs(Math.sin(g.walkPhase)) * 0.14;
       g.body.rotation.z = Math.sin(g.walkPhase) * 0.1;
-      updateBubbleSprite(g.bubble, { icon: '🪙', label: '去结账', progress: 1, border: '#ffd64d', barColor: '#ffd64d' });
+      updateBubbleSprite(g.bubble, { icon: '💰', label: '去结账', progress: 1, border: '#ffd64d', barColor: '#ffd64d' });
       if (arrived) {
         g.state = 'checkout';
         g.body.position.y = 0;
