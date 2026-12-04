@@ -35,7 +35,7 @@ export const HERB_STYLES = {
   muddyBoss: { name: '河神黑泥池', color: 0x262014, emissive: 0x141008, emissiveIntensity: 0.12, floatKind: 'mud' },
 };
 
-function buildVoxelLantern(scale = 1.0) {
+function buildVoxelLantern(scale = 1.0, cordTop = 26) {
   const g = new VoxelGrid();
   const darkWood = 0x3b1e0e;
   const trim = 0x6e391b;
@@ -62,7 +62,7 @@ function buildVoxelLantern(scale = 1.0) {
     g.set(4, y, u, motif, false);
     g.set(-4, y, u, motif, false);
   }
-  g.box(0, 12, 0, 0, 26, 0, darkWood);
+  if (cordTop >= 12) g.box(0, 12, 0, 0, cordTop, 0, darkWood);
   return g.compile({ voxelSize: 0.072 * scale, emissiveBoost: 1.45, castShadow: false, receiveShadow: false });
 }
 
@@ -97,8 +97,8 @@ function buildVoxelBoilerFurnace() {
   for (let x = -6; x <= 6; x++) {
     for (let z = -7; z <= 7; z++) g.set(x, 15, z, pickStone(x, 15, z));
   }
-  for (let y = 16; y <= 40; y++) {
-    const shrink = y < 22 ? 1 : y < 28 ? 2 : 3;
+  for (let y = 16; y <= 23; y++) {
+    const shrink = y < 19 ? 1 : y < 22 ? 2 : 3;
     for (let x = -5 + shrink; x <= 6; x++) {
       for (let z = -6 + shrink; z <= 6 - shrink; z++) g.set(x, y, z, pickStone(x, y, z));
     }
@@ -233,6 +233,8 @@ export function buildBathhouseScene(scene) {
     leafParticles: [],
     emptyBadges: [],
     grillSlots: new Map(),
+    potSlots: new Map(),
+    sushiKnife: null,
     bubbles: [],
     puddles: [],
     riverStrips: [],
@@ -420,7 +422,7 @@ export function buildBathhouseScene(scene) {
     hallGroup.add(createBox(0.26, 0.24, 19.2, darkTimberMat, rx, 7.66, -1.0));
   }
 
-  // --- GRAND WALKABLE 2ND FLOOR OPEN-ATRIUM DECK (y = 3.90) & RED-LACQUER STAIRCASE! ---
+  // --- WIDE-OPEN UNOBSTRUCTED 2ND FLOOR BANQUET HALL (y = 3.90) & RED-LACQUER STAIRCASE! ---
   const floor2Surfaces = [];
   const addFloor2Slab = (w, d, cx, cz) => {
     const slab = createBox(w, 0.28, d, floorMat, cx, FLOOR2_Y - 0.14, cz, { receiveShadow: true });
@@ -431,13 +433,12 @@ export function buildBathhouseScene(scene) {
     hallGroup.add(createBox(w + 0.08, 0.12, d + 0.08, darkTimberMat, cx, FLOOR2_Y - 0.32, cz));
     return slab;
   };
-  // 4 solid walkable 2F floor zones around the grand open central atrium + stairwell cutout!
-  addFloor2Slab(5.6, 19.1, -6.3, -1.05);  // West Dining Hall: x in [-9.1, -3.5], z in [-10.6, 8.5]
-  addFloor2Slab(6.9, 3.05, -0.05, 4.325); // South Gallery Bridge: x in [-3.5, 3.4], z in [2.8, 5.85]
-  addFloor2Slab(6.9, 3.8, -0.05, -8.7);   // North Bridge-View Gallery: x in [-3.5, 3.4], z in [-10.6, -6.8]
-  addFloor2Slab(5.7, 19.1, 6.25, -1.05);  // East Kitchen & Sake Bar Wing: x in [3.4, 9.1], z in [-10.6, 8.5]
+  // Giant completely open 2F banquet hall floor + flanking landings beside the South staircase!
+  addFloor2Slab(18.2, 16.5, 0.0, -2.35);  // Main Wide-Open Hall: x in [-9.1, 9.1], z in [-10.6, 5.9]
+  addFloor2Slab(5.6, 2.6, -6.3, 7.2);     // South-West Stair Top Landing: x in [-9.1, -3.5], z in [5.9, 8.5]
+  addFloor2Slab(5.7, 2.6, 6.25, 7.2);     // South-East Kitchen Tail: x in [3.4, 9.1], z in [5.9, 8.5]
 
-  // Carved Vermilion Railings framing Central Open Atrium & Stairwell Opening on 2F
+  // Carved Vermilion Guardrails ONLY along the South Stairwell Opening (center hall is 100% open!)
   const vermMat = getVoxelMaterial(0xa8281c, { roughness: 0.62 });
   const goldRailMat = getVoxelMaterial(0xe0a532, { roughness: 0.42, metalness: 0.2 });
   const addRailingSegment = (x0, z0, x1, z1, yBase = FLOOR2_Y) => {
@@ -457,17 +458,11 @@ export function buildBathhouseScene(scene) {
     }
     hallGroup.add(rg);
   };
-  // Atrium opening (x in [-3.5, 3.4], z in [-6.8, 2.8])
-  addRailingSegment(-3.5, -6.8, 3.4, -6.8);
-  addRailingSegment(-3.5, 2.8, 3.4, 2.8);
-  addRailingSegment(-3.5, -6.8, -3.5, 2.8);
-  addRailingSegment(3.4, -6.8, 3.4, 2.8);
-  // Stairwell opening (North & East rails — West edge left wide open for top step!)
+  // Stairwell opening guardrails ONLY (North & East edges — West edge wide open for top step!)
   addRailingSegment(-3.5, 5.85, 3.4, 5.85);
   addRailingSegment(3.4, 5.85, 3.4, 8.35);
 
-  // 2F Colliders protecting Atrium & Stairwell drop-offs
-  addCollider(-3.5, 3.4, -6.8, 2.8, 'atrium2', 2);
+  // 2F Colliders ONLY along the Stairwell drop-offs (zero blocking middle barriers!)
   addCollider(-3.5, 3.4, 5.70, 5.94, 'stairRail2N', 2);
   addCollider(3.22, 3.58, 5.82, 8.4, 'stairRail2E', 2);
 
@@ -562,9 +557,9 @@ export function buildBathhouseScene(scene) {
   terraceGroup.add(createBox(0.24, 0.78, 15.6, railMat, -16.1, 0.39, -0.6));
   terraceGroup.add(createBox(6.8, 0.78, 0.24, railMat, -12.8, 0.39, -8.3));
   terraceGroup.add(createBox(6.8, 0.78, 0.24, railMat, -12.8, 0.39, 7.1));
-  // Glowing veranda deck lanterns on corners
+  // Glowing veranda deck lanterns on corners (standing, no tall cord)
   for (const [lx, lz] of [[-15.8, -8.0], [-15.8, 6.8], [-15.8, -0.6]]) {
-    const lpost = buildVoxelLantern(0.62);
+    const lpost = buildVoxelLantern(0.62, 11);
     lpost.position.set(lx, 0.75, lz);
     terraceGroup.add(lpost);
     const halo = createSoftGlowHalo(2.2, 0.4, 0xffaa44);
@@ -579,8 +574,8 @@ export function buildBathhouseScene(scene) {
   const terraceColliders = [];
 
   // --- Hanging Lanterns & Stage 3 Festoon Upgrade ---
-  const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 5.6, parent = scene) => {
-    const g = buildVoxelLantern(scale);
+  const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 5.6, parent = scene, cordTop = 18) => {
+    const g = buildVoxelLantern(scale, cordTop);
     g.position.set(x, y, z);
     parent.add(g);
     animated.lanternMeshes.push({ group: g, phase: Math.random() * Math.PI * 2 });
@@ -603,35 +598,36 @@ export function buildBathhouseScene(scene) {
     }
   };
 
-  // 1F Warm Lanterns (positioned neatly below 2F beams or inside the grand open Central Atrium!)
-  addHangingLantern(-1.75, 2.7, -10.2, 0.95, true, 5.2);
-  addHangingLantern(1.75, 2.7, -10.2, 0.95, false);
-  addHangingLantern(0, 2.9, -7.2, 1.15, true, 6.0);
-  addHangingLantern(-5.6, 2.95, 2.4, 1.05, true, 5.8);
-  addHangingLantern(-0.2, 4.5, -2.0, 1.38, true, 6.8); // Grand Central Atrium chandelier visible from BOTH floors!
-  addHangingLantern(5.4, 2.95, 2.2, 1.05, true, 5.6);
-  addHangingLantern(1.4, 2.95, 4.6, 1.0, true, 5.2);
+  // 1F Warm Lanterns (short ceiling cords so ZERO sticks ever poke through the 2F floor!)
+  addHangingLantern(-1.75, 2.7, -10.2, 0.95, true, 5.2, scene, 13);
+  addHangingLantern(1.75, 2.7, -10.2, 0.95, false, 0, scene, 13);
+  addHangingLantern(0, 2.72, -7.2, 1.08, true, 6.0, scene, 12);
+  addHangingLantern(-5.6, 2.72, 2.4, 1.02, true, 5.8, scene, 12);
+  addHangingLantern(-0.2, 2.72, -2.0, 1.12, true, 6.6, scene, 12);
+  addHangingLantern(5.4, 2.72, 2.2, 1.02, true, 5.6, scene, 12);
+  addHangingLantern(1.4, 2.72, 4.6, 0.98, true, 5.2, scene, 12);
 
-  // 2F Izakaya Warm Hanging Lanterns (y = 6.65 under the raised timber rafters!)
+  // 2F Izakaya Warm Hanging Lanterns (all mounted cleanly high at y = 6.65 under the rafters!)
   const secondFloorGroup = new THREE.Group();
   secondFloorGroup.visible = false;
   scene.add(secondFloorGroup);
-  addHangingLantern(-6.2, 6.55, 2.2, 1.15, true, 6.4, secondFloorGroup);
-  addHangingLantern(-6.2, 6.55, -2.6, 1.15, true, 6.2, secondFloorGroup);
-  addHangingLantern(-6.2, 6.55, -7.2, 1.05, false, 0, secondFloorGroup);
-  addHangingLantern(5.8, 6.55, -2.2, 1.15, true, 6.4, secondFloorGroup);
-  addHangingLantern(5.8, 6.55, 2.6, 1.15, true, 6.2, secondFloorGroup);
-  addHangingLantern(0.0, 6.65, 4.3, 1.1, false, 0, secondFloorGroup);
-  addHangingLantern(0.0, 6.65, -8.5, 1.1, false, 0, secondFloorGroup);
+  addHangingLantern(-6.2, 6.65, 2.2, 1.15, true, 6.4, secondFloorGroup, 18);
+  addHangingLantern(-6.2, 6.65, -2.6, 1.15, true, 6.2, secondFloorGroup, 18);
+  addHangingLantern(-6.2, 6.65, -7.2, 1.05, false, 0, secondFloorGroup, 18);
+  addHangingLantern(0.0, 6.65, -2.0, 1.22, true, 6.8, secondFloorGroup, 18);
+  addHangingLantern(5.8, 6.65, -2.2, 1.15, true, 6.4, secondFloorGroup, 18);
+  addHangingLantern(5.8, 6.65, 2.6, 1.15, true, 6.2, secondFloorGroup, 18);
+  addHangingLantern(0.0, 6.65, 4.3, 1.1, false, 0, secondFloorGroup, 18);
+  addHangingLantern(0.0, 6.65, -8.5, 1.1, false, 0, secondFloorGroup, 18);
 
-  // Stage 3 Extra Festive Lanterns Group
+  // Stage 3 Extra Festive Lanterns Group (cleanly under 1F ceiling or high under 2F rafters!)
   const stage3DecorGroup = new THREE.Group();
   stage3DecorGroup.visible = false;
   scene.add(stage3DecorGroup);
-  addHangingLantern(-5.6, 2.95, -6.4, 1.02, false, 0, stage3DecorGroup);
-  addHangingLantern(5.2, 2.95, -6.4, 1.02, false, 0, stage3DecorGroup);
-  addHangingLantern(-0.4, 5.4, 1.2, 1.25, false, 0, stage3DecorGroup);
-  addHangingLantern(-5.6, 6.5, 6.2, 1.05, false, 0, stage3DecorGroup);
+  addHangingLantern(-5.6, 2.72, -6.4, 1.0, false, 0, stage3DecorGroup, 12);
+  addHangingLantern(5.2, 2.72, -6.4, 1.0, false, 0, stage3DecorGroup, 12);
+  addHangingLantern(-0.4, 6.65, 1.4, 1.18, false, 0, stage3DecorGroup, 18);
+  addHangingLantern(-5.6, 6.65, 6.2, 1.05, false, 0, stage3DecorGroup, 18);
 
   const setShopStage = (stage) => {
     currentShopStage = stage;
@@ -948,7 +944,7 @@ export function buildBathhouseScene(scene) {
   cabinet.position.set(0.95, 0, 0.2);
   serviceGroup.add(cabinet);
 
-  const deskLantern = buildVoxelLantern(0.58);
+  const deskLantern = buildVoxelLantern(0.58, 11);
   deskLantern.position.set(-0.38, 1.0, -2.65);
   serviceGroup.add(deskLantern);
   const deskHalo = createSoftGlowHalo(1.6, 0.45, 0xffa63d);
@@ -1134,17 +1130,15 @@ export function buildBathhouseScene(scene) {
   kitchenGroup.add(kitchenCounter);
   addCollider(6.75, 9.0, -4.45, 4.25, 'kitchen2', 2);
 
-  // Overhead wooden Izakaya canopy beam + glowing red Noren curtains（「百鬼食堂」）
-  kitchenGroup.add(createBox(0.32, 0.24, 8.6, darkTimberMat, -0.68, 2.75, 0));
-  kitchenGroup.add(createBox(0.18, 2.75, 0.18, vermMat, -0.68, 1.38, -4.15));
-  kitchenGroup.add(createBox(0.18, 2.75, 0.18, vermMat, -0.68, 1.38, 4.15));
+  // High Overhead wooden Izakaya canopy beam + glowing red Noren curtains (NO front pillars blocking walkways!)
+  kitchenGroup.add(createBox(0.28, 0.22, 8.6, darkTimberMat, -0.68, 2.98, 0));
   const norenMat = getVoxelMaterial(0xb8291e, { roughness: 0.85 });
   const norenTrim = getVoxelMaterial(0xffe194, { roughness: 0.6 });
   for (let nz = -3.5; nz <= 3.5; nz += 1.4) {
-    kitchenGroup.add(createBox(0.06, 0.72, 1.15, norenMat, -0.68, 2.32, nz));
-    kitchenGroup.add(createBox(0.08, 0.08, 1.15, norenTrim, -0.68, 2.0, nz));
+    kitchenGroup.add(createBox(0.06, 0.56, 1.15, norenMat, -0.68, 2.62, nz));
+    kitchenGroup.add(createBox(0.08, 0.07, 1.15, norenTrim, -0.68, 2.34, nz));
   }
-  // Wooden menu signboard hanging above kitchen
+  // Wooden menu signboard hanging high above kitchen
   const menuCanvas = document.createElement('canvas');
   menuCanvas.width = 512;
   menuCanvas.height = 128;
@@ -1157,14 +1151,14 @@ export function buildBathhouseScene(scene) {
   mctx.fillStyle = '#ffe599';
   mctx.font = 'bold 46px "Microsoft YaHei", serif';
   mctx.textAlign = 'center';
-  mctx.fillText('🏮 百 鬼 食 堂 · 现 烤 现 煮 🏮', 256, 80);
+  mctx.fillText('🏮 百 鬼 食 堂 · 现 烤 现 炒 🏮', 256, 80);
   const menuTex = new THREE.CanvasTexture(menuCanvas);
   menuTex.colorSpace = THREE.SRGBColorSpace;
   const menuBoard = new THREE.Mesh(
     new THREE.PlaneGeometry(3.6, 0.88),
     new THREE.MeshBasicMaterial({ map: menuTex })
   );
-  menuBoard.position.set(-0.75, 3.12, 0);
+  menuBoard.position.set(-0.75, 3.36, 0);
   menuBoard.rotation.y = -Math.PI / 2;
   kitchenGroup.add(menuBoard);
 
@@ -1213,25 +1207,58 @@ export function buildBathhouseScene(scene) {
     trayDish.position.set(0.0, 0.32, 0.0);
     itemVisual.add(trayDish);
 
-    // Live sizzling item sitting right on the charcoal grate while actively grilling!
-    const liveMat = new THREE.MeshStandardMaterial({ color: 0xe68b67, emissive: 0x331405, emissiveIntensity: 0.4, roughness: 0.5 });
-    const liveMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.34), liveMat);
-    liveMesh.position.set(0, 0.35, 0);
-    liveMesh.visible = false;
-    sg.add(liveMesh);
-    animated.grillSlots.set(dishId, { liveMesh, liveMat, state: 'idle', worldPos: sg.position.clone() });
+    // Live sizzling item sitting right on the charcoal grate (flips 180° & brushes glossy glaze halfway!)
+    const liveGroup = new THREE.Group();
+    liveGroup.position.set(0, 0.35, 0);
+    liveGroup.visible = false;
+    const liveMat = new THREE.MeshStandardMaterial({ color: 0xe68b67, emissive: 0x331405, emissiveIntensity: 0.4, roughness: 0.45 });
+    const liveBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.10, 0.34), liveMat);
+    liveGroup.add(liveBody);
+    // Seared grill marks + glossy glaze stripes visible on the flipped side!
+    const glazeMat = new THREE.MeshStandardMaterial({ color: 0x9e3b10, emissive: 0x451404, emissiveIntensity: 0.35, roughness: 0.2 });
+    const glazeBar1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.05), glazeMat);
+    glazeBar1.position.set(0, -0.055, -0.08);
+    liveGroup.add(glazeBar1);
+    const glazeBar2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.05), glazeMat);
+    glazeBar2.position.set(0, -0.055, 0.08);
+    liveGroup.add(glazeBar2);
+    sg.add(liveGroup);
+    animated.grillSlots.set(dishId, {
+      liveMesh: liveGroup,
+      liveMat,
+      glazeMat,
+      state: 'idle',
+      targetRotX: 0,
+      flipHop: 0,
+      worldPos: sg.position.clone(),
+    });
   };
 
-  addKitchenStation(-3.35, 'eel', 'grill', '炭火烤制「蒲烧鳗鱼」', (sg, iv) => buildCharcoalGrillStation('eel', sg, iv));
-  addKitchenStation(-2.05, 'fish', 'grill', '炭火烤制「盐烤秋刀鱼」', (sg, iv) => buildCharcoalGrillStation('fish', sg, iv));
+  addKitchenStation(-3.35, 'eel', 'grill', '炭火烤制「蒲烧鳗鱼」（需翻面刷酱）', (sg, iv) => buildCharcoalGrillStation('eel', sg, iv));
+  addKitchenStation(-2.05, 'fish', 'grill', '炭火烤制「盐烤秋刀鱼」（需翻面刷酱）', (sg, iv) => buildCharcoalGrillStation('fish', sg, iv));
 
-  // Station 3: Steaming Ramen Boiler Pot
-  addKitchenStation(-0.72, 'ramen', 'pot', '按住控火煮「妖怪豚骨拉面」', (sg, iv) => {
+  // Station 3: Steaming Ramen Wok / Boiler Pot (Interactive Wiggle/Click Stir-Fry!)
+  addKitchenStation(-0.72, 'ramen', 'pot', '下锅翻炒颠勺煮「妖怪豚骨拉面」', (sg, iv) => {
     sg.add(createBox(0.78, 0.44, 0.78, 0x5c3620, 0, 0.22, 0));
-    sg.add(createBox(0.62, 0.08, 0.62, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.42), toneMapped: false }), 0, 0.44, 0));
+    const broth = createBox(0.62, 0.08, 0.62, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.42), toneMapped: false }), 0, 0.44, 0);
+    sg.add(broth);
     const bowl = buildServedDishMesh('ramen');
     bowl.position.set(0, 0.48, 0);
     iv.add(bowl);
+    // Live stirring ingredients + wooden ladle that swirl & toss in the air when cooking!
+    const stirGroup = new THREE.Group();
+    stirGroup.position.set(0, 0.49, 0);
+    stirGroup.visible = false;
+    stirGroup.add(createBox(0.28, 0.08, 0.24, 0xffe28a, -0.06, 0.04, 0.04)); // noodles clump
+    stirGroup.add(createBox(0.14, 0.06, 0.14, 0xd46a4c, 0.12, 0.06, -0.08)); // chashu slice
+    stirGroup.add(createBox(0.11, 0.06, 0.11, 0xffb824, -0.14, 0.06, -0.1)); // soft egg
+    const ladle = new THREE.Group();
+    ladle.add(createBox(0.06, 0.38, 0.06, 0x8f5228, 0.16, 0.22, 0.14));
+    ladle.add(createBox(0.14, 0.05, 0.14, 0x6e3a19, 0.12, 0.04, 0.1));
+    ladle.rotation.z = -0.35;
+    stirGroup.add(ladle);
+    sg.add(stirGroup);
+    animated.potSlots.set('ramen', { stirGroup, broth, active: false, stirs: 0, tossAnim: 0, worldPos: sg.position.clone() });
     for (let i = 0; i < 3; i++) {
       const puff = buildVoxelSteamPuff();
       puff.position.set((i - 1) * 0.15, 0.55 + i * 0.3, 0);
@@ -1240,29 +1267,46 @@ export function buildBathhouseScene(scene) {
     }
   });
 
-  // Station 4: Warm Partitioned Oden Pot
-  addKitchenStation(0.62, 'oden', 'pot', '按住控火捞「暖胃关东煮」', (sg, iv) => {
+  // Station 4: Warm Partitioned Oden Pot (Interactive Stir & Skewer!)
+  addKitchenStation(0.62, 'oden', 'pot', '下锅搅炖翻煮「暖胃关东煮」', (sg, iv) => {
     sg.add(createBox(0.76, 0.32, 0.76, 0x8a5228, 0, 0.16, 0));
-    sg.add(createBox(0.64, 0.06, 0.64, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.98, 0.34), toneMapped: false }), 0, 0.31, 0));
+    const broth = createBox(0.64, 0.06, 0.64, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.98, 0.34), toneMapped: false }), 0, 0.31, 0);
+    sg.add(broth);
     sg.add(createBox(0.64, 0.09, 0.04, 0x593216, 0, 0.34, 0));
     sg.add(createBox(0.04, 0.09, 0.64, 0x593216, 0, 0.34, 0));
     const odenMesh = buildServedDishMesh('oden');
     odenMesh.position.set(0, 0.36, 0);
     iv.add(odenMesh);
+    const stirGroup = new THREE.Group();
+    stirGroup.position.set(0, 0.37, 0);
+    stirGroup.visible = false;
+    stirGroup.add(createBox(0.16, 0.09, 0.16, 0xf2e4c4, -0.14, 0.05, -0.12)); // daikon
+    stirGroup.add(createBox(0.12, 0.09, 0.12, 0xe8b57d, 0.14, 0.05, 0.12)); // chikuwa
+    stirGroup.add(createBox(0.13, 0.08, 0.13, 0x736b64, -0.12, 0.05, 0.14)); // konjac
+    const ladle = new THREE.Group();
+    ladle.add(createBox(0.05, 0.36, 0.05, 0x8f5228, 0.16, 0.2, -0.14));
+    ladle.rotation.z = -0.3;
+    stirGroup.add(ladle);
+    sg.add(stirGroup);
+    animated.potSlots.set('oden', { stirGroup, broth, active: false, stirs: 0, tossAnim: 0, worldPos: sg.position.clone() });
   });
 
-  // Station 5: Hinoki Sushi Cutting Board + Gleaming Chef Knife (3-Chop Rhythm!)
-  addKitchenStation(1.94, 'sushi', 'board', '快切 3 刀做「河童黄瓜寿司」', (sg, iv) => {
+  // Station 5: Hinoki Sushi Cutting Board + Animated Gleaming Chef Knife (3 Chops + 1 Roll!)
+  addKitchenStation(1.94, 'sushi', 'board', '快切 3 刀再卷制「河童黄瓜寿司」', (sg, iv) => {
     sg.add(createBox(0.64, 0.1, 0.84, 0xd49d5d, 0, 0.05, 0)); // thick hinoki cutting board
-    sg.add(createBox(0.14, 0.03, 0.42, 0xdce6f0, -0.18, 0.12, 0.12)); // steel sushi knife blade
-    sg.add(createBox(0.08, 0.06, 0.18, 0x452210, -0.18, 0.12, -0.16)); // knife handle
+    const knifeGroup = new THREE.Group();
+    knifeGroup.position.set(-0.14, 0.13, 0.0);
+    knifeGroup.add(createBox(0.14, 0.03, 0.42, 0xdce6f0, 0, 0, 0.12)); // steel sushi knife blade
+    knifeGroup.add(createBox(0.08, 0.06, 0.18, 0x452210, 0, 0, -0.16)); // knife handle
+    sg.add(knifeGroup);
+    animated.sushiKnife = { group: knifeGroup, chopAnim: 0 };
     const su = buildServedDishMesh('sushi');
     su.position.set(0.1, 0.11, 0);
     iv.add(su);
   });
 
   // Station 6: Copper Sakura Sake Warmer
-  addKitchenStation(3.24, 'sake', 'sake', '按住温热「樱花清酒」', (sg, iv) => {
+  addKitchenStation(3.24, 'sake', 'sake', '按住控温热「樱花清酒」', (sg, iv) => {
     sg.add(createBox(0.68, 0.28, 0.68, 0x9e532b, 0, 0.14, 0)); // warm copper warmer box
     sg.add(createBox(0.54, 0.06, 0.54, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.85, 0.95), toneMapped: false }), 0, 0.27, 0));
     const sk = buildServedDishMesh('sake');
@@ -1273,21 +1317,55 @@ export function buildBathhouseScene(scene) {
   const setGrillVisual = (dishId, phase) => {
     const slot = animated.grillSlots.get(dishId);
     if (!slot) return;
+    const prev = slot.state;
     slot.state = phase;
     slot.liveMesh.visible = phase !== 'idle';
-    if (phase === 'cooking') {
-      slot.liveMat.color.setHex(0xe88b5a);
-      slot.liveMat.emissive.setHex(0x6e2a08);
-      slot.liveMat.emissiveIntensity = 0.55;
+    if (phase === 'idle') {
+      slot.targetRotX = 0;
+      slot.liveMesh.rotation.x = 0;
+      slot.flipHop = 0;
+    } else if (phase === 'cooking') {
+      slot.targetRotX = 0;
+      slot.liveMesh.rotation.x = 0;
+      slot.liveMat.color.setHex(0xe8946e);
+      slot.liveMat.emissive.setHex(0x5c2208);
+      slot.liveMat.emissiveIntensity = 0.45;
+    } else if (phase === 'needFlip') {
+      slot.targetRotX = 0;
+      slot.liveMat.color.setHex(0xffa938);
+      slot.liveMat.emissive.setHex(0xd4580a);
+      slot.liveMat.emissiveIntensity = 0.95;
+    } else if (phase === 'flipped') {
+      slot.targetRotX = Math.PI;
+      if (prev !== 'flipped') slot.flipHop = 1.0;
+      slot.liveMat.color.setHex(0xd97324);
+      slot.liveMat.emissive.setHex(0x8c3508);
+      slot.liveMat.emissiveIntensity = 0.72;
+      slot.glazeMat.color.setHex(0xb84610);
     } else if (phase === 'perfect') {
-      slot.liveMat.color.setHex(0xffc83b);
-      slot.liveMat.emissive.setHex(0xff9214);
-      slot.liveMat.emissiveIntensity = 1.35;
+      slot.liveMat.color.setHex(0xffcf3d);
+      slot.liveMat.emissive.setHex(0xff9414);
+      slot.liveMat.emissiveIntensity = 1.4;
+      slot.glazeMat.color.setHex(0xffb424);
     } else if (phase === 'burnt') {
       slot.liveMat.color.setHex(0x211d1c);
       slot.liveMat.emissive.setHex(0x1a0804);
       slot.liveMat.emissiveIntensity = 0.2;
+      slot.glazeMat.color.setHex(0x141110);
     }
+  };
+
+  const setPotVisual = (dishId, active, stirs = 0, triggerToss = false) => {
+    const slot = animated.potSlots.get(dishId);
+    if (!slot) return;
+    slot.active = active;
+    slot.stirs = stirs;
+    slot.stirGroup.visible = active;
+    if (triggerToss) slot.tossAnim = 1.0;
+  };
+
+  const triggerKnifeChop = () => {
+    if (animated.sushiKnife) animated.sushiKnife.chopAnim = 1.0;
   };
 
   // --- 2F IZAKAYA DINING TABLE FACTORY (Used for 2 Starter 2F Tables + Player DIY Tables!) ---
@@ -1381,12 +1459,10 @@ export function buildBathhouseScene(scene) {
 
     if (isSecondFloor) {
       if (currentShopStage < 2) return false;
-      // Must sit inside one of the 4 walkable 2F deck zones (excluding atrium & stairwell)
-      const in2FWest = x - hw >= -8.8 && x + hw <= -3.7 && z - hd >= -10.1 && z + hd <= 8.0;
-      const in2FSouth = x - hw >= -3.5 && x + hw <= 3.2 && z - hd >= 3.0 && z + hd <= 5.65;
-      const in2FNorth = x - hw >= -3.5 && x + hw <= 3.2 && z - hd >= -10.1 && z + hd <= -7.0;
-      const in2FEast = x - hw >= 3.6 && x + hw <= 6.55 && z - hd >= -10.1 && z + hd <= 7.9;
-      if (!in2FWest && !in2FSouth && !in2FNorth && !in2FEast) return false;
+      // Wide-open 2F banquet hall (entire main floor + flanking south landings, keeping stairwell opening clear!)
+      const in2FMain = x - hw >= -8.8 && x + hw <= 6.55 && z - hd >= -10.1 && z + hd <= 5.65;
+      const in2FWestTail = x - hw >= -8.8 && x + hw <= -3.7 && z - hd >= 5.5 && z + hd <= 8.0;
+      if (!in2FMain && !in2FWestTail) return false;
       // Keep stair top landing clear so guests never get blocked climbing up!
       if (!def.walkable && x > -5.5 - hw && z + hd > 5.5) return false;
 
@@ -1849,17 +1925,40 @@ export function buildBathhouseScene(scene) {
         eb.sprite.position.y = eb.baseY + Math.sin(elapsed * 4.2 + eb.phase) * 0.055;
       }
     }
-    // Live sizzling charcoal grill pulse + smoke puffs when food is cooking/perfect/burnt!
+    // Live sizzling charcoal grill flip-hop + pulse + smoke puffs!
     for (const [, slot] of animated.grillSlots.entries()) {
       if (slot.state === 'idle') continue;
-      slot.liveMesh.position.y = 0.35 + Math.sin(elapsed * 16) * 0.012;
-      if (Math.random() < dt * (slot.state === 'burnt' ? 12 : 6)) {
-        const col = slot.state === 'burnt' ? 0x262120 : slot.state === 'perfect' ? 0xffd252 : 0xffe4c4;
+      slot.liveMesh.rotation.x += (slot.targetRotX - slot.liveMesh.rotation.x) * Math.min(1, dt * 11);
+      if (slot.flipHop > 0) slot.flipHop = Math.max(0, slot.flipHop - dt * 3.8);
+      const hopY = Math.sin(slot.flipHop * Math.PI) * 0.28;
+      const needPulse = slot.state === 'needFlip' ? Math.abs(Math.sin(elapsed * 9)) * 0.045 : 0;
+      slot.liveMesh.position.y = 0.35 + Math.sin(elapsed * 16) * 0.012 + hopY + needPulse;
+      const smokeRate = slot.state === 'burnt' ? 12 : slot.state === 'needFlip' ? 9 : 6;
+      if (Math.random() < dt * smokeRate) {
+        const col = slot.state === 'burnt' ? 0x262120 : slot.state === 'perfect' ? 0xffd252 : slot.state === 'needFlip' ? 0xff9130 : 0xffe4c4;
         const wx = 7.53;
         const wy = FLOOR2_Y + 1.38;
         const wz = -0.1 + slot.worldPos.z;
         spawnScrubBubbles(wx, wy, wz, col, 1);
       }
+    }
+    // Live stirring / wok-toss animation on 2F boiling pots!
+    for (const [, pslot] of animated.potSlots.entries()) {
+      if (!pslot.active) continue;
+      if (pslot.tossAnim > 0) pslot.tossAnim = Math.max(0, pslot.tossAnim - dt * 4.2);
+      const tossArc = Math.sin(pslot.tossAnim * Math.PI);
+      pslot.stirGroup.rotation.y += dt * (2.6 + pslot.tossAnim * 12.0);
+      pslot.stirGroup.position.y = (pslot.broth.position.y + 0.05) + tossArc * 0.24 + Math.sin(elapsed * 12) * 0.012;
+      if (Math.random() < dt * 5) {
+        spawnScrubBubbles(7.53, FLOOR2_Y + 1.5, -0.1 + pslot.worldPos.z, 0xffedb5, 1);
+      }
+    }
+    // Animated chopping chef knife on Hinoki Sushi Board
+    if (animated.sushiKnife && animated.sushiKnife.chopAnim > 0) {
+      animated.sushiKnife.chopAnim = Math.max(0, animated.sushiKnife.chopAnim - dt * 6.5);
+      const cArc = Math.sin(animated.sushiKnife.chopAnim * Math.PI);
+      animated.sushiKnife.group.position.y = 0.13 + cArc * 0.18;
+      animated.sushiKnife.group.rotation.x = -cArc * 0.42;
     }
   };
 
@@ -1901,6 +2000,8 @@ export function buildBathhouseScene(scene) {
     spawnLeafBurst,
     setStationStockVisual,
     setGrillVisual,
+    setPotVisual,
+    triggerKnifeChop,
     setTableDishVisual,
     updateAtmosphere,
   };

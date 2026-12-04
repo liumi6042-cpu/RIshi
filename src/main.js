@@ -314,8 +314,12 @@ const state = {
   elegance: 0,
   stock: createFullStock(),
   grills: {
-    eel: { active: false, progress: 0, phase: 'idle', alerted: false },
-    fish: { active: false, progress: 0, phase: 'idle', alerted: false },
+    eel: { active: false, progress: 0, flipped: false, phase: 'idle', alerted: false },
+    fish: { active: false, progress: 0, flipped: false, phase: 'idle', alerted: false },
+  },
+  pots: {
+    ramen: { active: false, stirs: 0, startTime: 0 },
+    oden: { active: false, stirs: 0, startTime: 0 },
   },
   chopping: { hits: 0, firstHitTime: 0 },
   coinChimeQueue: [],
@@ -555,10 +559,10 @@ function returnHeldItemToShelf(itemId) {
 function getNightDifficulty() {
   const n = Math.max(1, state.night);
   const chillMult = state.activePolicy?.id === 'sakura_chill' ? 0.82 : 1.0;
-  // Night 1: forgiving, Night 2: normal, Night 3..10+: increasingly fast & demanding!
-  const patienceDrainMult = (n === 1 ? 0.78 : n === 2 ? 0.94 : Math.min(2.2, 0.94 + (n - 2) * 0.14)) * chillMult;
-  const soakScale = n <= 2 ? 1.0 : Math.max(0.66, 1.0 - (n - 2) * 0.044);
-  const checkoutWaitSec = Math.max(14, (34 - (n - 1) * 2.1) / chillMult);
+  // Brisk, tense pacing from Night 1 and escalating sharply every night!
+  const patienceDrainMult = (n === 1 ? 1.38 : n === 2 ? 1.62 : Math.min(3.4, 1.62 + (n - 2) * 0.24)) * chillMult;
+  const soakScale = n === 1 ? 0.9 : n === 2 ? 0.84 : Math.max(0.56, 0.84 - (n - 2) * 0.045);
+  const checkoutWaitSec = Math.max(9.5, (20 - (n - 1) * 1.25) / chillMult);
   return { patienceDrainMult, soakScale, checkoutWaitSec };
 }
 
@@ -1136,7 +1140,7 @@ function spawnGuest(forcedKind = null) {
   }
 
   const diff = getNightDifficulty();
-  const baseSoak = def.boss ? 999 : def.vip ? 28 : 24;
+  const baseSoak = def.boss ? 999 : def.vip ? 22 : 19;
   const guest = {
     id: `guest_${Date.now()}_${Math.random()}`,
     kind,
@@ -1151,13 +1155,13 @@ function spawnGuest(forcedKind = null) {
     servedDishQuality: 'normal',
     directTo2F: false,
     diningWaitTimer: 0,
-    diningMaxWait: 32,
+    diningMaxWait: 24,
     eatTimer: 0,
     herbSatisfied: false,
     snackRequested: false,
     snackSatisfied: false,
     soakTimer: 0,
-    soakDuration: def.boss ? 999 : Math.max(13, baseSoak * diff.soakScale),
+    soakDuration: def.boss ? 999 : Math.max(10.5, baseSoak * diff.soakScale),
     bossElixirApplied: false,
     bossScrubProgress: 0,
     bossPurified: false,
@@ -1223,10 +1227,9 @@ function sendGuestToSecondFloor(guest, table) {
   table.occupant = guest;
   guest.targetTable = table;
   guest.wantedDish = pickWantedDish(guest.kind);
-  const diff = getNightDifficulty();
-  guest.diningMaxWait = Math.max(22, 42 - (state.night - 1) * 1.8);
+  guest.diningMaxWait = Math.max(15, 29 - (state.night - 1) * 1.4);
   guest.diningWaitTimer = guest.diningMaxWait;
-  guest.eatTimer = 7.5;
+  guest.eatTimer = 6.5;
   guest.state = 'toStairsUp';
   updateBubbleSprite(guest.bubble, { icon: '🍜', label: '上二楼吃宵夜!', progress: 1, border: '#ffbe4d', barColor: '#ffbe4d' });
 }
@@ -1251,16 +1254,16 @@ function serveDishToGuest(guest, dishId, quality = 'normal', byChef = false) {
   return true;
 }
 
-// Move cleanly on 2F floor while steering smoothly around the Central Open Atrium!
+// Walk directly across the wide-open 2F Banquet Hall (only steering cleanly around the South Stairwell opening!)
 function moveToward2F(obj, targetVec, speed, dt) {
   let waypoint = targetVec;
   const curX = obj.position.x;
   const curZ = obj.position.z;
-  const crossingAtrium =
-    (curX < -3.2 && targetVec.x > 3.0 && curZ < 3.0 && targetVec.z < 3.0) ||
-    (curX > 3.0 && targetVec.x < -3.2 && curZ < 3.0 && targetVec.z < 3.0);
-  if (crossingAtrium) {
-    waypoint = new THREE.Vector3(curX < 0 ? -4.4 : 4.4, world.FLOOR2_Y, 4.35);
+  const crossingStairwell =
+    (curZ > 5.3 && targetVec.z > 5.3 && ((curX < -3.3 && targetVec.x > 3.2) || (curX > 3.2 && targetVec.x < -3.3))) ||
+    (targetVec.z > 5.7 && targetVec.x < -3.5 && curX > -3.2 && curZ > 4.6);
+  if (crossingStairwell) {
+    waypoint = new THREE.Vector3(-4.4, world.FLOOR2_Y, 4.9);
   }
   const dx = waypoint.x - curX;
   const dz = waypoint.z - curZ;
@@ -1462,7 +1465,7 @@ function updateGuests(dt, elapsed) {
           g.targetTub = tub;
           g.state = 'toTub';
         } else {
-          let drain = (state.souvenirs.has('yukionna') ? 0.012 : 0.025) * diff.patienceDrainMult;
+          let drain = (state.souvenirs.has('yukionna') ? 0.024 : 0.044) * diff.patienceDrainMult;
           if (benchCount > 0) drain *= Math.max(0.35, 1 - benchCount * 0.24);
           g.patience = Math.max(0, g.patience - dt * drain);
           updateBubbleSprite(g.bubble, {
@@ -1546,13 +1549,13 @@ function updateGuests(dt, elapsed) {
         g.chilled = true;
         bumpCombo(0);
         g.body.position.x = Math.sin(elapsed * 42) * 0.04;
-        g.patience = Math.max(0.1, g.patience - dt * (g.def.coldSensitive ? 0.095 : 0.045) * diff.patienceDrainMult);
+        g.patience = Math.max(0.1, g.patience - dt * (g.def.coldSensitive ? 0.125 : 0.065) * diff.patienceDrainMult);
         updateBubbleSprite(g.bubble, { icon: '🥶', label: '水凉啦!', progress: g.patience, border: '#66c2ff', barColor: '#66c2ff' });
       } else {
         g.body.position.x = 0;
         g.body.position.y = Math.sin(elapsed * 2.4 + g.walkPhase) * 0.04;
         const waitingForService = !g.herbSatisfied || (g.snackRequested && !g.snackSatisfied);
-        g.soakTimer += dt * (waitingForService ? 0.72 * Math.min(1.35, 0.85 + diff.patienceDrainMult * 0.25) : 1.25);
+        g.soakTimer += dt * (waitingForService ? 0.96 * Math.min(1.55, 0.92 + diff.patienceDrainMult * 0.22) : 1.32);
 
         if (!g.herbSatisfied) {
           const herbIcon = g.wantedHerb === 'yuzu' ? '🍋' : g.wantedHerb === 'mugwort' ? '🌿' : g.wantedHerb === 'elixir' ? '🟣' : '🌸';
@@ -1692,7 +1695,8 @@ function updateGuests(dt, elapsed) {
       }
     } else if (g.state === 'diningWait') {
       const waiterCalm = state.workerLevels.waiter >= 2 ? 0.7 : 1.0;
-      g.diningWaitTimer -= dt * diff.patienceDrainMult * waiterCalm;
+      const diningDrainRate = (0.95 + Math.max(0, diff.patienceDrainMult - 1) * 0.65) * waiterCalm;
+      g.diningWaitTimer -= dt * diningDrainRate;
       const pct = Math.max(0, g.diningWaitTimer / Math.max(1, g.diningMaxWait));
       const dishDef = SUPPLY_CATALOG[g.wantedDish] || SUPPLY_CATALOG.ramen;
       g.body.position.y = Math.sin(elapsed * 2.8 + g.walkPhase) * 0.03;
@@ -1980,8 +1984,9 @@ function updateWorkers(dt, elapsed) {
   }
 }
 
-// --- 2F Live Charcoal Grill Simulation (Sizzle -> Golden Perfect -> Burnt!) ---
+// --- 2F Live Charcoal Grill Simulation (Sizzle -> Flip & Brush Glaze -> Golden Perfect -> Burnt!) ---
 function updateGrills(dt) {
+  let anyNeedFlip = false;
   let anyPerfect = false;
   let anyBurnt = false;
   const hasChefGuard = (state.workerLevels.chef || 0) >= 1;
@@ -1989,26 +1994,37 @@ function updateGrills(dt) {
   for (const dishId of ['eel', 'fish']) {
     const gr = state.grills[dishId];
     if (!gr || !gr.active) continue;
-    // Chef watches the grill so food holds at golden perfect without burning!
-    const maxProg = hasChefGuard ? 0.84 : 1.18;
-    gr.progress = Math.min(maxProg, gr.progress + dt * 0.125);
+    // Kappa Master Chef watches the grill: auto-flips halfway & holds golden perfect without burning!
+    const maxProg = hasChefGuard ? 0.85 : 1.18;
+    gr.progress = Math.min(maxProg, gr.progress + dt * 0.11);
 
-    let nextPhase = 'cooking';
-    if (gr.progress >= 0.96) nextPhase = 'burnt';
-    else if (gr.progress >= 0.62) nextPhase = 'perfect';
+    if (hasChefGuard && !gr.flipped && gr.progress >= 0.44) {
+      gr.flipped = true;
+      gr.phase = 'flipped';
+      world.setGrillVisual(dishId, 'flipped');
+    }
+
+    let nextPhase = gr.flipped ? 'flipped' : 'cooking';
+    if (gr.progress >= 0.98) nextPhase = 'burnt';
+    else if (gr.flipped && gr.progress >= 0.68) nextPhase = 'perfect';
+    else if (!gr.flipped && gr.progress >= 0.34) nextPhase = 'needFlip';
 
     if (nextPhase !== gr.phase) {
       gr.phase = nextPhase;
       world.setGrillVisual(dishId, nextPhase);
       const dishName = SUPPLY_CATALOG[dishId].name;
-      if (nextPhase === 'perfect') {
+      if (nextPhase === 'needFlip') {
+        sound.coalFire();
+        showBanner(`🥢 二楼「${dishName}」一面烤香啦！快回去翻面刷秘制酱汁！`, 3.0);
+      } else if (nextPhase === 'perfect') {
         sound.teaPerfect(1);
-        showBanner(`🔥 二楼炭火烤炉「${dishName}」已烤至金黄焦香！快起锅出极品！`, 3.2);
+        showBanner(`🔥 二楼炭火烤炉「${dishName}」两面金黄焦香！快起锅出极品！`, 3.2);
       } else if (nextPhase === 'burnt') {
         sound.teaMiss();
         showBanner(`💨 哎呀！二楼烤炉上的「${dishName}」烤焦冒黑烟啦，快回去铲掉！`, 3.0);
       }
     }
+    if (gr.phase === 'needFlip') anyNeedFlip = true;
     if (gr.phase === 'perfect') anyPerfect = true;
     if (gr.phase === 'burnt') anyBurnt = true;
   }
@@ -2019,9 +2035,50 @@ function updateGrills(dt) {
   } else if (anyPerfect) {
     elGrillPill.textContent = '🔥 二楼烤炉金黄焦香可起锅！';
     elGrillPill.classList.remove('hidden');
+  } else if (anyNeedFlip) {
+    elGrillPill.textContent = '🥢 二楼烤炉待翻面刷酱！';
+    elGrillPill.classList.remove('hidden');
   } else {
     elGrillPill.classList.add('hidden');
   }
+}
+
+// --- 2F Boiling / Stir-Fry Pot Interactive Wok-Toss Helper ---
+function performPotStir(dishId, worldPos) {
+  const pot = state.pots[dishId];
+  if (!pot || !pot.active) return false;
+  const def = SUPPLY_CATALOG[dishId];
+  pot.stirs++;
+  world.setPotVisual(dishId, true, pot.stirs, true);
+  fpHand.triggerSwing(true);
+  if (worldPos) {
+    world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.32, worldPos.z, pot.stirs % 2 ? 0xffcf54 : 0xfff0c2, 9);
+  }
+  if (pot.stirs % 2 === 1) sound.coalFire();
+  else sound.splash();
+
+  if (pot.stirs >= 4) {
+    const fastWok = performance.now() - pot.startTime <= 4200;
+    pot.active = false;
+    pot.stirs = 0;
+    world.setPotVisual(dishId, false, 0, false);
+    if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
+      const oldId = state.heldItem;
+      state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
+      syncStationStock(oldId);
+    }
+    setHeldItem(dishId, fastWok ? 'perfect' : 'normal');
+    saveProgress();
+    if (fastWok) {
+      bumpCombo(1);
+      sound.teaPerfect(state.combo);
+      showBanner(`🔥 猛火颠勺出锅气！盛出「极品·${def.name}」（餐费暴击 +50%）！`, 2.6);
+    } else {
+      sound.pickup();
+      showBanner(`🍜 盛出热腾腾「${def.name}」（手快连晃翻炒可出极品锅气哦）`, 2.1);
+    }
+  }
+  return true;
 }
 
 // --- Raycast Targeting, Brewing & Wiggle-Scrub ---
@@ -2051,25 +2108,43 @@ function describeTarget(hit) {
       const gr = state.grills[dishId];
       if (gr?.active) {
         if (gr.phase === 'burnt') return `💨 「${def.name}」烤焦了！左键/E 铲掉黑炭清理烤网`;
-        if (gr.phase === 'perfect') return `✨ 「${def.name}」金黄焦香！左键/E 立刻起锅得「极品」！`;
-        const pct = Math.min(99, Math.round((gr.progress / 0.62) * 100));
-        return gr.progress >= 0.35
-          ? `🔥 正在炭烤「${def.name}」(${pct}%) · 可提前起锅或等金黄出极品`
-          : `🔥 正在炭火滋滋烤「${def.name}」(${pct}%)…`;
+        if (gr.phase === 'perfect') return `✨ 「${def.name}」两面金黄焦香！左键/E 立刻起锅得「极品」！`;
+        if (!gr.flipped && gr.progress >= 0.25) {
+          return `🥢 一面已烤香！左键/E 给「${def.name}」翻面并刷秘制酱汁！`;
+        }
+        if (gr.flipped) {
+          const pct = Math.min(99, Math.round(((gr.progress - 0.34) / 0.34) * 100));
+          return gr.progress >= 0.54
+            ? `🔥 背面滋滋入味(${pct}%) · 可提前起锅或再烤1秒变金黄极品`
+            : `🔥 已翻面刷酱，滋滋烤背面(${Math.max(10, pct)}%)…`;
+        }
+        const pct = Math.min(99, Math.round((gr.progress / 0.34) * 100));
+        return `🔥 炭火滋滋烤第一面「${def.name}」(${pct}%) · 待会记得翻面刷酱`;
       }
       if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
-      return `🔥 左键/E 放上炭火烤「${def.name}」（余 ${stock}/${def.max}）`;
+      return `🔥 左键/E 放上炭火烤「${def.name}」（需翻面刷酱 · 余 ${stock}/${def.max}）`;
+    }
+
+    if (kind === 'pot') {
+      const pot = state.pots[dishId];
+      if (pot?.active) {
+        return `🍳 锅气正旺！左右晃动鼠标（或左键/E）翻炒颠勺「${def.name}」(${pot.stirs}/4 下！)`;
+      }
+      if (state.heldItem === dishId) return `↩️ 左键/E 把「${def.name}」放回台面（不浪费库存）`;
+      if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
+      return `🍲 左键/E 食材下锅煮「${def.name}」（下锅后翻炒 4 下出锅气 · 余 ${stock}/${def.max}）`;
     }
 
     if (state.heldItem === dishId) return `↩️ 左键/E 把「${def.name}」放回台面（不浪费库存）`;
     if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
     if (kind === 'board') {
       const hits = state.chopping.hits;
+      if (hits >= 3) return `🍣 食材切齐啦！左键/E 第 4 下铺海苔紧卷出餐「${def.name}」！`;
       return hits > 0
-        ? `🔪 哒哒切配「${def.name}」(${hits}/3 刀！手快连切出极品！)`
-        : `🔪 ${label}（余 ${stock}/${def.max} · 连点 3 刀出菜！）`;
+        ? `🔪 哒哒切配黄瓜 (${hits}/3 刀 · 切完再卷海苔！)`
+        : `🔪 ${label}（余 ${stock}/${def.max} · 快切3刀再卷！）`;
     }
-    return `🎯 ${label}（松手金色区出极品 · 余 ${stock}/${def.max}）`;
+    return `🍶 ${label}（松手金色区出极品 · 余 ${stock}/${def.max}）`;
   }
   if (hit.type === 'table') {
     const tbl = hit.data;
@@ -2223,6 +2298,9 @@ function finishBrewing() {
 function applyScrubStroke(power = 0.24) {
   if (!currentTarget) return false;
   const amt = power * (state.souvenirs.has('rivergod') ? 1.35 : 1.0);
+  if (currentTarget.type === 'cook' && currentTarget.data?.kind === 'pot' && state.pots[currentTarget.data.dishId]?.active) {
+    return performPotStir(currentTarget.data.dishId, currentTarget.data.worldPos);
+  }
   if (currentTarget.type === 'puddle') {
     fpHand.triggerSwing(true);
     world.spawnScrubBubbles(currentTarget.data.x, 0.2, currentTarget.data.z, 0xdbf8ff, 10);
@@ -2286,13 +2364,14 @@ function performInteractStart() {
     const { dishId, kind, worldPos } = t.data;
     const def = SUPPLY_CATALOG[dishId];
 
-    // 1) Charcoal Grill (live multi-task sizzling: put on -> pick up at golden perfect!)
+    // 1) Charcoal Grill (3-Step Cook: Put on grate -> Flip & Brush Glaze halfway -> Pick up Golden Perfect!)
     if (kind === 'grill') {
       const gr = state.grills[dishId];
       if (gr.active) {
         if (gr.phase === 'burnt') {
           gr.active = false;
           gr.progress = 0;
+          gr.flipped = false;
           gr.phase = 'idle';
           world.setGrillVisual(dishId, 'idle');
           fpHand.triggerSwing(true);
@@ -2300,13 +2379,32 @@ function performInteractStart() {
           showBanner(`🧹 已清理烤焦的黑炭，烤网重新干净啦！`, 1.8);
           return;
         }
-        if (gr.progress < 0.35) {
-          showBanner(`🔥 「${def.name}」还在生烤中，等变金黄焦香再起锅更值钱！`, 1.8);
+        // Step 2: Flip & Brush Glaze halfway through!
+        if (!gr.flipped) {
+          if (gr.progress < 0.25) {
+            showBanner(`🔥 「${def.name}」刚下炭火，等一面烤出焦香再翻面刷酱！`, 1.8);
+            return;
+          }
+          gr.flipped = true;
+          gr.progress = Math.max(gr.progress, 0.46);
+          gr.phase = 'flipped';
+          world.setGrillVisual(dishId, 'flipped');
+          fpHand.triggerSwing(false);
+          world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.3, worldPos.z, 0xffa629, 12);
+          sound.coalFire();
+          sound.pickup();
+          showBanner(`🥢 滋啦翻面刷上秘制酱汁！再烤一会变金黄即可起锅出极品！`, 2.4);
+          return;
+        }
+        // Step 3: Pick up after flipping!
+        if (gr.progress < 0.54) {
+          showBanner(`🔥 刚翻面刷好酱，背面还在滋滋入味，再等 1 秒变金黄！`, 1.8);
           return;
         }
         const isPerfect = gr.phase === 'perfect';
         gr.active = false;
         gr.progress = 0;
+        gr.flipped = false;
         gr.phase = 'idle';
         world.setGrillVisual(dishId, 'idle');
         if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
@@ -2319,10 +2417,10 @@ function performInteractStart() {
         if (isPerfect) {
           bumpCombo(1);
           sound.teaPerfect(state.combo);
-          showBanner(`✨ 金黄焦香起锅！「极品·${def.name}」（餐费暴击 +50%）！`, 2.5);
+          showBanner(`✨ 两面金黄焦香起锅！「极品·${def.name}」（餐费暴击 +50%）！`, 2.6);
         } else {
           sound.pickup();
-          showBanner(`🍢 起锅「${def.name}」（再多烤一会变金黄可出极品哦）`, 1.9);
+          showBanner(`🍢 起锅「${def.name}」（再多烤 1 秒变金黄可出极品哦）`, 1.9);
         }
         return;
       }
@@ -2334,16 +2432,46 @@ function performInteractStart() {
       syncStationStock(dishId);
       gr.active = true;
       gr.progress = 0;
+      gr.flipped = false;
       gr.phase = 'cooking';
       world.setGrillVisual(dishId, 'cooking');
       fpHand.triggerSwing(false);
       sound.coalFire();
       saveProgress();
-      showBanner(`🔥 「${def.name}」已上炭火滋滋开烤！趁空可以切菜，冒金烟记得回来起锅～`, 2.8);
+      showBanner(`🔥 「${def.name}」上炭火滋滋开烤！烤熟一面记得翻面刷酱～`, 2.6);
       return;
     }
 
-    // 2) Return held item to same kitchen station or restock if empty
+    // 2) Boiling / Stir-Fry Pots (Ramen & Oden: Drop ingredients -> Wiggle/Click 4 times to Stir-Fry Wok-Hei!)
+    if (kind === 'pot') {
+      const pot = state.pots[dishId];
+      if (pot.active) {
+        performPotStir(dishId, worldPos);
+        return;
+      }
+      if (state.heldItem === dishId) {
+        returnHeldItemToShelf(dishId);
+        return;
+      }
+      if ((state.stock[dishId] ?? 0) <= 0) {
+        restockStation(dishId);
+        return;
+      }
+      state.stock[dishId] = Math.max(0, state.stock[dishId] - 1);
+      syncStationStock(dishId);
+      pot.active = true;
+      pot.stirs = 0;
+      pot.startTime = performance.now();
+      world.setPotVisual(dishId, true, 0, true);
+      fpHand.triggerSwing(false);
+      world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.25, worldPos.z, 0xffedb5, 10);
+      sound.splash();
+      saveProgress();
+      showBanner(`🍲 「${def.name}」下锅啦！左右晃动鼠标（或连点 4 下）翻炒颠勺出锅气！`, 2.8);
+      return;
+    }
+
+    // 3) Return held item to same kitchen station or restock if empty
     if (state.heldItem === dishId) {
       returnHeldItemToShelf(dishId);
       return;
@@ -2353,19 +2481,21 @@ function performInteractStart() {
       return;
     }
 
-    // 3) Hinoki Cutting Board (3-chop rhythm!)
+    // 4) Hinoki Cutting Board (3 Crisp Chops + 4th Step Tight Roll!)
     if (kind === 'board') {
       const now = performance.now();
-      if (state.chopping.hits === 0 || now - state.chopping.firstHitTime > 4500) {
+      if (state.chopping.hits === 0 || now - state.chopping.firstHitTime > 5500) {
         state.chopping.hits = 1;
         state.chopping.firstHitTime = now;
       } else {
         state.chopping.hits++;
       }
       fpHand.triggerSwing(false);
-      world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.15, worldPos.z, 0x5cd645, 7);
-      if (state.chopping.hits >= 3) {
-        const fastCombo = now - state.chopping.firstHitTime <= 1850;
+      world.triggerKnifeChop();
+      const isRollStep = state.chopping.hits >= 4;
+      world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.15, worldPos.z, isRollStep ? 0xfff3c4 : 0x5cd645, isRollStep ? 12 : 7);
+      if (isRollStep) {
+        const fastCombo = now - state.chopping.firstHitTime <= 2800;
         state.chopping.hits = 0;
         if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
           const oldId = state.heldItem;
@@ -2379,18 +2509,21 @@ function performInteractStart() {
         if (fastCombo) {
           bumpCombo(1);
           sound.teaPerfect(state.combo);
-          showBanner(`🔪 刀工如飞！切出「极品·${def.name}」（餐费暴击 +50%）！`, 2.4);
+          showBanner(`🍣 刀工飞快一气呵成！卷出「极品·${def.name}」（餐费暴击 +50%）！`, 2.5);
         } else {
-          sound.pickup();
-          showBanner(`🥒 切好「${def.name}」（快速连切 3 刀可出极品哦）`, 1.9);
+          sound.cleanSparkle();
+          showBanner(`🥒 铺海苔卷好「${def.name}」（手快连切带卷可出极品哦）`, 2.0);
         }
+      } else if (state.chopping.hits === 3) {
+        sound.pickup();
+        showBanner(`🔪 黄瓜切齐啦！再点一下铺海苔紧卷出餐！`, 1.8);
       } else {
         sound.pickup();
       }
       return;
     }
 
-    // 4) Ramen Pot, Oden Pot & Copper Sake Warmer (Hold-to-Cook precision!)
+    // 5) Copper Sakura Sake Warmer (Hold-to-Warm precision!)
     if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
       const oldId = state.heldItem;
       state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
@@ -2726,6 +2859,7 @@ window.addEventListener('mouseup', (e) => {
 
 function isAimingScrubbable() {
   if (state.phase !== 'playing' || !currentTarget) return false;
+  if (currentTarget.type === 'cook' && currentTarget.data?.kind === 'pot' && state.pots[currentTarget.data.dishId]?.active) return true;
   if (currentTarget.type === 'puddle') return true;
   if (currentTarget.type === 'table' && currentTarget.data?.dirty) return true;
   const tub = currentTarget.type === 'tub' ? currentTarget.data : currentTarget.data?.targetTub;
@@ -3439,8 +3573,12 @@ function startNight(nightNum) {
     world.setTableDishVisual(tbl, null);
   }
   for (const dishId of ['eel', 'fish']) {
-    state.grills[dishId] = { active: false, progress: 0, phase: 'idle', alerted: false };
+    state.grills[dishId] = { active: false, progress: 0, flipped: false, phase: 'idle', alerted: false };
     world.setGrillVisual(dishId, 'idle');
+  }
+  for (const dishId of ['ramen', 'oden']) {
+    state.pots[dishId] = { active: false, stirs: 0, startTime: 0 };
+    world.setPotVisual(dishId, false, 0, false);
   }
   state.chopping = { hits: 0, firstHitTime: 0 };
   elGrillPill.classList.add('hidden');
