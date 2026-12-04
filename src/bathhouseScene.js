@@ -535,7 +535,7 @@ export function buildBathhouseScene(scene) {
   gctx.fillText('🚧 二楼百鬼食堂 · 施工中', 230, 56);
   gctx.fillStyle = '#ffc773';
   gctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
-  gctx.fillText('攒够 220 妖币扩建即可打通上楼！', 230, 102);
+  gctx.fillText('攒够 880 妖币 + 25 雅致即可打通上楼！', 230, 102);
   const gateTex = new THREE.CanvasTexture(gateCanvas);
   gateTex.colorSpace = THREE.SRGBColorSpace;
   const gateSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: gateTex, transparent: true }));

@@ -15,23 +15,23 @@ import { sound, SOUND_CATEGORIES } from './audio.js';
 const NIGHT_DURATION = 150;
 const SAVE_KEY = 'yokai_bathhouse_save_v3';
 
-// Service counter & 2F Izakaya kitchen consumable stock + restock cost!
+// Service counter & 2F Izakaya kitchen consumable stock + balanced restock cost!
 const SUPPLY_CATALOG = {
-  yuzu: { name: '柚子药牌', max: 6, restockCost: 10 },
-  mugwort: { name: '艾草药牌', max: 6, restockCost: 10 },
-  sakura: { name: '樱花药牌', max: 5, restockCost: 12 },
-  elixir: { name: '秘制神明汤', max: 3, restockCost: 15 },
+  yuzu: { name: '柚子药牌', max: 6, restockCost: 18 },
+  mugwort: { name: '艾草药牌', max: 6, restockCost: 18 },
+  sakura: { name: '樱花药牌', max: 5, restockCost: 22 },
+  elixir: { name: '秘制神明汤', max: 3, restockCost: 30 },
   towel: { name: '热毛巾', max: 6, restockCost: 0 }, // Free! Just needs quick refolding when stack runs out
-  milk: { name: '冰牛奶', max: 5, restockCost: 14 },
-  dango: { name: '三色团子', max: 5, restockCost: 16 },
-  matcha: { name: '热抹茶', max: 4, restockCost: 16 },
-  // 2F Yokai Izakaya Kitchen Dishes (high-margin cooked specialties!)
-  eel: { name: '炭烤蒲烧鳗鱼', max: 4, restockCost: 28, isDish: true, kind: 'grill', price: 44, icon: '🍢' },
-  fish: { name: '盐烤秋刀鱼', max: 5, restockCost: 24, isDish: true, kind: 'grill', price: 34, icon: '🐟' },
-  ramen: { name: '妖怪豚骨拉面', max: 5, restockCost: 26, isDish: true, kind: 'pot', price: 38, icon: '🍜' },
-  oden: { name: '暖胃关东煮', max: 5, restockCost: 20, isDish: true, kind: 'pot', price: 28, icon: '🍲' },
-  sushi: { name: '河童黄瓜寿司', max: 5, restockCost: 22, isDish: true, kind: 'board', price: 30, icon: '🥒' },
-  sake: { name: '温润樱花清酒', max: 5, restockCost: 24, isDish: true, kind: 'sake', price: 36, icon: '🍶' },
+  milk: { name: '冰牛奶', max: 5, restockCost: 24 },
+  dango: { name: '三色团子', max: 5, restockCost: 28 },
+  matcha: { name: '热抹茶', max: 4, restockCost: 32 },
+  // 2F Yokai Izakaya Kitchen Dishes (solid margin, meaningful ingredient outlay!)
+  eel: { name: '炭烤蒲烧鳗鱼', max: 4, restockCost: 52, isDish: true, kind: 'grill', price: 34, icon: '🍢' },
+  fish: { name: '盐烤秋刀鱼', max: 5, restockCost: 45, isDish: true, kind: 'grill', price: 25, icon: '🐟' },
+  ramen: { name: '妖怪豚骨拉面', max: 5, restockCost: 50, isDish: true, kind: 'pot', price: 28, icon: '🍜' },
+  oden: { name: '暖胃关东煮', max: 5, restockCost: 35, isDish: true, kind: 'pot', price: 20, icon: '🍲' },
+  sushi: { name: '河童黄瓜寿司', max: 5, restockCost: 40, isDish: true, kind: 'board', price: 22, icon: '🥒' },
+  sake: { name: '温润樱花清酒', max: 5, restockCost: 48, isDish: true, kind: 'sake', price: 26, icon: '🍶' },
 };
 
 const DISH_IDS = Object.keys(SUPPLY_CATALOG).filter((k) => SUPPLY_CATALOG[k].isDish);
@@ -47,11 +47,11 @@ const NIGHT_POLICIES = [
     id: 'sakura_chill',
     icon: '🌸',
     name: '樱花悠闲夜',
-    desc: '微风暖夜，客人更有耐心，泡「樱花汤」额外 +50% 小费，适合轻松攒钱买家具装修。',
-    tag: '舒缓 · 樱花小费 +50%',
+    desc: '微风暖夜，客人更有耐心，泡「樱花汤」额外 +35% 小费，适合稳步攒钱买家具。',
+    tag: '舒缓 · 樱花小费 +35%',
     weather: 'clear',
     spawnRateMult: 0.92,
-    payMult: 1.05,
+    payMult: 1.0,
     pool: ['kappa', 'lantern', 'tanuki', 'yukionna'],
     bossGuarantee: false,
   },
@@ -59,12 +59,12 @@ const NIGHT_POLICIES = [
     id: 'tea_ceremony',
     icon: '🍵',
     name: '茶道品鉴夜',
-    desc: '今晚客人们专程来品茶！现沏抹茶与小食需求大增，小食/极品茶小费 +60%！',
-    tag: '控温冲泡 · 小食 +60%',
+    desc: '今晚客人们专程来品茶！现沏抹茶与小食需求大增，小食/极品茶小费 +40%！',
+    tag: '控温冲泡 · 小食 +40%',
     weather: 'clear',
     spawnRateMult: 1.0,
-    payMult: 1.1,
-    snackBonusMult: 1.6,
+    payMult: 1.05,
+    snackBonusMult: 1.4,
     forceMatchaChance: 0.65,
     pool: ['yukionna', 'tanuki', 'kappa', 'lantern'],
     bossGuarantee: false,
@@ -73,11 +73,11 @@ const NIGHT_POLICIES = [
     id: 'storm_rush',
     icon: '🌧️',
     name: '暴雨雷电夜',
-    desc: '桥外下起大雨，避雨妖怪蜂拥而来！全店收益 +25%，但客流更快且偶尔带进水渍。',
-    tag: '雨夜高潮 · 全收益 +25%',
+    desc: '桥外下起大雨，避雨妖怪蜂拥而来！全店收益 +18%，但客流更快且偶尔带进水渍。',
+    tag: '雨夜高潮 · 全收益 +18%',
     weather: 'rain',
     spawnRateMult: 1.28,
-    payMult: 1.25,
+    payMult: 1.18,
     rainPuddleChance: 0.35,
     pool: ['kappa', 'lantern', 'tanuki', 'yukionna'],
     bossGuarantee: false,
@@ -86,12 +86,12 @@ const NIGHT_POLICIES = [
     id: 'tanuki_prank',
     icon: '🍃',
     name: '狸猫捣蛋夜',
-    desc: '一群调皮贪吃狸猫结伴来泡澡！拆穿树叶假钱奖励翻倍 (+32 妖币)，眼疾手快赚翻天！',
-    tag: '抓假钱专场 · 罚金翻倍',
+    desc: '一群调皮贪吃狸猫结伴来泡澡！拆穿树叶假钱罚金提升 (+24 妖币)，眼疾手快稳赚！',
+    tag: '抓假钱专场 · 罚金提升',
     weather: 'clear',
     spawnRateMult: 1.12,
     payMult: 1.0,
-    fakeCatchBonus: 32,
+    fakeCatchBonus: 24,
     pool: ['tanuki', 'tanuki', 'tanuki', 'kappa', 'lantern'],
     bossGuarantee: false,
   },
@@ -100,37 +100,37 @@ const NIGHT_POLICIES = [
     icon: '🌊',
     name: '百神驾临夜',
     desc: '浑身黑泥的「淤泥河神 BOSS」与「稻荷狐神」联袂登场！调配秘制神明汤+狂刷搓澡赢金币雨！',
-    tag: 'BOSS 高燃 · 巨额赏赐',
+    tag: 'BOSS 高燃 · 丰厚赏赐',
     weather: 'rain',
     spawnRateMult: 1.05,
-    payMult: 1.2,
+    payMult: 1.12,
     pool: ['kappa', 'yukionna', 'tanuki', 'lantern'],
     bossGuarantee: true,
   },
 ];
 
-// Staff & Utility Upgrades (Shop Expansion & Furniture now live in the interactive DIY Decorate Mode!)
+// Staff & Utility Upgrades (Long-Term 30h Balanced Pricing + Nightly Wages!)
 const SHOP_CATALOG = [
   {
     id: 'shoes',
     kind: 'upgrade',
     title: '👟 轻便木屐草鞋',
     desc: '跑腿速度 +28%，冲刺体力恢复快一倍！',
-    cost: 75,
+    cost: 260,
   },
   {
     id: 'bigBoiler',
     kind: 'upgrade',
     title: '🔥 紫铜保温大锅炉',
     desc: '全店水温掉温速度减半，单次添煤保温更持久！',
-    cost: 150,
+    cost: 580,
   },
   {
     id: 'soot',
     kind: 'worker',
     role: 'soot',
-    title: '⚫ 小煤球（烧水帮手）',
-    costs: [110, 170, 260],
+    title: '⚫ 小煤球（烧水帮手 · 夜薪12/级）',
+    costs: [420, 880, 1650],
     levelDescs: [
       'Lv.1：两只小煤球自动往砖炉添煤保持水温。',
       'Lv.2（需阶段2）：奔跑更快，单次添煤升温大幅提升。',
@@ -141,23 +141,23 @@ const SHOP_CATALOG = [
     id: 'frog',
     kind: 'worker',
     role: 'frog',
-    title: '🐸 青蛙伙计（刷池保洁）',
-    costs: [190, 250, 340],
+    title: '🐸 青蛙伙计（刷池保洁 · 夜薪12/级）',
+    costs: [680, 1280, 2200],
     levelDescs: [
       'Lv.1：扛大木刷自动刷净脏池、擦干河童水渍。',
       'Lv.2（需阶段2）：绝技「合力洗神」——主动冲去帮刷淤泥河神 BOSS！',
-      'Lv.3（需阶段3）：极速刷洗，每次刷净汤池额外送 +6 妖币洁净好评！',
+      'Lv.3（需阶段3）：极速刷洗，每次刷净汤池额外送 +5 妖币洁净好评！',
     ],
   },
   {
     id: 'foxClerk',
     kind: 'worker',
     role: 'foxClerk',
-    title: '🦊 狐狸账房（迎客收银）',
-    costs: [300, 360, 460],
+    title: '🦊 狐狸账房（迎客收银 · 夜薪12/级）',
+    costs: [1100, 1850, 3000],
     levelDescs: [
       'Lv.1：守在玄关收银台自动结账、一眼拆穿狸猫树叶假钱！',
-      'Lv.2（需阶段2）：口才极佳，全店客人结账小费永久 +20%！',
+      'Lv.2（需阶段2）：口才极佳，全店客人结账小费永久 +15%！',
       'Lv.3（需阶段3）：绝技「顺手送饮」——自动帮泡澡客人递冰牛奶/毛巾！',
     ],
   },
@@ -166,11 +166,11 @@ const SHOP_CATALOG = [
     kind: 'worker',
     role: 'chef',
     requiresSecondFloor: true,
-    title: '👨‍🍳 河童大厨（二楼掌勺）',
-    costs: [200, 290, 420],
+    title: '👨‍🍳 河童大厨（二楼掌勺 · 夜薪12/级）',
+    costs: [950, 1700, 2850],
     levelDescs: [
       'Lv.1（需开启二楼）：驻守二楼食堂，看护炭火烤炉绝不烤焦，并自动给等菜客人做菜送餐！',
-      'Lv.2（需阶段2）：掌勺飞快，二楼全食堂菜品收入额外 +20%！',
+      'Lv.2（需阶段2）：掌勺飞快，二楼全食堂菜品收入额外 +15%！',
       'Lv.3（需阶段3）：绝技「火候大师」——自动做菜 50% 出极品，还会顺手把脏桌擦净！',
     ],
   },
@@ -179,11 +179,11 @@ const SHOP_CATALOG = [
     kind: 'worker',
     role: 'waiter',
     requiresSecondFloor: true,
-    title: '🐱 三花猫娘（二楼传菜）',
-    costs: [180, 260, 380],
+    title: '🐱 三花猫娘（二楼传菜 · 夜薪12/级）',
+    costs: [820, 1480, 2500],
     levelDescs: [
       'Lv.1（需开启二楼）：在二楼餐桌间穿梭，自动收拾脏碗筷擦桌，保持食堂干净！',
-      'Lv.2（需阶段2）：笑容治愈，二楼客人等菜耐心掉速减缓 30%，每擦净一桌奖 +8 妖币！',
+      'Lv.2（需阶段2）：笑容治愈，二楼客人等菜耐心掉速减缓 30%，每擦净一桌奖 +6 妖币！',
       'Lv.3（需阶段3）：绝技「干饭吆喝」——吸引更多路过干饭妖怪直奔二楼点高价大菜！',
     ],
   },
@@ -278,7 +278,7 @@ const state = {
   returnPhase: 'playing',
   night: 1,
   timeLeft: NIGHT_DURATION,
-  coins: 60, // generous starter budget so you can try DIY decorating right from Night 1!
+  coins: 35, // Tight starter cash — earn your way up to furniture & 2F!
   nightEarned: 0,
   nightGuestsServed: 0,
   combo: 1,
@@ -665,7 +665,7 @@ function bumpCombo(delta = 1) {
     state.combo = 1;
   }
   if (state.combo >= 2) {
-    const pct = (state.combo - 1) * 10;
+    const pct = (state.combo - 1) * 6;
     elComboPill.textContent = `🔥 连击 x${state.combo} (+${pct}%)`;
     elComboPill.classList.remove('hidden');
   } else {
@@ -674,15 +674,16 @@ function bumpCombo(delta = 1) {
 }
 
 function addCoins(amount, burstPos = null) {
-  let mult = state.activePolicy?.payMult || 1.0;
-  mult *= 1 + (state.combo - 1) * 0.1;
-  mult *= 1 + Math.floor(state.elegance / 10) * 0.04; // Elegance score boosts ALL income!
-  const screenBonus = Math.min(0.2, countPlacedType('screen') * 0.05);
-  mult *= 1 + screenBonus;
-  if (state.blessingTimer > 0) mult *= 1.5;
-  if (state.workerLevels.foxClerk >= 2) mult *= 1.2;
-  if (state.souvenirs.has('inari')) mult *= 1.1;
+  // Additive capped bonus curve — prevents runaway multiplicative inflation while rewarding upgrades!
+  let bonus = (state.activePolicy?.payMult || 1.0) - 1.0;
+  bonus += (state.combo - 1) * 0.06; // max +24%
+  bonus += Math.min(0.30, Math.floor(state.elegance / 10) * 0.02); // +2% per 10 elegance, capped +30%
+  bonus += Math.min(0.12, countPlacedType('screen') * 0.03); // max +12%
+  if (state.blessingTimer > 0) bonus += 0.35;
+  if (state.workerLevels.foxClerk >= 2) bonus += 0.15;
+  if (state.souvenirs.has('inari')) bonus += 0.08;
 
+  const mult = Math.max(0.5, Math.min(2.25, 1.0 + bonus));
   const total = Math.max(1, Math.round(amount * mult));
   state.coins += total;
   state.nightEarned += total;
@@ -738,7 +739,7 @@ function renderDecorDock() {
       lockedCard.innerHTML = `
         <div>
           <div class="decor-card-head"><span>🔒 二楼百鬼食堂尚未打通</span><span>阶段 2</span></div>
-          <div class="decor-card-meta">先点右侧「🏗️ 店铺扩建」，攒够 220 妖币 + 10 雅致度拆掉楼梯封条就能上二楼做饭摆餐桌啦！</div>
+          <div class="decor-card-meta">先点右侧「🏗️ 店铺扩建」，攒够 880 妖币 + 25 雅致度拆掉楼梯封条就能上二楼做饭摆餐桌啦！</div>
         </div>
         <div class="decor-card-price">👉 点击前往扩建二楼</div>
       `;
@@ -1348,8 +1349,8 @@ function completeGuestCheckout(guest, actionMode = 'accept') {
     if (isExpose || byWorker) {
       guest.fakeCoinCaught = true;
       guest.fakeCoinActive = false;
-      let penalty = state.activePolicy?.fakeCatchBonus || 22;
-      if (state.souvenirs.has('tanuki')) penalty += 10;
+      let penalty = state.activePolicy?.fakeCatchBonus || 16;
+      if (state.souvenirs.has('tanuki')) penalty += 6;
       pay += penalty;
       state.caughtTanukiCount++;
       bumpCombo(1);
@@ -1405,7 +1406,7 @@ function completeGuestCheckout(guest, actionMode = 'accept') {
     // Nine-Tailed Inari Fox God showers physical 3D gold coins straight from its body!
     world.spawnGodGoldRain(guest.root, { totalCoins: 46, duration: 1.5, spread: 3.3 });
     queueGoldRainChimes(5, 1.5);
-    showBanner(`🦊 稻荷狐神心满意足！撒下满地金币 +${earned} 妖币 + 20秒妖币+50%祝福！`, 4.6);
+    showBanner(`🦊 稻荷狐神心满意足！撒下满地金币 +${earned} 妖币 + 20秒妖币+35%祝福！`, 4.6);
   } else if (!byWorker) {
     showBanner(`🪙 收下真妖币！招待「${guest.def.name}」进账 +${earned} 妖币`, 2.0);
   }
@@ -1498,7 +1499,7 @@ function updateGuests(dt, elapsed) {
 
       if (arrived) {
         g.state = 'soaking';
-        g.tubPayMult = g.targetTub.isLuxury ? 1.5 : g.targetTub.isHerb ? 1.25 : 1.0;
+        g.tubPayMult = g.targetTub.isLuxury ? 1.4 : g.targetTub.isHerb ? 1.2 : 1.0;
         g.root.position.copy(g.targetTub.soakPoint);
         g.root.rotation.y = Math.atan2(player.pos.x - g.root.position.x, player.pos.z - g.root.position.z);
         g.body.position.y = 0;
@@ -1727,10 +1728,10 @@ function updateGuests(dt, elapsed) {
       if (g.eatTimer <= 0) {
         const tbl = g.targetTable;
         const dishDef = SUPPLY_CATALOG[g.wantedDish] || SUPPLY_CATALOG.ramen;
-        let mealPay = dishDef.price || 32;
-        if (g.servedDishQuality === 'perfect') mealPay = Math.round(mealPay * 1.8);
-        if (tbl?.isVip) mealPay = Math.round(mealPay * 1.4);
-        if (state.workerLevels.chef >= 2) mealPay = Math.round(mealPay * 1.2);
+        let mealPay = dishDef.price || 24;
+        if (g.servedDishQuality === 'perfect') mealPay = Math.round(mealPay * 1.5);
+        if (tbl?.isVip) mealPay = Math.round(mealPay * 1.35);
+        if (state.workerLevels.chef >= 2) mealPay = Math.round(mealPay * 1.15);
 
         const isFoxGod = g.def.vip && !g.def.boss;
         const earned = addCoins(mealPay, isFoxGod ? null : g.root.position);
@@ -1881,7 +1882,7 @@ function updateWorkers(dt, elapsed) {
             world.applyTubVisual(dirtyTub);
             world.spawnScrubBubbles(dirtyTub.x, 0.8, dirtyTub.z, 0x9ef7ff, 10);
             sound.cleanSparkle();
-            if (lv >= 3) addCoins(6, dirtyTub.soakPoint);
+            if (lv >= 3) addCoins(5, dirtyTub.soakPoint);
           }
         }
       } else if (puddle) {
@@ -1968,7 +1969,7 @@ function updateWorkers(dt, elapsed) {
           world.setTableDishVisual(dirtyTbl, null);
           world.spawnScrubBubbles(dirtyTbl.x, world.FLOOR2_Y + 0.95, dirtyTbl.z, 0x9ef7ff, 12);
           sound.cleanSparkle();
-          if (lv >= 2) addCoins(8, dirtyTbl.approachPoint);
+          if (lv >= 2) addCoins(6, dirtyTbl.approachPoint);
           w.workCooldown = 1.0;
         }
       } else {
@@ -2039,7 +2040,7 @@ function hideInspectCard() {
 function describeTarget(hit) {
   if (!hit) return null;
   if (hit.type === 'stairGate') {
-    return '🚧 二楼「百鬼食堂」待解锁 · 左键/E 打开店铺扩建（需 220 妖币 + 10 雅致度）';
+    return '🚧 二楼「百鬼食堂」待解锁 · 左键/E 打开店铺扩建（需 880 妖币 + 25 雅致度）';
   }
   if (hit.type === 'cook') {
     const { dishId, kind, label } = hit.data;
@@ -2082,7 +2083,7 @@ function describeTarget(hit) {
       return `${dishDef.icon} ${g.def.name} 正在「${tbl.name}」等「${dishDef.name}」`;
     }
     if (tbl.occupant && tbl.occupant.state === 'eating') return `😋 ${tbl.occupant.def.name} 正在「${tbl.name}」大快朵颐`;
-    return `🏮 ${tbl.name}${tbl.isVip ? '（豪华包厢 菜费+40%）' : '（二楼空座）'}`;
+    return `🏮 ${tbl.name}${tbl.isVip ? '（豪华包厢 菜费+35%）' : '（二楼空座）'}`;
   }
   if (hit.type === 'pickup' || hit.type === 'brew') {
     const itemId = hit.data.itemId;
@@ -2212,7 +2213,7 @@ function finishBrewing() {
   if (isPerfect) {
     bumpCombo(1);
     sound.teaPerfect(state.combo);
-    showBanner(`✨ 完美火候！调出「极品·${ITEM_LABELS[itemId]}」（小费暴击 +80%）`, 2.4);
+    showBanner(`✨ 完美火候！调出「极品·${ITEM_LABELS[itemId]}」（小费暴击 +50%）`, 2.4);
   } else {
     sound.teaMiss();
     showBanner(`👌 做好了「${ITEM_LABELS[itemId]}」（停在金色区可出极品哦）`, 1.9);
@@ -2318,7 +2319,7 @@ function performInteractStart() {
         if (isPerfect) {
           bumpCombo(1);
           sound.teaPerfect(state.combo);
-          showBanner(`✨ 金黄焦香起锅！「极品·${def.name}」（餐费暴击 +80%）！`, 2.5);
+          showBanner(`✨ 金黄焦香起锅！「极品·${def.name}」（餐费暴击 +50%）！`, 2.5);
         } else {
           sound.pickup();
           showBanner(`🍢 起锅「${def.name}」（再多烤一会变金黄可出极品哦）`, 1.9);
@@ -2378,7 +2379,7 @@ function performInteractStart() {
         if (fastCombo) {
           bumpCombo(1);
           sound.teaPerfect(state.combo);
-          showBanner(`🔪 刀工如飞！切出「极品·${def.name}」（餐费暴击 +80%）！`, 2.4);
+          showBanner(`🔪 刀工如飞！切出「极品·${def.name}」（餐费暴击 +50%）！`, 2.4);
         } else {
           sound.pickup();
           showBanner(`🥒 切好「${def.name}」（快速连切 3 刀可出极品哦）`, 1.9);
@@ -2528,9 +2529,9 @@ function performInteractStart() {
       sound.splash();
       if (guest && guest.state === 'soaking' && !guest.herbSatisfied && (guest.wantedHerb === state.heldItem || state.heldItem === 'elixir')) {
         guest.herbSatisfied = true;
-        let tip = state.heldItem === 'elixir' ? 14 : 6;
-        if (state.heldItem === 'sakura' && state.activePolicy?.id === 'sakura_chill') tip = Math.round(tip * 1.5);
-        if (quality === 'perfect') tip = Math.round(tip * 1.8);
+        let tip = state.heldItem === 'elixir' ? 10 : 4;
+        if (state.heldItem === 'sakura' && state.activePolicy?.id === 'sakura_chill') tip = Math.round(tip * 1.35);
+        if (quality === 'perfect') tip = Math.round(tip * 1.5);
         guest.tipBonus += tip;
         bumpCombo(1);
         showBanner(`✨ ${guest.def.name} 超爱这池${quality === 'perfect' ? '极品' : ''}${HERB_STYLES[tub.herb].name}！小费 +${tip}`, 2.3);
@@ -2541,8 +2542,8 @@ function performInteractStart() {
     if (guest && guest.state === 'soaking' && guest.snackRequested && !guest.snackSatisfied && state.heldItem === guest.wantedSnack) {
       const quality = state.heldQuality;
       guest.snackSatisfied = true;
-      let bonus = state.heldItem === 'matcha' ? 14 : state.heldItem === 'dango' ? 10 : state.heldItem === 'milk' ? 8 : 6;
-      if (quality === 'perfect') bonus = Math.round(bonus * 1.8);
+      let bonus = state.heldItem === 'matcha' ? 10 : state.heldItem === 'dango' ? 7 : state.heldItem === 'milk' ? 6 : 4;
+      if (quality === 'perfect') bonus = Math.round(bonus * 1.5);
       if (state.activePolicy?.snackBonusMult) bonus = Math.round(bonus * state.activePolicy.snackBonusMult);
       guest.tipBonus += bonus;
       bumpCombo(1);
@@ -3355,9 +3356,25 @@ function openSummaryModal() {
   document.getElementById('summary-title').textContent = isVictoryNight
     ? '第 10 晚圆满通关！已解锁无尽自由装修模式'
     : `第 ${state.night} 晚营业结束`;
+  // Deduct realistic nightly operating upkeep (lantern oil / hot-spring water + hired staff night wages!)
+  const facilityUpkeep = 15 + (state.shopStage - 1) * 20;
+  let totalWorkerLevels = 0;
+  for (const lv of Object.values(state.workerLevels)) totalWorkerLevels += lv || 0;
+  const staffWages = totalWorkerLevels * 12;
+  const totalUpkeep = facilityUpkeep + staffWages;
+  const paidUpkeep = Math.min(state.coins, totalUpkeep);
+  state.coins -= paidUpkeep;
+  elCoins.textContent = String(state.coins);
+  elHireCoins.textContent = String(state.coins);
+  const netProfit = state.nightEarned - paidUpkeep;
+
   document.getElementById('sum-guests').textContent = `${state.nightGuestsServed} 位`;
   document.getElementById('sum-earned').textContent = `+${state.nightEarned} 妖币`;
   document.getElementById('sum-combo').textContent = `x${state.maxComboThisNight}`;
+  const elBill = document.getElementById('sum-bill');
+  if (elBill) {
+    elBill.textContent = `🧾 本晚固定开销：水电灯油 -${facilityUpkeep} · 员工夜薪 -${staffWages}　｜　净结余 ${netProfit >= 0 ? '+' : ''}${netProfit} 妖币`;
+  }
 
   const reviews = [];
   if (state.purifiedBossCount > 0) reviews.push({ who: '金光河神', text: '“洗净千年淤泥浑身轻了八百斤，舒坦得想飞升！满地金元宝老板收好！” ★★★★★' });
