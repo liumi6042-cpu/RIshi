@@ -48,6 +48,7 @@
               <div class="lacquer-pill pill-floor hidden" id="pill-floor">📍 1F 汤屋</div>
               <div class="lacquer-pill pill-bowls hidden" id="pill-bowls">🍽️ 净碗 8/8</div>
               <div class="lacquer-pill pill-grill hidden" id="pill-grill">🔥 二楼烤炉焦香可起锅！</div>
+              <div class="lacquer-pill pill-cross-alert hidden" id="pill-cross-alert">🚨 楼下 1 人等结账！</div>
               <div class="lacquer-pill pill-combo hidden" id="pill-combo">🔥 连击 x2 (+6%)</div>
               <div class="lacquer-pill pill-blessing hidden" id="pill-blessing">
                 ✨ 神明祝福 · 妖币 +35% <span id="blessing-sec">20</span>s
@@ -147,6 +148,10 @@
             <span id="icon-btn-fullscreen"></span>
           </button>
 
+          <button id="btn-pause" class="wood-icon-btn" title="暂停营业 (P)">
+            <span id="icon-btn-pause"></span>
+          </button>
+
           <button id="btn-sound-picker" class="wood-icon-btn" title="汤屋设置与音效试听台 (V)">
             <span id="icon-btn-settings"></span>
           </button>
@@ -160,7 +165,7 @@
     <!-- Interactive 3D Guided Tutorial Objective Card (Trial Night) -->
     <aside id="tutorial-hud" class="gold-corners hidden" aria-live="polite">
       <div class="tut-head">
-        <span class="tut-tag">🎓 试营业教学 <strong id="tut-step-badge">1/8</strong></span>
+        <span class="tut-tag"><span id="tut-tag-label">🎓 试营业教学</span> <strong id="tut-step-badge">1/8</strong></span>
         <span class="tut-compass" id="tut-compass">⬆️ 就在正前方</span>
         <button type="button" id="btn-tut-skip" class="tut-skip-btn">跳过教学</button>
       </div>
@@ -221,7 +226,7 @@
 
     <!-- Desktop Quick Tips -->
     <div id="pc-tips" class="hidden">
-      <b>WASD</b> 移动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Alt/Esc</b> 呼出鼠标 · <b>F</b> 装修 · <b>H</b> 员工 · <b>B</b> 图鉴 · <b>V</b> 设置 · <b>U</b> 脱离卡死
+      <b>WASD</b> 移动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Alt/Esc</b> 呼出鼠标 · <b>P</b> 暂停 · <b>F</b> 装修 · <b>H</b> 员工 · <b>B</b> 图鉴 · <b>V</b> 设置 · <b>U</b> 脱离卡死
     </div>
 
     <!-- First-Person DIY Decorate Mode Dock (Bottom wooden workbench while walking freely in 3D!) -->
@@ -235,13 +240,23 @@
           <button class="decor-tab" data-tab="equip">基础设备</button>
           <button class="decor-tab" data-tab="expand">店铺扩建</button>
         </div>
-        <div class="decor-quota" id="decor-quota">阶段1 · 家具 0/10 · 汤池 2/2</div>
+        <div class="decor-meta-right">
+          <button type="button" class="decor-eleg-progress" id="decor-eleg-progress" title="点击前往「店铺扩建」页签">
+            <div class="decor-eleg-head">
+              <span id="decor-eleg-label">🌸 雅致 0/30</span>
+              <span id="decor-eleg-hint">距二楼还差 30</span>
+            </div>
+            <div class="decor-eleg-track"><div class="decor-eleg-fill" id="decor-eleg-fill"></div></div>
+          </button>
+          <div class="decor-quota" id="decor-quota">阶段1 · 家具 0/10 · 汤池 2/2</div>
+        </div>
       </div>
       <div class="decor-deck gold-corners">
         <div id="decor-items-row" class="decor-items-row"></div>
         <div class="decor-tools-col">
           <button id="btn-decor-rotate" class="tool-btn"><span class="btn-ic" id="icon-decor-rotate"></span>旋转 (R)</button>
           <button id="btn-decor-pickup" class="tool-btn"><span class="btn-ic" id="icon-decor-pickup"></span>收回 (X)</button>
+          <button id="btn-decor-undo" class="tool-btn" disabled><span class="btn-ic" id="icon-decor-undo"></span>撤销刚摆 (Z)</button>
           <button id="btn-decor-exit" class="tool-btn done"><span class="btn-ic" id="icon-decor-done"></span>完成装修 (F)</button>
         </div>
       </div>
@@ -465,6 +480,16 @@
           </div>
         </div>
 
+        <div class="settings-section">
+          <div class="settings-sec-title">5. 存档备份与迁移（换设备 / 清缓存防丢档）</div>
+          <div class="save-backup-row">
+            <button type="button" id="btn-export-save" class="ops-toggle-btn">📤 生成并复制存档码</button>
+            <button type="button" id="btn-import-save" class="ops-toggle-btn">📥 导入存档码</button>
+          </div>
+          <textarea id="save-code-input" class="save-code-box" rows="2" spellcheck="false" placeholder="点「生成并复制存档码」即可备份当前进度；或把备份好的存档码粘贴到这里再点「导入存档码」"></textarea>
+          <div id="save-code-msg" class="save-code-msg"></div>
+        </div>
+
         <div class="modal-footer center-footer">
           <button id="btn-close-sound" class="big-btn gold-cta compact-btn">保存并返回汤屋</button>
         </div>
@@ -497,6 +522,10 @@
           </div>
         </div>
         <div id="sum-bill" class="summary-bill">水电与薪水：-15 妖币 ｜ 今晚净赚 +0 妖币</div>
+        <div id="summary-restock-bar" class="summary-restock-bar">
+          <span id="summary-restock-text">📦 全部货架库存满满，无需补货！</span>
+          <button type="button" id="btn-summary-restock" class="restock-all-btn" disabled>库存已满</button>
+        </div>
         <div class="reviews-box">
           <div class="reviews-title-wrap"><h3>今晚的妖怪好评墙</h3></div>
           <div id="review-list"></div>
@@ -538,6 +567,25 @@
           <span class="btn-ic" data-lantern-slot></span>
           <span>挑选第 1 晚营业木牌，正式开张！</span>
         </button>
+      </div>
+    </div>
+
+    <!-- Pause Modal (Freezes Night Timer, Guests, Boiler & Workers cleanly!) -->
+    <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="游戏已暂停">
+      <div class="wood-card pause-card gold-corners">
+        <div class="summary-top-badge">
+          <div class="lantern-badge summary-plaque-badge gold-corners">⏸️ 营业暂停中</div>
+        </div>
+        <h2>掌柜小憩片刻</h2>
+        <p class="subtitle" id="pause-subtitle">客人的耐心与锅炉水温都已定格，随时可以继续营业！</p>
+        <div class="pause-actions">
+          <button type="button" id="btn-pause-resume" class="big-btn primary-cta">▶ 继续营业 (P)</button>
+          <div class="pause-sub-row">
+            <button type="button" id="btn-pause-decor" class="hud-btn">🪑 进入装修</button>
+            <button type="button" id="btn-pause-settings" class="hud-btn">⚙️ 设置与音效</button>
+            <button type="button" id="btn-pause-title" class="hud-btn">🏠 保存回标题</button>
+          </div>
+        </div>
       </div>
     </div>
 

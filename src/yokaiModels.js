@@ -88,6 +88,17 @@ export const YOKAI_CATALOG = {
 };
 
 const _compiledCharCache = new Map();
+let _cachedHeadTowel = null;
+const _sharedGuestHitGeo = new THREE.BoxGeometry(1, 1, 1);
+const _sharedInvisibleHitMat = new THREE.MeshBasicMaterial({ visible: false });
+function getHeadTowelClone() {
+  if (!_cachedHeadTowel) {
+    const tg = new VoxelGrid();
+    tg.box(-3, 0, -2, 3, 1, 2, 0xffffff);
+    _cachedHeadTowel = tg.compile({ voxelSize: 0.068 });
+  }
+  return _cachedHeadTowel.clone();
+}
 function compileVoxelCharacter(buildFn, voxelSize = 0.068, opts = {}) {
   const key = `${buildFn.name}_${voxelSize}_${opts.emissiveBoost ?? 1}`;
   let tpl = _compiledCharCache.get(key);
@@ -575,9 +586,7 @@ export function buildYokaiMesh(kind) {
 
   if (kind === 'kappa') {
     body.add(compileVoxelCharacter(sculptKappa, 0.068));
-    const tg = new VoxelGrid();
-    tg.box(-3, 0, -2, 3, 1, 2, 0xffffff);
-    const headTowel = tg.compile({ voxelSize: 0.068 });
+    const headTowel = getHeadTowelClone();
     headTowel.position.set(0, 1.42, 0);
     headTowel.visible = false;
     body.add(headTowel);
@@ -629,10 +638,9 @@ export function buildYokaiMesh(kind) {
   bubble.position.set(0, headHeight + 0.48, 0);
   root.add(bubble);
 
-  const hitProxy = new THREE.Mesh(
-    new THREE.BoxGeometry(kind === 'rivergod' ? 1.65 : 1.1, headHeight + 0.25, kind === 'rivergod' ? 1.65 : 1.1),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
+  const hitProxy = new THREE.Mesh(_sharedGuestHitGeo, _sharedInvisibleHitMat);
+  const hw = kind === 'rivergod' ? 1.65 : 1.1;
+  hitProxy.scale.set(hw, headHeight + 0.25, hw);
   hitProxy.position.set(0, (headHeight + 0.25) / 2, 0);
   root.add(hitProxy);
 

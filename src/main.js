@@ -1,4 +1,3 @@
-import '@fontsource/ma-shan-zheng';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -286,6 +285,10 @@ const elPolicyTagText = document.getElementById('policy-tag-text');
 const elFloorPill = document.getElementById('pill-floor');
 const elBowlsPill = document.getElementById('pill-bowls');
 const elGrillPill = document.getElementById('pill-grill');
+const elCrossAlertPill = document.getElementById('pill-cross-alert');
+const elPauseBtn = document.getElementById('btn-pause');
+const elPauseModal = document.getElementById('pause-modal');
+const elPauseSubtitle = document.getElementById('pause-subtitle');
 const elCoins = document.getElementById('hud-coins');
 const elElegance = document.getElementById('hud-elegance');
 const elBoilerPill = document.getElementById('pill-boiler');
@@ -331,6 +334,7 @@ const elStartOverlay = document.getElementById('start-overlay');
 const elStartSkipTutBtn = document.getElementById('btn-start-skip-tut');
 const elResetSaveBtn = document.getElementById('btn-reset-save');
 const elTutHud = document.getElementById('tutorial-hud');
+const elTutTagLabel = document.getElementById('tut-tag-label');
 const elTutStepBadge = document.getElementById('tut-step-badge');
 const elTutCompass = document.getElementById('tut-compass');
 const elTutTitle = document.getElementById('tut-title');
@@ -371,6 +375,17 @@ const elDecorBtnLabel = elDecorBtn ? elDecorBtn.querySelector('.plaque-label') :
 const elDecorDock = document.getElementById('decor-dock');
 const elDecorRow = document.getElementById('decor-items-row');
 const elDecorQuota = document.getElementById('decor-quota');
+const elDecorElegBtn = document.getElementById('decor-eleg-progress');
+const elDecorElegLabel = document.getElementById('decor-eleg-label');
+const elDecorElegHint = document.getElementById('decor-eleg-hint');
+const elDecorElegFill = document.getElementById('decor-eleg-fill');
+const elDecorUndoBtn = document.getElementById('btn-decor-undo');
+const elSummaryRestockText = document.getElementById('summary-restock-text');
+const elSummaryRestockBtn = document.getElementById('btn-summary-restock');
+const elSaveCodeInput = document.getElementById('save-code-input');
+const elSaveCodeMsg = document.getElementById('save-code-msg');
+const elExportSaveBtn = document.getElementById('btn-export-save');
+const elImportSaveBtn = document.getElementById('btn-import-save');
 const elDecorPickupBtn = document.getElementById('btn-decor-pickup');
 
 // --- Game State (Persisted to localStorage!) ---
@@ -421,6 +436,7 @@ const state = {
   decorSelectedId: 'carpet',
   decorPickupMode: false,
   decorRotY: 0,
+  lastPlacedDecorUid: null,
   elegance: 0,
   stock: createFullStock(),
   grills: {
@@ -443,6 +459,7 @@ const state = {
   bannerTimer: 0,
   brewing: { active: false, itemId: null, value: 0, dir: 1 },
   tutorialCompleted: false,
+  secondFloorGuided: false,
   tutorial: {
     active: false,
     isReplay: false,
@@ -451,6 +468,10 @@ const state = {
     tanuki: null,
     boilerDone: false,
     beaconPos: new THREE.Vector3(),
+  },
+  guide2F: {
+    active: false,
+    step: 0,
   },
 };
 
@@ -465,10 +486,12 @@ function hydrateStaticUiIcons() {
     'icon-btn-codex': UI_ICONS.book,
     'icon-btn-volume': UI_ICONS.sound,
     'icon-btn-fullscreen': UI_ICONS.fullscreen,
+    'icon-btn-pause': UI_ICONS.pause,
     'icon-btn-settings': UI_ICONS.gear,
     'hud-bolt-icon': UI_ICONS.bolt,
     'icon-decor-rotate': UI_ICONS.rotate,
     'icon-decor-pickup': UI_ICONS.pickup,
+    'icon-decor-undo': UI_ICONS.undo,
     'icon-decor-done': UI_ICONS.check,
     'btn-x-hire': UI_ICONS.close,
     'btn-x-codex': UI_ICONS.close,
@@ -570,39 +593,92 @@ function updateDecorQuotaText() {
   const tblCount = world.diningTables.filter((t) => t.unlocked).length;
   const tblStr = state.shopStage >= 2 ? ` · 餐桌 ${tblCount}/${cfg.maxTables}` : '';
   elDecorQuota.textContent = `阶段${state.shopStage} · 家具 ${decorCount}/${cfg.maxDecor} · 汤池 ${world.tubs.length}/${cfg.maxTubs}${tblStr}`;
+
+  if (elDecorElegLabel && elDecorElegHint && elDecorElegFill) {
+    const nextStage = SHOP_STAGES.find((st) => st.stage === state.shopStage + 1);
+    if (nextStage) {
+      const targetEl = Math.max(1, nextStage.minElegance);
+      const pct = Math.min(100, Math.round((state.elegance / targetEl) * 100));
+      const met = state.elegance >= nextStage.minElegance;
+      elDecorElegLabel.textContent = `🌸 雅致 ${state.elegance}/${nextStage.minElegance}`;
+      elDecorElegHint.textContent = met
+        ? `已达标！点去扩建「${nextStage.name}」→`
+        : `距「${nextStage.name}」还差 ${nextStage.minElegance - state.elegance}`;
+      elDecorElegFill.style.width = `${pct}%`;
+      elDecorElegBtn?.classList.toggle('ready', met);
+    } else {
+      const bonusPct = Math.min(30, Math.floor(state.elegance / 10) * 2);
+      elDecorElegLabel.textContent = `🌸 雅致 ${state.elegance}（满级规模）`;
+      elDecorElegHint.textContent = `全店收益加成 +${bonusPct}%`;
+      elDecorElegFill.style.width = '100%';
+      elDecorElegBtn?.classList.add('ready');
+    }
+  }
+  if (elDecorUndoBtn) {
+    const hasUndo = Boolean(state.lastPlacedDecorUid && world.placedDecorItems.some((it) => it.uid === state.lastPlacedDecorUid));
+    elDecorUndoBtn.disabled = !hasUndo;
+  }
 }
 
-// --- Persistence (localStorage Auto-Save including Full DIY Layout!) ---
+// --- Persistence (localStorage Auto-Save + Portable Save Code Export/Import!) ---
 let resettingSave = false;
+function buildSavePayload() {
+  return {
+    night: state.night,
+    coins: state.coins,
+    owned: Array.from(state.owned),
+    staffLevels: state.staffLevels,
+    activeStaff: state.activeStaff,
+    servedStats: state.servedStats,
+    souvenirs: Array.from(state.souvenirs),
+    shopStage: state.shopStage,
+    floorSkin: state.floorSkin,
+    wallSkin: state.wallSkin,
+    ownedFloorSkins: Array.from(state.ownedFloorSkins),
+    ownedWallSkins: Array.from(state.ownedWallSkins),
+    decorBag: state.decorBag,
+    stock: state.stock,
+    tutorialCompleted: state.tutorialCompleted,
+    secondFloorGuided: state.secondFloorGuided,
+    placedLayout: world.placedDecorItems.map((it) => ({
+      uid: it.uid,
+      defId: it.defId,
+      x: it.x,
+      y: it.y,
+      z: it.z,
+      rotY: it.rotY,
+    })),
+  };
+}
+
+function encodeSaveCode(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return 'YOKAI1:' + btoa(bin);
+}
+
+function decodeSaveCode(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return null;
+  let jsonStr = txt;
+  if (txt.startsWith('YOKAI1:')) {
+    const bin = atob(txt.slice(7).replace(/\s+/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    jsonStr = new TextDecoder().decode(bytes);
+  }
+  const data = JSON.parse(jsonStr);
+  if (!data || typeof data !== 'object') return null;
+  if (typeof data.night !== 'number' || !Number.isFinite(data.night) || data.night < 1 || data.night > 9999) return null;
+  if (typeof data.coins !== 'number' || !Number.isFinite(data.coins) || data.coins < 0) return null;
+  return data;
+}
+
 function saveProgress() {
   if (resettingSave || state.tutorial.active) return;
   try {
-    const payload = {
-      night: state.night,
-      coins: state.coins,
-      owned: Array.from(state.owned),
-      staffLevels: state.staffLevels,
-      activeStaff: state.activeStaff,
-      servedStats: state.servedStats,
-      souvenirs: Array.from(state.souvenirs),
-      shopStage: state.shopStage,
-      floorSkin: state.floorSkin,
-      wallSkin: state.wallSkin,
-      ownedFloorSkins: Array.from(state.ownedFloorSkins),
-      ownedWallSkins: Array.from(state.ownedWallSkins),
-      decorBag: state.decorBag,
-      stock: state.stock,
-      tutorialCompleted: state.tutorialCompleted,
-      placedLayout: world.placedDecorItems.map((it) => ({
-        uid: it.uid,
-        defId: it.defId,
-        x: it.x,
-        y: it.y,
-        z: it.z,
-        rotY: it.rotY,
-      })),
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(buildSavePayload()));
   } catch {}
 }
 
@@ -618,6 +694,7 @@ function loadProgress() {
 
     state.night = Math.max(1, data.night);
     state.tutorialCompleted = Boolean(data.tutorialCompleted);
+    state.secondFloorGuided = Boolean(data.secondFloorGuided);
     state.coins = Math.max(0, data.coins ?? 60);
     state.owned = new Set(data.owned || []);
     const freshLevels = Object.fromEntries(STAFF_ROSTER.map((s) => [s.id, 0]));
@@ -1293,9 +1370,12 @@ function exitDecorateMode() {
 
   if (state.returnPhase === 'summary' || state.timeLeft <= 0) {
     state.phase = 'summary';
+    renderSummaryRestockBar();
     elSummaryModal.classList.remove('hidden');
     elTouchControls.classList.add('hidden');
     syncPointerLockUI();
+  } else if (state.returnPhase === 'paused') {
+    openPauseModal(true);
   } else {
     state.phase = 'playing';
     elBottomStatus.classList.remove('hidden');
@@ -1392,6 +1472,29 @@ function updateDecorateRaycast() {
   updateTouchActionButtons();
 }
 
+function undoLastPlacedDecor() {
+  if (!state.lastPlacedDecorUid) return;
+  const res = world.removeDecorItem(state.lastPlacedDecorUid);
+  if (res?.blocked) {
+    showBanner(`⏳ ${res.reason}`, 2.4);
+    sound.teaMiss();
+    return;
+  }
+  if (res?.removed) {
+    requestShadowRefresh();
+    state.decorBag[res.defId] = (state.decorBag[res.defId] || 0) + 1;
+    state.lastPlacedDecorUid = null;
+    recalcElegance();
+    saveProgress();
+    renderDecorDock();
+    sound.pickup();
+    showBanner(`↩️ 已撤销刚摆的「${getDecorDef(res.defId)?.name}」并放回背包（免费重摆）！`, 2.2);
+  } else {
+    state.lastPlacedDecorUid = null;
+    updateDecorQuotaText();
+  }
+}
+
 function performDecorateAction() {
   if (state.phase !== 'decorate') return;
   sound.ensureContext();
@@ -1469,6 +1572,7 @@ function performDecorateAction() {
     z: decorGhostPos.z,
     rotY: state.decorRotY,
   });
+  state.lastPlacedDecorUid = uid;
   requestShadowRefresh();
   world.spawnScrubBubbles(decorGhostPos.x, decorGhostPos.y + 0.7, decorGhostPos.z, 0xffe066, 12);
   sound.cleanSparkle();
@@ -1678,6 +1782,11 @@ function moveToward(obj, targetVec, speed, dt) {
 
 function removeGuest(guest) {
   scene.remove(guest.root);
+  // Dispose per-guest CanvasTexture & SpriteMaterial to prevent GPU memory growth over endless nights!
+  if (guest.bubble) {
+    if (guest.bubble.userData?.tex) guest.bubble.userData.tex.dispose();
+    if (guest.bubble.material) guest.bubble.material.dispose();
+  }
   const idx = guests.indexOf(guest);
   if (idx >= 0) guests.splice(idx, 1);
   const iIdx = world.interactables.findIndex((it) => it.data === guest);
@@ -3699,6 +3808,8 @@ function tryExposeCheckoutGuest() {
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  const activeTag = document.activeElement?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
   const code = e.code;
   keys.add(code);
 
@@ -3708,6 +3819,7 @@ window.addEventListener('keydown', (e) => {
       if (isPointerLocked()) exitGamePointerLock();
       return;
     }
+    if (code === 'KeyP') { openPauseModal(); return; }
     if (code === 'KeyE' || code === 'Space') performInteractStart();
     if (code === 'KeyR') tryExposeCheckoutGuest();
     if (code === 'KeyQ') dropHeldItemSafely();
@@ -3717,6 +3829,8 @@ window.addEventListener('keydown', (e) => {
     if (code === 'KeyV') openSoundModal();
     if (code === 'KeyU') unstuckPlayer();
     if (code === 'KeyM') toggleMute();
+  } else if (state.phase === 'paused') {
+    if (code === 'Escape' || code === 'KeyP') closePauseModal();
   } else if (state.phase === 'decorate') {
     if (code === 'KeyE' || code === 'Space') performDecorateAction();
     if (code === 'KeyR') { state.decorRotY += Math.PI / 2; sound.pickup(); }
@@ -3726,6 +3840,7 @@ window.addEventListener('keydown', (e) => {
       renderDecorDock();
       sound.pickup();
     }
+    if (code === 'KeyZ') undoLastPlacedDecor();
     if (code === 'KeyF' || code === 'Escape') exitDecorateMode();
   } else if (state.phase === 'hire' && (code === 'Escape' || code === 'KeyH' || code === 'Tab')) {
     e.preventDefault();
@@ -4562,6 +4677,7 @@ function closeHireModal() {
   hoverLookReady = false;
   if (state.returnPhase === 'summary' || state.timeLeft <= 0) {
     state.phase = 'summary';
+    renderSummaryRestockBar();
     elSummaryModal.classList.remove('hidden');
     syncPointerLockUI();
   } else {
@@ -4757,6 +4873,8 @@ function closeSoundModal() {
   } else if (state.returnPhase === 'policy') {
     state.phase = 'policy';
     syncPointerLockUI();
+  } else if (state.returnPhase === 'paused') {
+    openPauseModal(true);
   } else {
     state.phase = 'playing';
     syncTouchModeUI();
@@ -4815,6 +4933,151 @@ async function lockLandscapeOrientation() {
   }
 }
 
+async function openPauseModal(silent = false) {
+  if (state.phase !== 'playing' && state.phase !== 'paused' && state.phase !== 'decorate' && state.phase !== 'sound') return;
+  if (state.phase === 'decorate') {
+    if (decorGhost) { scene.remove(decorGhost); decorGhost = null; }
+    elDecorDock.classList.add('hidden');
+    document.body.classList.remove('decorating');
+    elDecorBtn.classList.remove('active');
+    if (elDecorBtnLabel) elDecorBtnLabel.textContent = '装修扩建';
+  }
+  state.phase = 'paused';
+  keys.clear();
+  hideInspectCard();
+  exitGamePointerLock();
+  elVolumePopover.classList.add('hidden');
+  if (elPauseSubtitle) {
+    if (state.tutorial.active) {
+      elPauseSubtitle.textContent = '试营业新手教学已暂停，随时可以回来继续体验！';
+    } else {
+      const mins = String(Math.floor(state.timeLeft / 60)).padStart(2, '0');
+      const secs = String(Math.floor(state.timeLeft % 60)).padStart(2, '0');
+      const nightLabel = state.night <= 10 ? `第 ${state.night}/10 晚` : `无尽第 ${state.night} 晚`;
+      elPauseSubtitle.textContent = `当前 ${nightLabel} · 剩余 ${mins}:${secs} · 客人耐心与锅炉水温都已定格！`;
+    }
+  }
+  elPauseModal?.classList.remove('hidden');
+  elPauseBtn?.classList.add('active');
+  syncTouchModeUI();
+  if (!silent) sound.pickup();
+}
+
+function closePauseModal() {
+  if (state.phase !== 'paused') return;
+  elPauseModal?.classList.add('hidden');
+  elPauseBtn?.classList.remove('active');
+  state.phase = 'playing';
+  lastTime = performance.now();
+  hoverLookReady = false;
+  elBottomStatus.classList.remove('hidden');
+  syncTouchModeUI();
+  requestGamePointerLock();
+  sound.pickup();
+}
+
+function returnToTitleFromPause() {
+  elPauseModal?.classList.add('hidden');
+  elPauseBtn?.classList.remove('active');
+  if (!state.tutorial.active) saveProgress();
+  state.tutorial.active = false;
+  state.guide2F.active = false;
+  document.body.classList.remove('in-tutorial');
+  elTutHud?.classList.add('hidden');
+  world.setTutorialBeacon(null);
+  state.phase = 'title';
+  elTopHud.classList.add('hidden');
+  elCrosshairWrap.classList.add('hidden');
+  elBottomStatus.classList.add('hidden');
+  elTouchControls.classList.add('hidden');
+  elCrossAlertPill?.classList.add('hidden');
+  elStartOverlay.classList.remove('hidden');
+  const startLabel = document.getElementById('btn-start')?.querySelector('span:last-child');
+  if (startLabel && state.tutorialCompleted) {
+    startLabel.textContent = `继续第 ${state.night} 晚经营`;
+  }
+  elResetSaveBtn?.classList.remove('hidden');
+  syncPointerLockUI();
+  sound.pickup();
+}
+
+let crossAlertAccum = 0;
+let lastCrossAlertSig = '';
+function updateCrossFloorAlert(dt) {
+  if (!elCrossAlertPill) return;
+  if (state.shopStage < 2 || state.tutorial.active) {
+    if (lastCrossAlertSig !== '') {
+      lastCrossAlertSig = '';
+      elCrossAlertPill.classList.add('hidden');
+    }
+    return;
+  }
+  crossAlertAccum += dt;
+  if (crossAlertAccum < 0.25) return;
+  crossAlertAccum = 0;
+
+  const on2F = player.pos.y >= world.FLOOR2_Y * 0.5;
+  let text = '';
+  let urgent = false;
+
+  if (on2F) {
+    // Player is upstairs -> watch 1F emergencies!
+    let checkoutCnt = 0;
+    let checkoutUrgent = false;
+    let waitTubCnt = 0;
+    for (const g of guests) {
+      if (g.state === 'checkout') {
+        checkoutCnt++;
+        if (g.checkoutTimer < g.checkoutMaxWait * 0.45) checkoutUrgent = true;
+      } else if (g.state === 'entering' && g.patience < 0.85) {
+        waitTubCnt++;
+      }
+    }
+    const dirtyTubs = world.tubs.filter((t) => t.dirty && !t.occupant).length;
+    if (checkoutCnt > 0) {
+      text = `🚨 楼下 ${checkoutCnt} 人等结账！`;
+      urgent = checkoutUrgent || checkoutCnt >= 2;
+    } else if (state.boilerClogged || state.boilerTemp < 35) {
+      text = state.boilerClogged ? '🔥 楼下锅炉卡壳啦！' : '🥶 楼下水温告急！';
+      urgent = true;
+    } else if (waitTubCnt > 0) {
+      text = `♨️ 楼下 ${waitTubCnt} 人等空汤池`;
+      urgent = waitTubCnt >= 2;
+    } else if (dirtyTubs >= 2) {
+      text = `🧼 楼下 ${dirtyTubs} 口脏池待刷`;
+    }
+  } else {
+    // Player is downstairs -> watch 2F dining emergencies!
+    let waitDiners = 0;
+    let minPct = 1;
+    for (const g of guests) {
+      if (g.state === 'diningWait') {
+        waitDiners++;
+        const p = g.diningWaitTimer / Math.max(1, g.diningMaxWait);
+        if (p < minPct) minPct = p;
+      }
+    }
+    const dirtyTables = world.diningTables.filter((t) => t.unlocked && t.dirty).length;
+    if (waitDiners > 0) {
+      text = minPct < 0.48 ? `🚨 楼上 ${waitDiners} 桌催上菜！` : `🍜 楼上 ${waitDiners} 桌等上菜`;
+      urgent = minPct < 0.48;
+    } else if (dirtyTables >= 2) {
+      text = `🧹 楼上 ${dirtyTables} 桌待收碗`;
+    }
+  }
+
+  const sig = `${text}|${urgent ? 1 : 0}`;
+  if (sig === lastCrossAlertSig) return;
+  lastCrossAlertSig = sig;
+  if (!text) {
+    elCrossAlertPill.classList.add('hidden');
+  } else {
+    elCrossAlertPill.textContent = text;
+    elCrossAlertPill.classList.toggle('urgent', urgent);
+    elCrossAlertPill.classList.remove('hidden');
+  }
+}
+
 async function toggleFullscreen() {
   try {
     if (!isFullscreenActive()) {
@@ -4842,9 +5105,74 @@ async function toggleFullscreen() {
   setTimeout(resizeViewport, 80);
 }
 
-// --- Night Summary ---
+// --- Night Summary & 1-Click Full Shelf Restock ---
+function calcRestockAllSummary() {
+  let missingItems = 0;
+  let totalCost = 0;
+  for (const [k, def] of Object.entries(SUPPLY_CATALOG)) {
+    if (def.isDish && state.shopStage < 2) continue;
+    const cur = state.stock[k] ?? 0;
+    if (cur < def.max) {
+      missingItems++;
+      if (def.restockCost > 0) {
+        totalCost += Math.max(1, Math.ceil(def.restockCost * ((def.max - cur) / def.max)));
+      }
+    }
+  }
+  return { missingItems, totalCost };
+}
+
+function renderSummaryRestockBar() {
+  if (!elSummaryRestockText || !elSummaryRestockBtn) return;
+  const { missingItems, totalCost } = calcRestockAllSummary();
+  if (missingItems === 0) {
+    elSummaryRestockText.textContent = '✅ 全部药牌、小食与食材库存满满，明晚直接开工！';
+    elSummaryRestockBtn.textContent = '库存已满';
+    elSummaryRestockBtn.disabled = true;
+    elSummaryRestockBtn.classList.remove('can-afford', 'cant-afford');
+    return;
+  }
+  const canAfford = state.coins >= totalCost;
+  elSummaryRestockText.textContent = `📦 有 ${missingItems} 类消耗品未满格，可在这里一键补齐`;
+  elSummaryRestockBtn.textContent = totalCost === 0
+    ? '🧺 一键免费叠满'
+    : `📦 一键补满 (${totalCost} 妖币)`;
+  elSummaryRestockBtn.disabled = !canAfford;
+  elSummaryRestockBtn.classList.toggle('can-afford', canAfford);
+  elSummaryRestockBtn.classList.toggle('cant-afford', !canAfford);
+}
+
+function performSummaryRestockAll() {
+  const { missingItems, totalCost } = calcRestockAllSummary();
+  if (missingItems === 0) return;
+  if (state.coins < totalCost) {
+    showBanner(`🪙 妖币还差 ${totalCost - state.coins}，先少买点或明天再补吧！`, 2.4);
+    sound.teaMiss();
+    return;
+  }
+  state.coins -= totalCost;
+  elCoins.textContent = String(state.coins);
+  elHireCoins.textContent = String(state.coins);
+  for (const [k, def] of Object.entries(SUPPLY_CATALOG)) {
+    if (def.isDish && state.shopStage < 2) continue;
+    state.stock[k] = def.max;
+  }
+  syncAllStationStockVisuals();
+  saveProgress();
+  renderSummaryRestockBar();
+  sound.cleanSparkle();
+  showBanner(`📦 已一键补满全部 ${missingItems} 类货架库存${totalCost > 0 ? `（花费 ${totalCost} 妖币）` : ''}！`, 2.6);
+}
+
 function openSummaryModal() {
   state.phase = 'summary';
+  if (state.guide2F.active) {
+    state.guide2F.active = false;
+    document.body.classList.remove('in-tutorial');
+    elTutHud?.classList.add('hidden');
+    world.setTutorialBeacon(null);
+  }
+  elCrossAlertPill?.classList.add('hidden');
   hideInspectCard();
   exitGamePointerLock();
   elVolumePopover.classList.add('hidden');
@@ -4901,6 +5229,7 @@ function openSummaryModal() {
 
   state.night += 1;
   saveProgress();
+  renderSummaryRestockBar();
   elSummaryModal.classList.remove('hidden');
   sound.bellStart();
 }
@@ -5326,6 +5655,9 @@ function updateTutorialLogic() {
 }
 
 function startTutorial(isReplay = false) {
+  state.guide2F.active = false;
+  if (elTutTagLabel) elTutTagLabel.textContent = '🎓 试营业教学';
+  if (elTutSkipBtn) elTutSkipBtn.textContent = '跳过教学';
   state.tutorial.active = true;
   state.tutorial.isReplay = Boolean(isReplay);
   state.tutorial.step = 0;
@@ -5490,7 +5822,143 @@ function finishTutorial(graduated = true) {
   }
 }
 
+// --- 2F Izakaya First-Visit 30s Guided Tour (3 Crisp Steps!) ---
+const GUIDE_2F_STEP_COUNT = 3;
+let last2FGuideSig = '';
+
+function render2FGuideHud() {
+  if (!state.guide2F.active || !elTutHud) return;
+  const s = state.guide2F.step;
+  const steps = [
+    {
+      title: '认识二楼「料理台」',
+      desc: '右侧一排料理台可烤鳗鱼（翻面刷酱）、煮拉面、切寿司和温清酒；先走近料理台看看吧！',
+    },
+    {
+      title: '认识「二楼客桌」与上菜',
+      desc: '干饭妖怪上楼后会坐在这里点宵夜！做好菜靠近桌边即可上菜，记得留意跨层急事提醒哦。',
+    },
+    {
+      title: '认识「洗碗池」与净碗循环',
+      desc: '客人吃完桌上会留脏碗，收桌放到洗碗池晃动刷净才有碗用（也可在员工台雇三花猫娘代劳）！',
+    },
+  ];
+  const cur = steps[Math.min(s, steps.length - 1)];
+  if (elTutTagLabel) elTutTagLabel.textContent = '🍜 二楼食堂引导';
+  if (elTutSkipBtn) elTutSkipBtn.textContent = '跳过引导';
+  if (elTutStepBadge) elTutStepBadge.textContent = `${s + 1}/${GUIDE_2F_STEP_COUNT}`;
+  if (elTutTitle) elTutTitle.textContent = cur.title;
+  if (elTutDesc) elTutDesc.textContent = cur.desc;
+  if (elTutPips) {
+    elTutPips.innerHTML = Array.from({ length: GUIDE_2F_STEP_COUNT }, (_, idx) => {
+      const cls = idx < s ? 'done' : idx === s ? 'active' : '';
+      return `<span class="tut-pip ${cls}"></span>`;
+    }).join('');
+  }
+}
+
+function startSecondFloorGuide() {
+  if (state.secondFloorGuided || state.guide2F.active || state.tutorial.active) return;
+  state.guide2F.active = true;
+  state.guide2F.step = 0;
+  last2FGuideSig = '';
+  document.body.classList.add('in-tutorial');
+  elTutHud?.classList.remove('hidden');
+  render2FGuideHud();
+  sound.bellStart();
+  showBanner('🍜 欢迎首次登上二楼「百鬼食堂」！跟着 3 步金光认识料理台、餐桌和洗碗池（完成奖 +40 妖币）！', 4.0);
+}
+
+function finishSecondFloorGuide(completed = true) {
+  if (!state.guide2F.active) return;
+  state.guide2F.active = false;
+  state.secondFloorGuided = true;
+  document.body.classList.remove('in-tutorial');
+  elTutHud?.classList.add('hidden');
+  world.setTutorialBeacon(null);
+  if (completed) {
+    state.coins += 40;
+    elCoins.textContent = String(state.coins);
+    elHireCoins.textContent = String(state.coins);
+    sound.bossPurify();
+    world.spawnScrubBubbles(player.pos.x, player.pos.y + 0.3, player.pos.z, 0xffe066, 18);
+    showBanner('🎉 二楼「百鬼食堂」巡礼完成！送上二楼开张礼金 +40 妖币，大展厨艺吧！', 4.0);
+  } else {
+    showBanner('⏩ 已跳过二楼引导，祝百鬼食堂生意兴隆！', 2.4);
+  }
+  saveProgress();
+}
+
+function updateSecondFloorGuide() {
+  if (state.tutorial.active) return;
+  if (!state.secondFloorGuided && !state.guide2F.active && state.shopStage >= 2 && player.pos.y >= world.FLOOR2_Y - 0.55) {
+    startSecondFloorGuide();
+    return;
+  }
+  if (!state.guide2F.active) return;
+
+  const s = state.guide2F.step;
+  const on2F = player.pos.y >= world.FLOOR2_Y - 0.65;
+  const tbl0 = world.diningTables.find((t) => t.unlocked) || world.diningTables[0];
+  let targetPos = null;
+  let beaconLabel = '';
+
+  if (s === 0) {
+    targetPos = new THREE.Vector3(7.1, world.FLOOR2_Y + 0.72, -1.6);
+    beaconLabel = '★ 二楼料理台';
+    const cookedAny =
+      DISH_IDS.includes(state.heldItem) ||
+      state.grills.eel.active ||
+      state.grills.fish.active ||
+      state.pots.ramen.active ||
+      state.pots.oden.active;
+    if (on2F && (cookedAny || (player.pos.x >= 5.0 && player.pos.z >= -4.2 && player.pos.z <= 3.6))) {
+      state.guide2F.step = 1;
+      sound.cleanSparkle();
+      render2FGuideHud();
+      showBanner('✅ 料理台认全啦！下一步去看看二楼客桌～', 2.4);
+      return;
+    }
+  } else if (s === 1) {
+    targetPos = tbl0
+      ? new THREE.Vector3(tbl0.x, world.FLOOR2_Y + 0.72, tbl0.z)
+      : new THREE.Vector3(-4.2, world.FLOOR2_Y + 0.72, -1.2);
+    beaconLabel = '★ 二楼客桌';
+    const dist = Math.hypot(player.pos.x - targetPos.x, player.pos.z - targetPos.z);
+    if (on2F && dist < 2.55) {
+      state.guide2F.step = 2;
+      sound.cleanSparkle();
+      render2FGuideHud();
+      showBanner('✅ 最后一步！去东南角认识「洗碗池」就领 40 妖币开张红包！', 2.8);
+      return;
+    }
+  } else if (s === 2) {
+    targetPos = world.dishSinkWorldPos.clone();
+    targetPos.y = world.FLOOR2_Y + 0.72;
+    beaconLabel = '★ 二楼洗碗池';
+    const dist = Math.hypot(player.pos.x - targetPos.x, player.pos.z - targetPos.z);
+    if (on2F && dist < 2.45) {
+      finishSecondFloorGuide(true);
+      return;
+    }
+  }
+
+  const sig = `${s}`;
+  if (sig !== last2FGuideSig) {
+    last2FGuideSig = sig;
+    render2FGuideHud();
+  }
+  if (targetPos) {
+    world.setTutorialBeacon(targetPos, beaconLabel);
+    updateTutorialCompass(targetPos);
+  }
+}
+
 function skipTutorial() {
+  if (state.guide2F.active) {
+    finishSecondFloorGuide(false);
+    return;
+  }
   if (state.tutorial.active) {
     showBanner('⏩ 已跳过试营业教学，直接挑选木牌正式开张！', 2.4);
     finishTutorial(false);
@@ -5570,11 +6038,30 @@ document.querySelectorAll('.preset-btn').forEach((btn) => {
   });
 });
 if (elQualityBtn) elQualityBtn.addEventListener('click', toggleQualityMode);
+elPauseBtn?.addEventListener('click', () => {
+  if (state.phase === 'paused') closePauseModal();
+  else if (state.phase === 'playing' || state.phase === 'decorate') openPauseModal();
+});
+document.getElementById('btn-pause-resume')?.addEventListener('click', closePauseModal);
+document.getElementById('btn-pause-decor')?.addEventListener('click', () => {
+  elPauseModal?.classList.add('hidden');
+  elPauseBtn?.classList.remove('active');
+  state.phase = 'paused';
+  enterDecorateMode('decor');
+  state.returnPhase = 'paused';
+});
+document.getElementById('btn-pause-settings')?.addEventListener('click', () => {
+  elPauseModal?.classList.add('hidden');
+  elPauseBtn?.classList.remove('active');
+  state.phase = 'paused';
+  openSoundModal();
+});
+document.getElementById('btn-pause-title')?.addEventListener('click', returnToTitleFromPause);
 elFullscreenBtn.addEventListener('click', toggleFullscreen);
 elStartFullscreenBtn.addEventListener('click', toggleFullscreen);
 syncQualityButton();
 
-// Cleanly silence & close audio when closing/hiding tab so embedded browser panes never hit audio teardown races!
+// Cleanly silence & close audio when closing/hiding tab + AUTO-PAUSE active gameplay so guests never run away!
 window.addEventListener('pagehide', () => {
   if (state.phase !== 'title') saveProgress();
   sound.shutdown();
@@ -5585,6 +6072,9 @@ window.addEventListener('beforeunload', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    if (state.phase === 'playing' && !state.tutorial.active) {
+      openPauseModal(true);
+    }
     sound.suspendForBackground();
   } else {
     lastTime = performance.now();
@@ -5636,6 +6126,75 @@ elDecorPickupBtn.addEventListener('click', () => {
   state.decorPickupMode = !state.decorPickupMode;
   renderDecorDock();
   sound.pickup();
+});
+elDecorUndoBtn?.addEventListener('click', undoLastPlacedDecor);
+elDecorElegBtn?.addEventListener('click', () => {
+  state.decorTab = 'expand';
+  state.decorPickupMode = false;
+  rebuildDecorGhost(null);
+  renderDecorDock();
+  sound.pickup();
+});
+elSummaryRestockBtn?.addEventListener('click', performSummaryRestockAll);
+elExportSaveBtn?.addEventListener('click', async () => {
+  try {
+    const payload = buildSavePayload();
+    const code = encodeSaveCode(payload);
+    if (elSaveCodeInput) {
+      elSaveCodeInput.value = code;
+      elSaveCodeInput.focus();
+      elSaveCodeInput.select();
+    }
+    let copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (elSaveCodeMsg) {
+      elSaveCodeMsg.className = 'save-code-msg ok';
+      elSaveCodeMsg.textContent = copied
+        ? `✅ 存档码已生成并复制到剪贴板！（第 ${payload.night} 晚 · ${payload.coins} 妖币）`
+        : `✅ 存档码已生成在下方输入框中，请全选复制妥善保管！（第 ${payload.night} 晚 · ${payload.coins} 妖币）`;
+    }
+    sound.cleanSparkle();
+  } catch {
+    if (elSaveCodeMsg) {
+      elSaveCodeMsg.className = 'save-code-msg err';
+      elSaveCodeMsg.textContent = '⚠️ 生成存档码失败，请重试。';
+    }
+    sound.teaMiss();
+  }
+});
+elImportSaveBtn?.addEventListener('click', () => {
+  try {
+    const data = decodeSaveCode(elSaveCodeInput?.value || '');
+    if (!data) {
+      if (elSaveCodeMsg) {
+        elSaveCodeMsg.className = 'save-code-msg err';
+        elSaveCodeMsg.textContent = '⚠️ 存档码格式不对或未粘贴完整，请检查后重试！';
+      }
+      sound.teaMiss();
+      return;
+    }
+    resettingSave = true;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    if (elSaveCodeMsg) {
+      elSaveCodeMsg.className = 'save-code-msg ok';
+      elSaveCodeMsg.textContent = `🎉 存档导入成功（第 ${data.night} 晚 · ${data.coins} 妖币）！正在自动载入…`;
+    }
+    sound.bossPurify();
+    setTimeout(() => window.location.reload(), 650);
+  } catch {
+    if (elSaveCodeMsg) {
+      elSaveCodeMsg.className = 'save-code-msg err';
+      elSaveCodeMsg.textContent = '⚠️ 存档码解析失败，请确认复制完整！';
+    }
+    sound.teaMiss();
+  }
 });
 document.getElementById('btn-decor-exit').addEventListener('click', exitDecorateMode);
 
@@ -5797,6 +6356,7 @@ function animate(now) {
     updatePlayer(dt);
     updateRaycast();
     if (state.tutorial.active) updateTutorialLogic();
+    else updateSecondFloorGuide();
 
     if (touchHoldScrubActive) {
       if (isAimingScrubbable()) {
@@ -5895,6 +6455,7 @@ function animate(now) {
     updateGrills(dt);
     updateGuests(dt, elapsed);
     if (!state.tutorial.active) updateWorkers(dt, elapsed);
+    updateCrossFloorAlert(dt);
 
     if (!state.tutorial.active) {
       if (state.timeLeft <= 0 && guests.length === 0) {

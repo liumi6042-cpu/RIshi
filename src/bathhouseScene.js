@@ -2713,7 +2713,11 @@ export function buildBathhouseScene(scene) {
   };
 
   // --- Dynamic Helpers: Puddles, Scrub Bubbles, Coin Bursts (Shared Geometries/Materials — ZERO GPU Leaks!) ---
-  const sharedPuddleMat = new THREE.MeshStandardMaterial({ color: 0x62d6e8, emissive: 0x1a7fa6, emissiveIntensity: 0.35, transparent: true, opacity: 0.74, roughness: 0.16 });
+  const sharedPuddleMat = new THREE.MeshLambertMaterial({ color: 0x62d6e8, emissive: 0x1a7fa6, emissiveIntensity: 0.35, transparent: true, opacity: 0.74 });
+  const sharedPuddleGeoA = new THREE.BoxGeometry(0.92, 0.03, 0.68);
+  const sharedPuddleGeoB = new THREE.BoxGeometry(0.45, 0.03, 0.85);
+  const sharedPuddleHitGeo = new THREE.BoxGeometry(1.15, 0.45, 1.05);
+  const sharedHiddenHitMat = new THREE.MeshBasicMaterial({ visible: false });
   const sharedBubbleGeo = new THREE.BoxGeometry(1, 1, 1);
   const bubbleMatCache = new Map();
   const sharedSmallCoinGeo = new THREE.BoxGeometry(0.18, 0.18, 0.06);
@@ -2730,9 +2734,11 @@ export function buildBathhouseScene(scene) {
   const spawnPuddle = (x, z) => {
     const g = new THREE.Group();
     g.position.set(x, 0.015, z);
-    g.add(createBox(0.92, 0.03, 0.68, sharedPuddleMat, 0, 0, 0));
-    g.add(createBox(0.45, 0.03, 0.85, sharedPuddleMat, 0.12, 0.002, 0.05));
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 1.05), new THREE.MeshBasicMaterial({ visible: false }));
+    const p1 = new THREE.Mesh(sharedPuddleGeoA, sharedPuddleMat);
+    const p2 = new THREE.Mesh(sharedPuddleGeoB, sharedPuddleMat);
+    p2.position.set(0.12, 0.002, 0.05);
+    g.add(p1, p2);
+    const hit = new THREE.Mesh(sharedPuddleHitGeo, sharedHiddenHitMat);
     hit.position.set(0, 0.2, 0);
     g.add(hit);
     scene.add(g);

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+const _sharedVoxelLambertMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const _sharedVoxelGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
 const FACE_DIRS = [
   // +X
   {
@@ -321,21 +324,20 @@ export class VoxelGrid {
     };
 
     if (buckets.solid.pos.length > 0) {
-      const solidMat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness,
-        metalness,
-      });
+      // Matte voxel meshes share a single fast Lambert material (cuts mobile GPU shader cost & state switches!)
+      const solidMat =
+        metalness <= 0.15
+          ? _sharedVoxelLambertMat
+          : new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              roughness,
+              metalness,
+            });
       buildMesh(buckets.solid, solidMat, true);
     }
 
     if (buckets.glow.pos.length > 0) {
-      // Unlit boosted color mesh drives crisp UnrealBloomPass halo!
-      const glowMat = new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        toneMapped: false,
-      });
-      buildMesh(buckets.glow, glowMat, false);
+      buildMesh(buckets.glow, _sharedVoxelGlowMat, false);
     }
 
     return group;

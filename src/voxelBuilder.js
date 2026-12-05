@@ -60,17 +60,28 @@ export function createPixelTexture(key, width, height, drawFn, repeatX = 1, repe
 }
 
 export function getVoxelMaterial(color, opts = {}) {
-  const key = `${color}_${opts.roughness ?? 0.72}_${opts.metalness ?? 0.05}_${opts.emissive ?? 0}_${opts.emissiveIntensity ?? 0}_${opts.transparent ? 1 : 0}_${opts.opacity ?? 1}`;
+  const rough = opts.roughness ?? 0.72;
+  const metal = opts.metalness ?? 0.05;
+  const useLambert = metal <= 0.12 && rough >= 0.55;
+  const key = `${useLambert ? 'L' : 'S'}_${color}_${rough}_${metal}_${opts.emissive ?? 0}_${opts.emissiveIntensity ?? 0}_${opts.transparent ? 1 : 0}_${opts.opacity ?? 1}`;
   if (materialCache.has(key)) return materialCache.get(key);
-  const mat = new THREE.MeshStandardMaterial({
-    color,
-    roughness: opts.roughness ?? 0.72,
-    metalness: opts.metalness ?? 0.05,
-    emissive: opts.emissive ?? 0x000000,
-    emissiveIntensity: opts.emissiveIntensity ?? 0,
-    transparent: opts.transparent ?? false,
-    opacity: opts.opacity ?? 1,
-  });
+  const mat = useLambert
+    ? new THREE.MeshLambertMaterial({
+        color,
+        emissive: opts.emissive ?? 0x000000,
+        emissiveIntensity: opts.emissiveIntensity ?? 0,
+        transparent: opts.transparent ?? false,
+        opacity: opts.opacity ?? 1,
+      })
+    : new THREE.MeshStandardMaterial({
+        color,
+        roughness: rough,
+        metalness: metal,
+        emissive: opts.emissive ?? 0x000000,
+        emissiveIntensity: opts.emissiveIntensity ?? 0,
+        transparent: opts.transparent ?? false,
+        opacity: opts.opacity ?? 1,
+      });
   materialCache.set(key, mat);
   return mat;
 }
