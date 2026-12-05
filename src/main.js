@@ -4572,7 +4572,7 @@ function renderSoundPicker() {
     const meta = document.createElement('div');
     meta.className = 'sound-row-meta';
     meta.innerHTML = `
-      <div class="sound-row-title">${cat.icon} ${cat.name}</div>
+      <div class="sound-row-title">${sanitizeUiEmoji(cat.icon)} ${cat.name}</div>
       <div class="sound-row-desc">${cat.desc}</div>
     `;
     row.appendChild(meta);
