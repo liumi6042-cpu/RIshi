@@ -140,7 +140,7 @@ const NIGHT_POLICIES = [
 // Legacy SHOP_CATALOG replaced by dedicated ./staffCatalog.js (12 Yokai Staff Lv.1-10 + Utility Equipment)!
 
 // --- Three.js Renderer, Shadows, EnvMap, Smart Fullscreen Scaling & First-Person Camera ---
-const QUALITY_STORAGE_KEY = 'yokai_bathhouse_quality_v1';
+const QUALITY_STORAGE_KEY = 'yokai_bathhouse_quality_v2';
 const TOUCH_MODE_STORAGE_KEY = 'yokai_bathhouse_touch_mode_v2';
 const TOUCH_SENS_STORAGE_KEY = 'yokai_bathhouse_touch_sens_v1';
 const TOUCH_AUTOSPRINT_KEY = 'yokai_bathhouse_autosprint_v1';
@@ -158,8 +158,9 @@ let savedTouchSens = 1.0;
 let savedTouchAutoSprint = true;
 let qualityMode = 'smooth';
 try {
-  // Clear legacy v1 preview flag so desktop PCs always default cleanly back to keyboard & mouse!
+  // Clear legacy v1 preview/quality flags so desktop PCs default cleanly to smooth 60 FPS + keyboard/mouse!
   localStorage.removeItem('yokai_bathhouse_touch_mode_v1');
+  localStorage.removeItem('yokai_bathhouse_quality_v1');
   if (localStorage.getItem(QUALITY_STORAGE_KEY) === 'bloom') qualityMode = 'bloom';
   if (touchPrimaryDevice) {
     const tp = localStorage.getItem(TOUCH_MODE_STORAGE_KEY);
@@ -175,13 +176,14 @@ try {
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false;
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
-scene.environment = createBathhouseEnvMap(renderer);
+let bathhouseEnvMap = null;
 
 const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 100);
 camera.rotation.order = 'YXZ';
@@ -208,15 +210,15 @@ function getViewportSize() {
 function computeAdaptiveDpr(w, h) {
   const rawDpr = window.devicePixelRatio || 1;
   const isCompactPhone = Math.min(w, h) <= 520;
-  // Cap framebuffer pixel budget so Phones, Tablets & 2K/4K Fullscreen lock smoothly to 60 FPS!
+  // Cap framebuffer pixel budget so Phones, Tablets & 1080p/2K/4K Fullscreen lock smoothly to 60 FPS!
   const pixelBudget = isCompactPhone
-    ? (qualityMode === 'bloom' ? 760_000 : 960_000)
-    : (qualityMode === 'bloom' ? 1_050_000 : 1_380_000);
+    ? (qualityMode === 'bloom' ? 680_000 : 840_000)
+    : (qualityMode === 'bloom' ? 860_000 : 960_000);
   const budgetDpr = Math.sqrt(pixelBudget / Math.max(1, w * h));
   const maxDpr = isCompactPhone
-    ? (qualityMode === 'bloom' ? 1.25 : 1.5)
-    : (qualityMode === 'bloom' ? 1.1 : 1.25);
-  return Math.max(0.75, Math.min(rawDpr, maxDpr, budgetDpr));
+    ? (qualityMode === 'bloom' ? 1.2 : 1.35)
+    : (qualityMode === 'bloom' ? 1.0 : 1.05);
+  return Math.max(0.5, Math.min(rawDpr, maxDpr, budgetDpr));
 }
 
 function applyRenderViewport() {
@@ -239,6 +241,40 @@ applyRenderViewport();
 
 const world = buildBathhouseScene(scene);
 const fpHand = createFirstPersonHand(camera);
+
+function requestShadowRefresh() {
+  if (qualityMode === 'bloom' && renderer.shadowMap.enabled) {
+    renderer.shadowMap.needsUpdate = true;
+  }
+}
+
+function applyGraphicsQuality() {
+  const isBloom = qualityMode === 'bloom';
+  renderer.shadowMap.enabled = isBloom;
+  renderer.shadowMap.autoUpdate = false;
+  if (isBloom) {
+    if (!bathhouseEnvMap) bathhouseEnvMap = createBathhouseEnvMap(renderer);
+    scene.environment = bathhouseEnvMap;
+    renderer.shadowMap.needsUpdate = true;
+  } else {
+    scene.environment = null;
+  }
+  world.setGraphicsMode(qualityMode);
+}
+applyGraphicsQuality();
+
+window.__yokaiStats = () => ({
+  calls: renderer.info.render.calls,
+  triangles: renderer.info.render.triangles,
+  geometries: renderer.info.memory.geometries,
+  programs: renderer.info.programs ? renderer.info.programs.length : 0,
+  drawW: renderer.domElement.width,
+  drawH: renderer.domElement.height,
+  dpr: Number(renderer.getPixelRatio().toFixed(3)),
+  qualityMode,
+  shadowEnabled: renderer.shadowMap.enabled,
+  envEnabled: Boolean(scene.environment),
+});
 
 // --- DOM References ---
 const elTopHud = document.getElementById('top-hud');
@@ -537,8 +573,9 @@ function updateDecorQuotaText() {
 }
 
 // --- Persistence (localStorage Auto-Save including Full DIY Layout!) ---
+let resettingSave = false;
 function saveProgress() {
-  if (state.tutorial.active) return;
+  if (resettingSave || state.tutorial.active) return;
   try {
     const payload = {
       night: state.night,
@@ -637,6 +674,7 @@ function loadProgress() {
     for (const item of data.placedLayout || []) {
       world.placeDecorItem(item);
     }
+    requestShadowRefresh();
     syncAllWorkers();
     state.cleanBowls = getMaxBowls();
     state.dirtySinkBowls = 0;
@@ -721,7 +759,7 @@ function getNightDifficulty() {
   // Brisk, tense pacing from Night 1 and escalating sharply every night!
   const patienceDrainMult = (n === 1 ? 1.38 : n === 2 ? 1.62 : Math.min(3.4, 1.62 + (n - 2) * 0.24)) * chillMult;
   const soakScale = n === 1 ? 0.9 : n === 2 ? 0.84 : Math.max(0.56, 0.84 - (n - 2) * 0.045);
-  const checkoutWaitSec = Math.max(9.5, (20 - (n - 1) * 1.25) / chillMult);
+  const checkoutWaitSec = Math.max(15, (24 - (n - 1) * 1.0) / chillMult);
   return { patienceDrainMult, soakScale, checkoutWaitSec };
 }
 
@@ -1178,6 +1216,7 @@ function renderDecorDock() {
         state.shopStage = st.stage;
         elCoins.textContent = String(state.coins);
         world.setShopStage(state.shopStage);
+        requestShadowRefresh();
         syncAllWorkers();
         syncDishSinkUI(false);
         sound.bossPurify();
@@ -1366,6 +1405,7 @@ function performDecorateAction() {
       return;
     }
     if (res?.removed) {
+      requestShadowRefresh();
       state.decorBag[res.defId] = (state.decorBag[res.defId] || 0) + 1;
       decorAimedPlacedUid = null;
       recalcElegance();
@@ -1429,6 +1469,7 @@ function performDecorateAction() {
     z: decorGhostPos.z,
     rotY: state.decorRotY,
   });
+  requestShadowRefresh();
   world.spawnScrubBubbles(decorGhostPos.x, decorGhostPos.y + 0.7, decorGhostPos.z, 0xffe066, 12);
   sound.cleanSparkle();
   recalcElegance();
@@ -1915,7 +1956,7 @@ function updateGuests(dt, elapsed) {
         g.chilled = true;
         bumpCombo(0);
         g.body.position.x = Math.sin(elapsed * 42) * 0.04;
-        g.patience = Math.max(0.1, g.patience - dt * (g.def.coldSensitive ? 0.125 : 0.065) * diff.patienceDrainMult);
+        g.patience = Math.max(0, g.patience - dt * (g.def.coldSensitive ? 0.125 : 0.065) * diff.patienceDrainMult);
         updateBubbleSprite(g.bubble, { icon: '🥶', label: '水凉啦!', progress: g.patience, border: '#66c2ff', barColor: '#66c2ff' });
       } else {
         g.body.position.x = 0;
@@ -1927,13 +1968,17 @@ function updateGuests(dt, elapsed) {
 
         if (!g.herbSatisfied) {
           const herbIcon = g.wantedHerb === 'yuzu' ? '🍋' : g.wantedHerb === 'mugwort' ? '🌿' : g.wantedHerb === 'elixir' ? '🟣' : '🌸';
-          updateBubbleSprite(g.bubble, { icon: herbIcon, label: `要${HERB_STYLES[g.wantedHerb].name}`, progress: state.tutorial.active ? 1 : Math.max(0.2, 1 - g.soakTimer / g.soakDuration), border: '#ffd052', barColor: '#ffd052' });
+          const herbRem = state.tutorial.active ? 1 : Math.max(0, 1 - g.soakTimer / Math.max(1, g.soakDuration));
+          const herbCol = herbRem < 0.25 ? '#ff5e4d' : '#ffd052';
+          updateBubbleSprite(g.bubble, { icon: herbIcon, label: `要${HERB_STYLES[g.wantedHerb].name}`, progress: herbRem, border: herbCol, barColor: herbCol });
         } else if (g.wantedSnack && !g.snackSatisfied && (g.snackRequested || g.soakTimer > g.soakDuration * 0.34)) {
           g.snackRequested = true;
           const snackIcon = g.wantedSnack === 'milk' ? '🥛' : g.wantedSnack === 'dango' ? '🍡' : g.wantedSnack === 'matcha' ? '🍵' : '🧺';
-          updateBubbleSprite(g.bubble, { icon: snackIcon, label: `要${ITEM_LABELS[g.wantedSnack]}`, progress: state.tutorial.active ? 1 : Math.max(0.15, 1 - (g.soakTimer - g.soakDuration * 0.34) / (g.soakDuration * 0.66)), border: '#ff96c5', barColor: '#ff96c5' });
+          const snackRem = state.tutorial.active ? 1 : Math.max(0, 1 - (g.soakTimer - g.soakDuration * 0.34) / Math.max(1, g.soakDuration * 0.66));
+          const snackCol = snackRem < 0.25 ? '#ff5e4d' : '#ff96c5';
+          updateBubbleSprite(g.bubble, { icon: snackIcon, label: `要${ITEM_LABELS[g.wantedSnack]}`, progress: snackRem, border: snackCol, barColor: snackCol });
         } else {
-          updateBubbleSprite(g.bubble, { icon: '♨️', label: '泡澡中', progress: Math.min(1, g.soakTimer / g.soakDuration), border: '#63e688', barColor: '#63e688' });
+          updateBubbleSprite(g.bubble, { icon: '♨️', label: '泡澡中', progress: Math.min(1, g.soakTimer / Math.max(1, g.soakDuration)), border: '#63e688', barColor: '#63e688' });
         }
       }
 
@@ -4649,7 +4694,7 @@ function renderSoundPicker() {
     const meta = document.createElement('div');
     meta.className = 'sound-row-meta';
     meta.innerHTML = `
-      <div class="sound-row-title">${sanitizeUiEmoji(cat.icon)} ${cat.name}</div>
+      <div class="sound-row-title">${cat.icon || ''} ${cat.name}</div>
       <div class="sound-row-desc">${cat.desc}</div>
     `;
     row.appendChild(meta);
@@ -4744,6 +4789,7 @@ function toggleQualityMode() {
   } catch {
     // Ignore storage errors
   }
+  applyGraphicsQuality();
   applyRenderViewport();
   syncQualityButton();
   showBanner(
@@ -5482,7 +5528,16 @@ elReplayTutBtn?.addEventListener('click', () => {
   if (elSoundPickerBtn) elSoundPickerBtn.classList.remove('active');
   startTutorial(state.tutorialCompleted);
 });
-elResetSaveBtn.addEventListener('click', () => { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('yokai_bathhouse_save_v3'); window.location.reload(); });
+elResetSaveBtn.addEventListener('click', () => {
+  resettingSave = true;
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem('yokai_bathhouse_save_v3');
+  } catch {
+    // ignore storage errors
+  }
+  window.location.reload();
+});
 document.getElementById('btn-hire').addEventListener('click', openHireModal);
 document.getElementById('btn-close-hire').addEventListener('click', closeHireModal);
 document.getElementById('btn-x-hire')?.addEventListener('click', closeHireModal);
@@ -5521,11 +5576,11 @@ syncQualityButton();
 
 // Cleanly silence & close audio when closing/hiding tab so embedded browser panes never hit audio teardown races!
 window.addEventListener('pagehide', () => {
-  saveProgress();
+  if (state.phase !== 'title') saveProgress();
   sound.shutdown();
 });
 window.addEventListener('beforeunload', () => {
-  saveProgress();
+  if (state.phase !== 'title') saveProgress();
   sound.shutdown();
 });
 document.addEventListener('visibilitychange', () => {

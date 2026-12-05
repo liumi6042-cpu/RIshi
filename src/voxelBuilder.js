@@ -319,7 +319,8 @@ export function updateBubbleSprite(sprite, { icon = '', label = '', progress = 1
   sprite.visible = visible;
   if (!visible) return;
   const safeIcon = icon === '🪙' ? '💰' : icon === '🪵' ? '📦' : icon === '🩴' ? '👣' : icon;
-  const roundedProg = Math.round(progress * 20) / 20;
+  const clamped = Math.max(0, Math.min(1, progress));
+  const roundedProg = Math.floor(clamped * 32) / 32;
   const key = `${safeIcon}|${label}|${roundedProg}|${bg}|${border}|${barColor}`;
   if (sprite.userData.lastKey === key) return;
   sprite.userData.lastKey = key;
@@ -412,9 +413,8 @@ export function updateBubbleSprite(sprite, { icon = '', label = '', progress = 1
   ctx.lineWidth = 2;
   ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
 
-  const clamped = Math.max(0, Math.min(1, progress));
-  const fillW = clamped * bw;
-  if (fillW > 2) {
+  const fillW = roundedProg * bw;
+  if (fillW >= 1) {
     ctx.fillStyle = barColor;
     ctx.fillRect(bx, by, fillW, bh);
     // Subtle top highlight

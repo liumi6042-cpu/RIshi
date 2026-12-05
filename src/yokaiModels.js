@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { VoxelGrid } from './voxelEngine.js';
 import { createBubbleSprite } from './voxelBuilder.js';
+import { createSoftGlowHalo } from './voxelArchitecture.js';
 
 export const YOKAI_CATALOG = {
   kappa: {
@@ -86,10 +87,17 @@ export const YOKAI_CATALOG = {
   },
 };
 
+const _compiledCharCache = new Map();
 function compileVoxelCharacter(buildFn, voxelSize = 0.068, opts = {}) {
-  const g = new VoxelGrid();
-  buildFn(g);
-  return g.compile({ voxelSize, roughness: 0.72, jitter: 0.035, ...opts });
+  const key = `${buildFn.name}_${voxelSize}_${opts.emissiveBoost ?? 1}`;
+  let tpl = _compiledCharCache.get(key);
+  if (!tpl) {
+    const g = new VoxelGrid();
+    buildFn(g);
+    tpl = g.compile({ voxelSize, roughness: 0.72, jitter: 0.035, ...opts });
+    _compiledCharCache.set(key, tpl);
+  }
+  return tpl.clone();
 }
 
 function sculptKappa(g) {
@@ -580,8 +588,8 @@ export function buildYokaiMesh(kind) {
     headHeight = 1.72;
   } else if (kind === 'lantern') {
     body.add(compileVoxelCharacter(sculptLanternSpirit, 0.068, { emissiveBoost: 1.55 }));
-    const glow = new THREE.PointLight(0xff5420, 2.4, 4.2, 1.6);
-    glow.position.set(0, 0.65, 0);
+    const glow = createSoftGlowHalo(1.65, 0.46, 0xff5e24);
+    glow.position.set(0, 0.72, 0);
     body.add(glow);
     headHeight = 1.38;
   } else if (kind === 'yukionna') {
@@ -600,7 +608,7 @@ export function buildYokaiMesh(kind) {
     headHeight = 1.72;
   } else if (kind === 'inari') {
     body.add(compileVoxelCharacter(sculptInariFox, 0.068));
-    const aura = new THREE.PointLight(0xffd250, 3.2, 5.2, 1.5);
+    const aura = createSoftGlowHalo(2.3, 0.44, 0xffd250);
     aura.position.set(0, 1.25, 0);
     body.add(aura);
     headHeight = 1.95;
@@ -608,7 +616,7 @@ export function buildYokaiMesh(kind) {
     const mudForm = compileVoxelCharacter(sculptMudRiverGod, 0.085, { emissiveBoost: 1.6 });
     const pureForm = compileVoxelCharacter(sculptPurifiedRiverGod, 0.082, { emissiveBoost: 1.6 });
     pureForm.visible = false;
-    const pureAura = new THREE.PointLight(0xffd64d, 4.5, 7.0, 1.4);
+    const pureAura = createSoftGlowHalo(3.1, 0.52, 0xffd64d);
     pureAura.position.set(0, 1.4, 0);
     pureForm.add(pureAura);
     body.add(mudForm, pureForm);
@@ -644,9 +652,9 @@ export function buildWorkerMesh(role) {
     cg.set(0, 1, 1, 0xffcc33, true);
     const coal = cg.compile({ voxelSize: 0.08, emissiveBoost: 2.1 });
     coal.position.set(0, 0.24, 0.38);
-    const coalLight = new THREE.PointLight(0xff6b18, 2.2, 3.8, 1.8);
-    coalLight.position.set(0, 0.34, 0.42);
-    coal.add(coalLight);
+    const coalGlow = createSoftGlowHalo(0.95, 0.42, 0xff6b18);
+    coalGlow.position.set(0, 0.14, 0.06);
+    coal.add(coalGlow);
     body.add(coal);
     extras.coal = coal;
   } else if (role === 'frog') {
