@@ -137,7 +137,7 @@ const NIGHT_POLICIES = [
 
 // --- Three.js Renderer, Shadows, EnvMap, Smart Fullscreen Scaling & First-Person Camera ---
 const QUALITY_STORAGE_KEY = 'yokai_bathhouse_quality_v1';
-const TOUCH_MODE_STORAGE_KEY = 'yokai_bathhouse_touch_mode_v1';
+const TOUCH_MODE_STORAGE_KEY = 'yokai_bathhouse_touch_mode_v2';
 const TOUCH_SENS_STORAGE_KEY = 'yokai_bathhouse_touch_sens_v1';
 const TOUCH_AUTOSPRINT_KEY = 'yokai_bathhouse_autosprint_v1';
 
@@ -148,14 +148,19 @@ function isTouchPrimaryDevice() {
   return coarse || (hasTouch && !fine);
 }
 
+const touchPrimaryDevice = isTouchPrimaryDevice();
 let savedTouchPref = 'auto';
 let savedTouchSens = 1.0;
 let savedTouchAutoSprint = true;
 let qualityMode = 'smooth';
 try {
+  // Clear legacy v1 preview flag so desktop PCs always default cleanly back to keyboard & mouse!
+  localStorage.removeItem('yokai_bathhouse_touch_mode_v1');
   if (localStorage.getItem(QUALITY_STORAGE_KEY) === 'bloom') qualityMode = 'bloom';
-  const tp = localStorage.getItem(TOUCH_MODE_STORAGE_KEY);
-  if (tp === 'on' || tp === 'off' || tp === 'auto') savedTouchPref = tp;
+  if (touchPrimaryDevice) {
+    const tp = localStorage.getItem(TOUCH_MODE_STORAGE_KEY);
+    if (tp === 'on' || tp === 'off' || tp === 'auto') savedTouchPref = tp;
+  }
   const ts = parseFloat(localStorage.getItem(TOUCH_SENS_STORAGE_KEY));
   if (Number.isFinite(ts) && ts >= 0.5 && ts <= 2.0) savedTouchSens = ts;
   const tas = localStorage.getItem(TOUCH_AUTOSPRINT_KEY);
@@ -381,7 +386,7 @@ const state = {
   spawnedThisNight: 0,
   vipSpawnedThisNight: false,
   bossSpawnedThisNight: false,
-  touchMode: savedTouchPref === 'on' ? true : savedTouchPref === 'off' ? false : isTouchPrimaryDevice(),
+  touchMode: touchPrimaryDevice ? (savedTouchPref !== 'off') : false,
   touchSensitivity: savedTouchSens,
   touchAutoSprint: savedTouchAutoSprint,
   bannerTimer: 0,
@@ -5024,12 +5029,15 @@ document.getElementById('btn-decor-exit').addEventListener('click', exitDecorate
 document.getElementById('btn-touch-toggle').addEventListener('click', () => {
   state.touchMode = !state.touchMode;
   savedTouchPref = state.touchMode ? 'on' : 'off';
-  try { localStorage.setItem(TOUCH_MODE_STORAGE_KEY, savedTouchPref); } catch {}
+  // On desktop PCs, touch toggle acts as temporary preview only (refresh cleanly restores PC controls)
+  if (touchPrimaryDevice) {
+    try { localStorage.setItem(TOUCH_MODE_STORAGE_KEY, savedTouchPref); } catch {}
+  }
   if (state.touchMode) exitGamePointerLock();
   setHeldItem(state.heldItem, state.heldQuality);
   syncTouchModeUI();
   syncPointerLockUI();
-  showBanner(state.touchMode ? '📱 已开启手机 / 平板触屏操控' : '🖥️ 已切回电脑键鼠模式', 1.8);
+  showBanner(state.touchMode ? '📱 已临时开启触屏键位预览（电脑刷新自动恢复键鼠）' : '🖥️ 已切回电脑键鼠模式', 2.0);
 });
 
 elAutoSprintBtn?.addEventListener('click', () => {
