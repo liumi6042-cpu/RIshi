@@ -2,6 +2,41 @@ import * as THREE from 'three';
 
 const materialCache = new Map();
 const textureCache = new Map();
+let contactShadowMatCache = null;
+const contactShadowGeo = new THREE.PlaneGeometry(1, 1);
+contactShadowGeo.rotateX(-Math.PI / 2);
+
+/**
+ * Lightweight soft ground contact shadow placed cleanly beneath tubs, counters,
+ * tables, and yokai characters so every micro-voxel object sits firmly grounded!
+ */
+export function createContactShadow(w = 1.4, d = 1.4, opacity = 0.42) {
+  if (!contactShadowMatCache) {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0.0, 'rgba(18, 7, 2, 0.82)');
+    g.addColorStop(0.55, 'rgba(22, 9, 3, 0.45)');
+    g.addColorStop(1.0, 'rgba(22, 9, 3, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    contactShadowMatCache = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+    });
+  }
+  const mat = opacity === 0.42 ? contactShadowMatCache.clone() : contactShadowMatCache.clone();
+  mat.opacity = opacity;
+  const m = new THREE.Mesh(contactShadowGeo, mat);
+  m.scale.set(w, 1, d);
+  m.position.y = 0.012;
+  return m;
+}
 
 export function createPixelTexture(key, width, height, drawFn, repeatX = 1, repeatY = 1, isColor = true) {
   if (textureCache.has(key)) return textureCache.get(key);
@@ -54,43 +89,51 @@ export function createBox(w, h, d, materialOrColor, x = 0, y = 0, z = 0, opts = 
 }
 
 export function buildSharedTextures() {
-  // Warm hinoki timber floor planks (rich roasted amber wood + tight subtle sheen roughness)
-  const woodFloorMap = createPixelTexture('woodFloorMap', 64, 64, (ctx, w, h) => {
+  // Fine-grain warm hinoki timber floor planks (192x192 crisp micro-pixel wood planks matching micro-voxel scale!)
+  const woodFloorMap = createPixelTexture('woodFloorMap', 192, 192, (ctx, w, h) => {
     ctx.fillStyle = '#7e431e';
     ctx.fillRect(0, 0, w, h);
-    const plankColors = ['#8c4b22', '#763d1a', '#965226', '#6f3817'];
-    for (let row = 0; row < 4; row++) {
-      const y = row * 16;
+    const plankColors = ['#8c4b22', '#763d1a', '#965226', '#6f3817', '#864720', '#7b401c'];
+    const rows = 6;
+    const rh = h / rows;
+    for (let row = 0; row < rows; row++) {
+      const y = row * rh;
       ctx.fillStyle = plankColors[row % plankColors.length];
-      ctx.fillRect(0, y, w, 15);
-      // Warm wood grain variation
-      for (let gx = 0; gx < w; gx += 4) {
-        ctx.fillStyle = (gx + row * 7) % 8 === 0 ? 'rgba(255,185,110,0.09)' : 'rgba(35,14,4,0.16)';
-        ctx.fillRect(gx, y + 2 + ((gx + row * 3) % 10), 4, 2);
+      ctx.fillRect(0, y, w, rh - 2);
+      // Subtle top bevel warm highlight along each plank
+      ctx.fillStyle = 'rgba(255, 200, 130, 0.11)';
+      ctx.fillRect(0, y, w, 2);
+      // Fine micro-voxel wood grain flecks & knots
+      for (let gx = 0; gx < w; gx += 6) {
+        const h1 = (gx * 7 + row * 19) % 13;
+        ctx.fillStyle = h1 < 5 ? 'rgba(255,190,118,0.08)' : 'rgba(35,14,4,0.13)';
+        ctx.fillRect(gx, y + 4 + ((gx + row * 5) % (rh - 10)), 8, 2);
       }
-      // Crisp dark timber plank seam
-      ctx.fillStyle = '#3d1b09';
-      ctx.fillRect(0, y + 15, w, 1);
-      const jointX = (row * 19 + 11) % w;
-      ctx.fillRect(jointX, y, 1, 15);
+      // Crisp dark timber plank seam + staggered vertical end joint
+      ctx.fillStyle = '#3a1908';
+      ctx.fillRect(0, y + rh - 2, w, 2);
+      const jointX = ((row * 53 + 28) % (w - 24)) + 12;
+      ctx.fillRect(jointX, y, 2, rh - 2);
+      ctx.fillStyle = 'rgba(255, 195, 130, 0.10)';
+      ctx.fillRect(jointX + 2, y + 1, 2, rh - 4);
     }
-  }, 9, 9, true);
+  }, 8, 9, true);
 
-  const woodFloorRoughness = createPixelTexture('woodFloorRough', 64, 64, (ctx, w, h) => {
-    // Mostly warm satin wood (#a8-#c8), with only narrow localized damp streaks (#66) so highlights stay tight & soft
+  const woodFloorRoughness = createPixelTexture('woodFloorRough', 192, 192, (ctx, w, h) => {
     ctx.fillStyle = '#b4b4b4';
     ctx.fillRect(0, 0, w, h);
-    for (let row = 0; row < 4; row++) {
-      const y = row * 16;
+    const rows = 6;
+    const rh = h / rows;
+    for (let row = 0; row < rows; row++) {
+      const y = row * rh;
       ctx.fillStyle = row % 2 === 0 ? '#a6a6a6' : '#bebebe';
-      ctx.fillRect(0, y, w, 15);
-      // Narrow subtle damp wood highlight streak along plank center
-      ctx.fillStyle = '#6c6c6c';
-      ctx.fillRect((row * 19 + 4) % 46, y + 5, 14, 4);
+      ctx.fillRect(0, y, w, rh - 2);
+      ctx.fillStyle = '#747474';
+      ctx.fillRect((row * 43 + 12) % 130, y + 10, 42, 6);
       ctx.fillStyle = '#e5e5e5';
-      ctx.fillRect(0, y + 15, w, 1);
+      ctx.fillRect(0, y + rh - 2, w, 2);
     }
-  }, 9, 9, false);
+  }, 8, 9, false);
 
   // Vermilion lacquered pillar texture
   const vermilionMap = createPixelTexture('vermilionMap', 32, 32, (ctx, w, h) => {
@@ -272,55 +315,116 @@ export function createBubbleSprite() {
   return sprite;
 }
 
-export function updateBubbleSprite(sprite, { icon = '', label = '', progress = 1, bg = 'rgba(28,18,14,0.88)', border = '#ffbe55', barColor = '#5ce082', visible = true }) {
+export function updateBubbleSprite(sprite, { icon = '', label = '', progress = 1, bg = 'rgba(42,20,11,0.94)', border = '#e6a832', barColor = '#5ce082', visible = true }) {
   sprite.visible = visible;
   if (!visible) return;
+  const safeIcon = icon === '🪙' ? '💰' : icon === '🪵' ? '📦' : icon === '🩴' ? '👣' : icon;
   const roundedProg = Math.round(progress * 20) / 20;
-  const key = `${icon}|${label}|${roundedProg}|${bg}|${border}|${barColor}`;
+  const key = `${safeIcon}|${label}|${roundedProg}|${bg}|${border}|${barColor}`;
   if (sprite.userData.lastKey === key) return;
   sprite.userData.lastKey = key;
 
   const { ctx, canvas, tex } = sprite.userData;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Speech bubble card
-  const x = 10, y = 10, w = 236, h = 92, r = 20;
-  ctx.fillStyle = bg;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  // Miniature hanging red cord stub at top center
+  ctx.fillStyle = '#a32417';
+  ctx.fillRect(123, 0, 10, 12);
+  ctx.fillStyle = '#1a0904';
+  ctx.strokeStyle = '#1a0904';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(123, 0, 10, 12);
+
+  // Gabled Japanese wooden hanging bathhouse plaque (绘马挂牌)
+  const drawGablePath = (inset = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(128, 7 + inset);
+    ctx.lineTo(246 - inset, 26 + inset);
+    ctx.lineTo(246 - inset, 105 - inset);
+    ctx.lineTo(10 + inset, 105 - inset);
+    ctx.lineTo(10 + inset, 26 + inset);
+    ctx.closePath();
+  };
+
+  // Outer dark ink outline
+  drawGablePath(-2);
+  ctx.fillStyle = '#180a05';
   ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = border;
+
+  // Warm wood / lacquer fill
+  const isUrgent = border.toLowerCase().includes('ff6') || border.toLowerCase().includes('f5') || barColor.toLowerCase().includes('ff5');
+  const grad = ctx.createLinearGradient(0, 10, 0, 105);
+  if (isUrgent) {
+    grad.addColorStop(0, '#6e2514');
+    grad.addColorStop(1, '#3b130a');
+  } else {
+    grad.addColorStop(0, '#542a16');
+    grad.addColorStop(1, '#2b130a');
+  }
+  drawGablePath(0);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Gold-wood inner frame line
+  drawGablePath(3);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = border || '#e6a832';
   ctx.stroke();
 
-  // Little downward tail
-  ctx.fillStyle = border;
+  // Pixel gold-leaf corner ticks at bottom corners
+  ctx.fillStyle = '#ffe072';
+  ctx.fillRect(11, 93, 12, 4);
+  ctx.fillRect(11, 93, 4, 11);
+  ctx.fillRect(233, 93, 12, 4);
+  ctx.fillRect(241, 93, 4, 11);
+
+  // Small downward pointer triangle
+  ctx.fillStyle = '#180a05';
   ctx.beginPath();
-  ctx.moveTo(116, 102);
-  ctx.lineTo(140, 102);
-  ctx.lineTo(128, 122);
+  ctx.moveTo(116, 105);
+  ctx.lineTo(140, 105);
+  ctx.lineTo(128, 124);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = border || '#e6a832';
+  ctx.beginPath();
+  ctx.moveTo(119, 105);
+  ctx.lineTo(137, 105);
+  ctx.lineTo(128, 120);
   ctx.closePath();
   ctx.fill();
 
-  // Text + emoji
+  // Crisp label + icon
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 34px "Microsoft YaHei", "PingFang SC", sans-serif';
-  ctx.fillStyle = '#fff8e7';
-  ctx.fillText(`${icon} ${label}`, 128, 48);
+  ctx.font = 'bold 30px "Microsoft YaHei", "PingFang SC", sans-serif';
+  const displayText = safeIcon ? `${safeIcon} ${label}` : label;
+  ctx.fillStyle = '#160904';
+  ctx.fillText(displayText, 129, 55);
+  ctx.fillStyle = '#fff6df';
+  ctx.fillText(displayText, 128, 53);
 
-  // Patience / progress bar
-  const bx = 34, by = 74, bw = 188, bh = 14;
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bw, bh, 7);
-  ctx.fill();
-  const fillW = Math.max(0, Math.min(1, progress)) * bw;
+  // Segmented pixel patience / progress bar
+  const bx = 32, by = 78, bw = 192, bh = 14;
+  ctx.fillStyle = '#1a0b06';
+  ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+  ctx.strokeStyle = '#8c5a2b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
+
+  const clamped = Math.max(0, Math.min(1, progress));
+  const fillW = clamped * bw;
   if (fillW > 2) {
     ctx.fillStyle = barColor;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, fillW, bh, 7);
-    ctx.fill();
+    ctx.fillRect(bx, by, fillW, bh);
+    // Subtle top highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.fillRect(bx, by, fillW, 4);
+  }
+  // Crisp pixel segment dividers
+  ctx.fillStyle = 'rgba(22, 9, 4, 0.72)';
+  for (let sx = bx + 24; sx < bx + bw; sx += 24) {
+    ctx.fillRect(sx, by, 3, bh);
   }
 
   tex.needsUpdate = true;

@@ -87,26 +87,27 @@ export class VoxelGrid {
   }
 
   _key(x, y, z) {
-    return `${x},${y},${z}`;
+    return (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
   }
 
   set(x, y, z, color, emissive = false) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
+    const k = (ix + 512) * 1048576 + (iy + 512) * 1024 + (iz + 512);
     if (color === null || color === undefined) {
-      this.map.delete(this._key(ix, iy, iz));
+      this.map.delete(k);
       return;
     }
-    this.map.set(this._key(ix, iy, iz), { x: ix, y: iy, z: iz, color, emissive });
+    this.map.set(k, { x: ix, y: iy, z: iz, color, emissive });
   }
 
   has(x, y, z) {
-    return this.map.has(this._key(x, y, z));
+    return this.map.has((x + 512) * 1048576 + (y + 512) * 1024 + (z + 512));
   }
 
   clear(x, y, z) {
-    this.map.delete(this._key(Math.round(x), Math.round(y), Math.round(z)));
+    this.map.delete((Math.round(x) + 512) * 1048576 + (Math.round(y) + 512) * 1024 + (Math.round(z) + 512));
   }
 
   box(x0, y0, z0, x1, y1, z1, color, emissive = false) {
@@ -139,6 +140,63 @@ export class VoxelGrid {
           if (dx * dx + dy * dy + dz * dz <= 1.0) {
             this.set(x, y, z, color, emissive);
           }
+        }
+      }
+    }
+  }
+
+  roundBox(x0, y0, z0, x1, y1, z1, color, emissive = false, bevelY = false) {
+    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
+    const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
+    const minZ = Math.min(z0, z1), maxZ = Math.max(z0, z1);
+    const canXZ = maxX - minX >= 3 && maxZ - minZ >= 3;
+    const canY = bevelY && maxY - minY >= 3;
+    for (let x = minX; x <= maxX; x++) {
+      const edgeX = x === minX || x === maxX;
+      for (let y = minY; y <= maxY; y++) {
+        const edgeY = y === minY || y === maxY;
+        for (let z = minZ; z <= maxZ; z++) {
+          const edgeZ = z === minZ || z === maxZ;
+          if (canXZ && edgeX && edgeZ) continue;
+          if (canY && edgeY && (edgeX || edgeZ)) continue;
+          this.set(x, y, z, color, emissive);
+        }
+      }
+    }
+  }
+
+  cylinder(cx, y0, y1, cz, rx, rz, color, emissive = false) {
+    const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
+    const x0 = Math.floor(cx - rx), x1 = Math.ceil(cx + rx);
+    const z0 = Math.floor(cz - rz), z1 = Math.ceil(cz + rz);
+    for (let x = x0; x <= x1; x++) {
+      for (let z = z0; z <= z1; z++) {
+        const dx = (x - cx) / rx;
+        const dz = (z - cz) / rz;
+        if (dx * dx + dz * dz <= 1.0) {
+          for (let y = minY; y <= maxY; y++) this.set(x, y, z, color, emissive);
+        }
+      }
+    }
+  }
+
+  cone(cx, y0, y1, cz, rBottom, rTop, color, emissive = false) {
+    const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
+    const span = Math.max(1, maxY - minY);
+    for (let y = minY; y <= maxY; y++) {
+      const t = (y - minY) / span;
+      const r = rBottom + (rTop - rBottom) * t;
+      if (r <= 0.1) {
+        this.set(Math.round(cx), y, Math.round(cz), color, emissive);
+        continue;
+      }
+      const x0 = Math.floor(cx - r), x1 = Math.ceil(cx + r);
+      const z0 = Math.floor(cz - r), z1 = Math.ceil(cz + r);
+      for (let x = x0; x <= x1; x++) {
+        for (let z = z0; z <= z1; z++) {
+          const dx = (x - cx) / r;
+          const dz = (z - cz) / r;
+          if (dx * dx + dz * dz <= 1.0) this.set(x, y, z, color, emissive);
         }
       }
     }
@@ -226,7 +284,7 @@ export class VoxelGrid {
               nz + face.uAxis[2] * su + face.vAxis[2] * sv
             ) ? 1 : 0;
             const occ = (s1 && s2) ? 3 : (s1 + s2 + cr);
-            ao = 1.0 - occ * 0.14;
+            ao = 1.0 - occ * 0.16;
           }
           aoValues.push(ao);
 
