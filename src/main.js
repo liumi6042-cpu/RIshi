@@ -1,3 +1,4 @@
+import '@fontsource/ma-shan-zheng';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -1443,7 +1444,7 @@ function spawnGuest(forcedKind = null) {
     servedDishQuality: 'normal',
     directTo2F: false,
     diningWaitTimer: 0,
-    diningMaxWait: 24,
+    diningMaxWait: 48,
     eatTimer: 0,
     herbSatisfied: false,
     snackRequested: false,
@@ -1515,7 +1516,7 @@ function sendGuestToSecondFloor(guest, table) {
   table.occupant = guest;
   guest.targetTable = table;
   guest.wantedDish = pickWantedDish(guest.kind);
-  guest.diningMaxWait = Math.max(15, 29 - (state.night - 1) * 1.4);
+  guest.diningMaxWait = Math.max(38, 52 - (state.night - 1) * 1.1);
   guest.diningWaitTimer = guest.diningMaxWait;
   guest.eatTimer = 6.5;
   guest.state = 'toStairsUp';
@@ -1989,8 +1990,9 @@ function updateGuests(dt, elapsed) {
         g.body.rotation.z = 0;
       }
     } else if (g.state === 'diningWait') {
-      const waiterCalm = getDeployedLevel('manekiHost') > 0 ? 0.70 : 1.0;
-      const diningDrainRate = (0.95 + Math.max(0, diff.patienceDrainMult - 1) * 0.65) * waiterCalm;
+      const waiterCalm = getDeployedLevel('manekiHost') > 0 ? 0.68 : 1.0;
+      // Generous 2F dining patience curve so juggling 1F + stairs + dishwashing + grilling feels fun, never impossible!
+      const diningDrainRate = (0.78 + Math.max(0, diff.patienceDrainMult - 1) * 0.18) * waiterCalm;
       g.diningWaitTimer -= dt * diningDrainRate;
       const pct = Math.max(0, g.diningWaitTimer / Math.max(1, g.diningMaxWait));
       const dishDef = SUPPLY_CATALOG[g.wantedDish] || SUPPLY_CATALOG.ramen;
