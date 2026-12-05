@@ -315,55 +315,116 @@ export function createBubbleSprite() {
   return sprite;
 }
 
-export function updateBubbleSprite(sprite, { icon = '', label = '', progress = 1, bg = 'rgba(28,18,14,0.88)', border = '#ffbe55', barColor = '#5ce082', visible = true }) {
+export function updateBubbleSprite(sprite, { icon = '', label = '', progress = 1, bg = 'rgba(42,20,11,0.94)', border = '#e6a832', barColor = '#5ce082', visible = true }) {
   sprite.visible = visible;
   if (!visible) return;
+  const safeIcon = icon === '🪙' ? '💰' : icon === '🪵' ? '📦' : icon === '🩴' ? '👣' : icon;
   const roundedProg = Math.round(progress * 20) / 20;
-  const key = `${icon}|${label}|${roundedProg}|${bg}|${border}|${barColor}`;
+  const key = `${safeIcon}|${label}|${roundedProg}|${bg}|${border}|${barColor}`;
   if (sprite.userData.lastKey === key) return;
   sprite.userData.lastKey = key;
 
   const { ctx, canvas, tex } = sprite.userData;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Speech bubble card
-  const x = 10, y = 10, w = 236, h = 92, r = 20;
-  ctx.fillStyle = bg;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  // Miniature hanging red cord stub at top center
+  ctx.fillStyle = '#a32417';
+  ctx.fillRect(123, 0, 10, 12);
+  ctx.fillStyle = '#1a0904';
+  ctx.strokeStyle = '#1a0904';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(123, 0, 10, 12);
+
+  // Gabled Japanese wooden hanging bathhouse plaque (绘马挂牌)
+  const drawGablePath = (inset = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(128, 7 + inset);
+    ctx.lineTo(246 - inset, 26 + inset);
+    ctx.lineTo(246 - inset, 105 - inset);
+    ctx.lineTo(10 + inset, 105 - inset);
+    ctx.lineTo(10 + inset, 26 + inset);
+    ctx.closePath();
+  };
+
+  // Outer dark ink outline
+  drawGablePath(-2);
+  ctx.fillStyle = '#180a05';
   ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = border;
+
+  // Warm wood / lacquer fill
+  const isUrgent = border.toLowerCase().includes('ff6') || border.toLowerCase().includes('f5') || barColor.toLowerCase().includes('ff5');
+  const grad = ctx.createLinearGradient(0, 10, 0, 105);
+  if (isUrgent) {
+    grad.addColorStop(0, '#6e2514');
+    grad.addColorStop(1, '#3b130a');
+  } else {
+    grad.addColorStop(0, '#542a16');
+    grad.addColorStop(1, '#2b130a');
+  }
+  drawGablePath(0);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Gold-wood inner frame line
+  drawGablePath(3);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = border || '#e6a832';
   ctx.stroke();
 
-  // Little downward tail
-  ctx.fillStyle = border;
+  // Pixel gold-leaf corner ticks at bottom corners
+  ctx.fillStyle = '#ffe072';
+  ctx.fillRect(11, 93, 12, 4);
+  ctx.fillRect(11, 93, 4, 11);
+  ctx.fillRect(233, 93, 12, 4);
+  ctx.fillRect(241, 93, 4, 11);
+
+  // Small downward pointer triangle
+  ctx.fillStyle = '#180a05';
   ctx.beginPath();
-  ctx.moveTo(116, 102);
-  ctx.lineTo(140, 102);
-  ctx.lineTo(128, 122);
+  ctx.moveTo(116, 105);
+  ctx.lineTo(140, 105);
+  ctx.lineTo(128, 124);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = border || '#e6a832';
+  ctx.beginPath();
+  ctx.moveTo(119, 105);
+  ctx.lineTo(137, 105);
+  ctx.lineTo(128, 120);
   ctx.closePath();
   ctx.fill();
 
-  // Text + emoji
+  // Crisp label + icon
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 34px "Microsoft YaHei", "PingFang SC", sans-serif';
-  ctx.fillStyle = '#fff8e7';
-  ctx.fillText(`${icon} ${label}`, 128, 48);
+  ctx.font = 'bold 30px "Microsoft YaHei", "PingFang SC", sans-serif';
+  const displayText = safeIcon ? `${safeIcon} ${label}` : label;
+  ctx.fillStyle = '#160904';
+  ctx.fillText(displayText, 129, 55);
+  ctx.fillStyle = '#fff6df';
+  ctx.fillText(displayText, 128, 53);
 
-  // Patience / progress bar
-  const bx = 34, by = 74, bw = 188, bh = 14;
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bw, bh, 7);
-  ctx.fill();
-  const fillW = Math.max(0, Math.min(1, progress)) * bw;
+  // Segmented pixel patience / progress bar
+  const bx = 32, by = 78, bw = 192, bh = 14;
+  ctx.fillStyle = '#1a0b06';
+  ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+  ctx.strokeStyle = '#8c5a2b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
+
+  const clamped = Math.max(0, Math.min(1, progress));
+  const fillW = clamped * bw;
   if (fillW > 2) {
     ctx.fillStyle = barColor;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, fillW, bh, 7);
-    ctx.fill();
+    ctx.fillRect(bx, by, fillW, bh);
+    // Subtle top highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.fillRect(bx, by, fillW, 4);
+  }
+  // Crisp pixel segment dividers
+  ctx.fillStyle = 'rgba(22, 9, 4, 0.72)';
+  for (let sx = bx + 24; sx < bx + bw; sx += 24) {
+    ctx.fillRect(sx, by, 3, bh);
   }
 
   tex.needsUpdate = true;
