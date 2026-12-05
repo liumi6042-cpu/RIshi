@@ -2807,6 +2807,92 @@ export function buildBathhouseScene(scene) {
     }
   };
 
+  // --- 3D Glowing Golden Tutorial Waypoint Beacon (Visible only during Guided Trial Night!) ---
+  const tutBeaconGroup = new THREE.Group();
+  tutBeaconGroup.visible = false;
+  scene.add(tutBeaconGroup);
+
+  const tutRingMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(2.0, 1.65, 0.55),
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const tutRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.62, 32), tutRingMat);
+  tutRing.rotation.x = -Math.PI / 2;
+  tutRing.position.y = 0.05;
+  tutBeaconGroup.add(tutRing);
+
+  const tutBeamMat = new THREE.MeshBasicMaterial({
+    color: 0xffd24d,
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const tutBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.36, 2.35, 16, 1, true), tutBeamMat);
+  tutBeam.position.y = 1.22;
+  tutBeaconGroup.add(tutBeam);
+
+  const tutArrowG = new VoxelGrid();
+  const goldHi = 0xfff099;
+  const goldMid = 0xffbd2e;
+  const goldEdge = 0xd96e14;
+  // Sculpted downward pointing 3D golden voxel arrow (▼)
+  tutArrowG.box(-1, 6, -1, 1, 11, 1, goldMid, true);
+  tutArrowG.box(0, 7, 0, 0, 10, 0, goldHi, true);
+  tutArrowG.box(-4, 5, -1, 4, 6, 1, goldEdge, true);
+  tutArrowG.box(-3, 4, -1, 3, 5, 1, goldMid, true);
+  tutArrowG.box(-2, 3, -1, 2, 3, 1, goldHi, true);
+  tutArrowG.box(-1, 2, -1, 1, 2, 1, goldMid, true);
+  tutArrowG.set(0, 1, 0, goldHi, true);
+  const tutArrow = tutArrowG.compile({ voxelSize: 0.056, emissiveBoost: 1.9, castShadow: false, receiveShadow: false });
+  tutArrow.position.y = 1.55;
+  tutBeaconGroup.add(tutArrow);
+
+  const tutCanvas = document.createElement('canvas');
+  tutCanvas.width = 320;
+  tutCanvas.height = 84;
+  const tutCtx = tutCanvas.getContext('2d');
+  const tutTex = new THREE.CanvasTexture(tutCanvas);
+  tutTex.colorSpace = THREE.SRGBColorSpace;
+  const tutSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tutTex, transparent: true, depthTest: false }));
+  tutSprite.scale.set(1.55, 0.42, 1);
+  tutSprite.position.y = 2.38;
+  tutSprite.renderOrder = 999;
+  tutBeaconGroup.add(tutSprite);
+
+  let lastTutLabel = '';
+  const setTutorialBeacon = (posOrNull, labelText = '') => {
+    if (!posOrNull) {
+      tutBeaconGroup.visible = false;
+      return;
+    }
+    tutBeaconGroup.visible = true;
+    tutBeaconGroup.position.set(posOrNull.x, posOrNull.y || 0, posOrNull.z);
+    if (labelText && labelText !== lastTutLabel) {
+      lastTutLabel = labelText;
+      tutCtx.clearRect(0, 0, 320, 84);
+      tutCtx.fillStyle = 'rgba(42, 16, 10, 0.94)';
+      tutCtx.strokeStyle = '#ffe066';
+      tutCtx.lineWidth = 5;
+      tutCtx.beginPath();
+      tutCtx.roundRect(6, 8, 308, 68, 16);
+      tutCtx.fill();
+      tutCtx.stroke();
+      tutCtx.fillStyle = '#fff5c2';
+      tutCtx.font = 'bold 28px "Microsoft YaHei", sans-serif';
+      tutCtx.textAlign = 'center';
+      tutCtx.textBaseline = 'middle';
+      tutCtx.fillText(labelText, 160, 43);
+      tutTex.needsUpdate = true;
+    }
+    tutSprite.visible = Boolean(labelText);
+  };
+
   // Hoisted reusable temp objects so updateAtmosphere allocates ZERO GC garbage per frame!
   const _warmColor = new THREE.Color();
   const _dimWarmColor = new THREE.Color(0xc46b3b);
@@ -3088,6 +3174,15 @@ export function buildBathhouseScene(scene) {
       if (!cb.sprite.visible) continue;
       cb.sprite.position.y = cb.baseY + (cb.pulse ? Math.sin(elapsed * 7.5) * 0.045 : Math.sin(elapsed * 3.0) * 0.018);
     }
+    if (tutBeaconGroup.visible) {
+      const pulse = 1 + Math.sin(elapsed * 4.5) * 0.14;
+      tutRing.scale.setScalar(pulse);
+      tutRing.rotation.z = elapsed * 0.9;
+      tutBeamMat.opacity = 0.16 + Math.sin(elapsed * 3.8) * 0.07;
+      tutArrow.position.y = 1.48 + Math.sin(elapsed * 5.2) * 0.16;
+      tutArrow.rotation.y = elapsed * 2.1;
+      tutSprite.position.y = 2.34 + Math.sin(elapsed * 4.0) * 0.06;
+    }
   };
 
   return {
@@ -3138,6 +3233,7 @@ export function buildBathhouseScene(scene) {
     setSakeWarmVisual,
     setCookBadge,
     setTableDishVisual,
+    setTutorialBeacon,
     updateAtmosphere,
   };
 }
