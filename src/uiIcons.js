@@ -187,6 +187,27 @@ export const UI_ICONS = {
     <rect x="6" y="6" width="4" height="4" fill="#3a1c0d"/>
   `),
 
+  // Pause twin bars
+  pause: svgWrap('0 0 16 16', `
+    <rect x="3" y="2" width="4" height="12" fill="#9c5c16"/>
+    <rect x="9" y="2" width="4" height="12" fill="#9c5c16"/>
+    <rect x="4" y="3" width="3" height="10" fill="#ffe28a"/>
+    <rect x="10" y="3" width="3" height="10" fill="#ffe28a"/>
+    <rect x="4" y="3" width="1" height="10" fill="#fff6c7"/>
+    <rect x="10" y="3" width="1" height="10" fill="#fff6c7"/>
+  `),
+
+  // Undo curved back arrow
+  undo: svgWrap('0 0 16 16', `
+    <rect x="5" y="2" width="2" height="2" fill="#ffe28a"/>
+    <rect x="3" y="4" width="2" height="2" fill="#ffe28a"/>
+    <rect x="2" y="6" width="10" height="2" fill="#ffe28a"/>
+    <rect x="3" y="8" width="2" height="2" fill="#f5c65b"/>
+    <rect x="5" y="10" width="2" height="2" fill="#f5c65b"/>
+    <rect x="11" y="7" width="2" height="5" fill="#f5c65b"/>
+    <rect x="8" y="11" width="5" height="2" fill="#d99a32"/>
+  `),
+
   // Stamina lightning bolt
   bolt: svgWrap('0 0 14 16', `
     <rect x="6" y="1" width="5" height="2" fill="#ffe566"/>

@@ -48,6 +48,7 @@
               <div class="lacquer-pill pill-floor hidden" id="pill-floor">📍 1F 汤屋</div>
               <div class="lacquer-pill pill-bowls hidden" id="pill-bowls">🍽️ 净碗 8/8</div>
               <div class="lacquer-pill pill-grill hidden" id="pill-grill">🔥 二楼烤炉焦香可起锅！</div>
+              <div class="lacquer-pill pill-cross-alert hidden" id="pill-cross-alert">🚨 楼下 1 人等结账！</div>
               <div class="lacquer-pill pill-combo hidden" id="pill-combo">🔥 连击 x2 (+6%)</div>
               <div class="lacquer-pill pill-blessing hidden" id="pill-blessing">
                 ✨ 神明祝福 · 妖币 +35% <span id="blessing-sec">20</span>s
@@ -147,6 +148,10 @@
             <span id="icon-btn-fullscreen"></span>
           </button>
 
+          <button id="btn-pause" class="wood-icon-btn" title="暂停营业 (P)">
+            <span id="icon-btn-pause"></span>
+          </button>
+
           <button id="btn-sound-picker" class="wood-icon-btn" title="汤屋设置与音效试听台 (V)">
             <span id="icon-btn-settings"></span>
           </button>
@@ -156,6 +161,18 @@
 
     <!-- Toast banner for BOSS / VIP / Decor events -->
     <div id="event-banner" class="hidden"></div>
+
+    <!-- Interactive 3D Guided Tutorial Objective Card (Trial Night) -->
+    <aside id="tutorial-hud" class="gold-corners hidden" aria-live="polite">
+      <div class="tut-head">
+        <span class="tut-tag"><span id="tut-tag-label">🎓 试营业教学</span> <strong id="tut-step-badge">1/8</strong></span>
+        <span class="tut-compass" id="tut-compass">⬆️ 就在正前方</span>
+        <button type="button" id="btn-tut-skip" class="tut-skip-btn">跳过教学</button>
+      </div>
+      <div class="tut-title" id="tut-title">拿取「柚子药牌」</div>
+      <div class="tut-desc" id="tut-desc">走到右侧柜台，对准发光的柚子药牌互动拿取</div>
+      <div class="tut-pips" id="tut-pips" aria-hidden="true"></div>
+    </aside>
 
     <!-- Center Crosshair, Contextual Hint & Precision Hold-to-Brew Timing Meter -->
     <div id="crosshair-wrap" class="hidden">
@@ -209,7 +226,7 @@
 
     <!-- Desktop Quick Tips -->
     <div id="pc-tips" class="hidden">
-      <b>WASD</b> 移动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Alt/Esc</b> 呼出鼠标 · <b>F</b> 装修 · <b>H</b> 员工 · <b>B</b> 图鉴 · <b>V</b> 设置 · <b>U</b> 脱离卡死
+      <b>WASD</b> 移动 · <b>Shift</b> 冲刺 · <b>左键/E</b> 互动 · <b>Alt/Esc</b> 呼出鼠标 · <b>P</b> 暂停 · <b>F</b> 装修 · <b>H</b> 员工 · <b>B</b> 图鉴 · <b>V</b> 设置 · <b>U</b> 脱离卡死
     </div>
 
     <!-- First-Person DIY Decorate Mode Dock (Bottom wooden workbench while walking freely in 3D!) -->
@@ -223,13 +240,23 @@
           <button class="decor-tab" data-tab="equip">基础设备</button>
           <button class="decor-tab" data-tab="expand">店铺扩建</button>
         </div>
-        <div class="decor-quota" id="decor-quota">阶段1 · 家具 0/10 · 汤池 2/2</div>
+        <div class="decor-meta-right">
+          <button type="button" class="decor-eleg-progress" id="decor-eleg-progress" title="点击前往「店铺扩建」页签">
+            <div class="decor-eleg-head">
+              <span id="decor-eleg-label">🌸 雅致 0/30</span>
+              <span id="decor-eleg-hint">距二楼还差 30</span>
+            </div>
+            <div class="decor-eleg-track"><div class="decor-eleg-fill" id="decor-eleg-fill"></div></div>
+          </button>
+          <div class="decor-quota" id="decor-quota">阶段1 · 家具 0/10 · 汤池 2/2</div>
+        </div>
       </div>
       <div class="decor-deck gold-corners">
         <div id="decor-items-row" class="decor-items-row"></div>
         <div class="decor-tools-col">
           <button id="btn-decor-rotate" class="tool-btn"><span class="btn-ic" id="icon-decor-rotate"></span>旋转 (R)</button>
           <button id="btn-decor-pickup" class="tool-btn"><span class="btn-ic" id="icon-decor-pickup"></span>收回 (X)</button>
+          <button id="btn-decor-undo" class="tool-btn" disabled><span class="btn-ic" id="icon-decor-undo"></span>撤销刚摆 (Z)</button>
           <button id="btn-decor-exit" class="tool-btn done"><span class="btn-ic" id="icon-decor-done"></span>完成装修 (F)</button>
         </div>
       </div>
@@ -274,9 +301,10 @@
         </ul>
         <button id="btn-start" class="big-btn primary-cta">
           <span class="btn-ic" data-lantern-slot></span>
-          <span>挑选今夜木牌并开张</span>
+          <span>开始试营业新手教学（约 1 分钟）</span>
         </button>
         <div class="start-quick-row">
+          <button id="btn-start-skip-tut" class="hud-btn">跳过教学直接开张</button>
           <button id="btn-start-fullscreen" class="hud-btn">全屏游玩</button>
           <button id="btn-start-sound" class="hud-btn">汤屋设置与音效台</button>
         </div>
@@ -440,6 +468,7 @@
                 <span class="switch-track"><span class="switch-thumb"></span></span>
               </button>
             </div>
+            <button id="btn-replay-tutorial" class="ops-toggle-btn" title="重新体验 1 分钟试营业新手教学">🎓 重玩教学</button>
             <button id="btn-unstuck" class="ops-danger-btn" title="卡住模型时一键传送回空旷大厅 (快捷键 U)">脱离卡死</button>
           </div>
           <div class="modal-volume-strip touch-sens-strip">
@@ -449,6 +478,16 @@
               <span id="touch-sens-val">1.0x</span>
             </div>
           </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-sec-title">5. 存档备份与迁移（换设备 / 清缓存防丢档）</div>
+          <div class="save-backup-row">
+            <button type="button" id="btn-export-save" class="ops-toggle-btn">📤 生成并复制存档码</button>
+            <button type="button" id="btn-import-save" class="ops-toggle-btn">📥 导入存档码</button>
+          </div>
+          <textarea id="save-code-input" class="save-code-box" rows="2" spellcheck="false" placeholder="点「生成并复制存档码」即可备份当前进度；或把备份好的存档码粘贴到这里再点「导入存档码」"></textarea>
+          <div id="save-code-msg" class="save-code-msg"></div>
         </div>
 
         <div class="modal-footer center-footer">
@@ -483,6 +522,10 @@
           </div>
         </div>
         <div id="sum-bill" class="summary-bill">水电与薪水：-15 妖币 ｜ 今晚净赚 +0 妖币</div>
+        <div id="summary-restock-bar" class="summary-restock-bar">
+          <span id="summary-restock-text">📦 全部货架库存满满，无需补货！</span>
+          <button type="button" id="btn-summary-restock" class="restock-all-btn" disabled>库存已满</button>
+        </div>
         <div class="reviews-box">
           <div class="reviews-title-wrap"><h3>今晚的妖怪好评墙</h3></div>
           <div id="review-list"></div>
@@ -500,6 +543,48 @@
             <span class="btn-ic" data-lantern-slot></span>
             <span>进入下一晚</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tutorial Graduation Celebration Modal -->
+    <div id="tutorial-done-modal" class="modal-backdrop hidden">
+      <div class="wood-card tut-done-card gold-corners">
+        <div class="summary-top-badge">
+          <div class="lantern-badge summary-plaque-badge gold-corners">🎉 试营业圆满毕业</div>
+        </div>
+        <h2>恭喜成为「妖怪汤屋」正式掌柜！</h2>
+        <p class="subtitle">你已经学会了泡药浴、控温沏抹茶、锅炉添煤、火眼金睛拆穿狸猫假钱、刷脏池以及自由 DIY 装修！</p>
+        <div class="tut-reward-box">
+          <span class="tut-reward-badge">🎁 毕业开业大礼包</span>
+          <strong>启动资金 +65 妖币 · 刚摆好的「迎宾红毯」已永久留店！</strong>
+        </div>
+        <div class="tut-tips-grid">
+          <div class="tut-tip-chip">♨️ <b>招财秘诀</b>：摆家具涨雅致度，攒够后解锁二楼「百鬼食堂」烤鳗鱼！</div>
+          <div class="tut-tip-chip">🐾 <b>解放双手</b>：赚够妖币去「员工管理」雇妖怪员工，升满 10 级觉醒强力技能！</div>
+        </div>
+        <button type="button" id="btn-tut-finish-start" class="big-btn primary-cta">
+          <span class="btn-ic" data-lantern-slot></span>
+          <span>挑选第 1 晚营业木牌，正式开张！</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Modal (Freezes Night Timer, Guests, Boiler & Workers cleanly!) -->
+    <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="游戏已暂停">
+      <div class="wood-card pause-card gold-corners">
+        <div class="summary-top-badge">
+          <div class="lantern-badge summary-plaque-badge gold-corners">⏸️ 营业暂停中</div>
+        </div>
+        <h2>掌柜小憩片刻</h2>
+        <p class="subtitle" id="pause-subtitle">客人的耐心与锅炉水温都已定格，随时可以继续营业！</p>
+        <div class="pause-actions">
+          <button type="button" id="btn-pause-resume" class="big-btn primary-cta">▶ 继续营业 (P)</button>
+          <div class="pause-sub-row">
+            <button type="button" id="btn-pause-decor" class="hud-btn">🪑 进入装修</button>
+            <button type="button" id="btn-pause-settings" class="hud-btn">⚙️ 设置与音效</button>
+            <button type="button" id="btn-pause-title" class="hud-btn">🏠 保存回标题</button>
+          </div>
         </div>
       </div>
     </div>

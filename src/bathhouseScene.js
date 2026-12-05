@@ -269,23 +269,16 @@ function buildVoxelYuzuFloater() {
   return g.compile({ voxelSize: 0.036, emissiveBoost: 1.18, castShadow: false });
 }
 
+const _steamPuffGeo = new THREE.BoxGeometry(0.32, 0.30, 0.32);
+const _steamPuffMat = new THREE.MeshBasicMaterial({
+  color: 0xffebd0,
+  transparent: true,
+  opacity: 0.28,
+  depthWrite: false,
+});
+
 function buildVoxelSteamPuff() {
-  const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0xfff2dc,
-    emissive: 0xffc882,
-    emissiveIntensity: 0.35,
-    transparent: true,
-    opacity: 0.30,
-    roughness: 1.0,
-    depthWrite: false,
-  });
-  for (const [x, y, z, s] of [[0, 0, 0, 0.28], [0.16, 0.13, 0.06, 0.22], [-0.14, 0.15, -0.05, 0.20], [0.03, 0.28, 0.02, 0.16]]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat);
-    m.position.set(x, y, z);
-    group.add(m);
-  }
-  return group;
+  return new THREE.Mesh(_steamPuffGeo, _steamPuffMat);
 }
 
 function buildVoxelTokenOnTray(iconColor, accentColor) {
@@ -414,17 +407,20 @@ export function buildBathhouseScene(scene) {
   // --- 100% ALL-WARM SOFT ATMOSPHERIC LIGHTING RIG ---
   scene.background = new THREE.Color(0x111536);
   scene.fog = new THREE.FogExp2(0x1c142b, 0.0082);
+  const _instDummy = new THREE.Object3D();
 
-  scene.add(new THREE.AmbientLight(0xff9234, 0.5));
-  scene.add(new THREE.HemisphereLight(0xffb554, 0x732d0d, 1.05));
+  const ambientLight = new THREE.AmbientLight(0xff9234, 0.68);
+  scene.add(ambientLight);
+  const hemiLight = new THREE.HemisphereLight(0xffb554, 0x732d0d, 1.24);
+  scene.add(hemiLight);
 
-  const warmRimDir = new THREE.DirectionalLight(0xff963d, 0.45);
+  const warmRimDir = new THREE.DirectionalLight(0xff963d, 0.54);
   warmRimDir.position.set(-12, 16, -24);
   scene.add(warmRimDir);
 
   const warmShadowLight = new THREE.DirectionalLight(0xff8e2b, 1.25);
   warmShadowLight.position.set(5.5, 13.5, 4.5);
-  warmShadowLight.castShadow = true;
+  warmShadowLight.castShadow = false;
   warmShadowLight.shadow.mapSize.set(1024, 1024);
   warmShadowLight.shadow.camera.near = 1;
   warmShadowLight.shadow.camera.far = 40;
@@ -435,20 +431,36 @@ export function buildBathhouseScene(scene) {
   warmShadowLight.shadow.bias = -0.0012;
   scene.add(warmShadowLight);
 
-  // Twinkling twilight stars
-  const starGroup = new THREE.Group();
-  const starWarmMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.45, 0.85), toneMapped: false });
-  const starSoftMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.25, 1.05), toneMapped: false });
+  const setGraphicsMode = (mode) => {
+    const isSmooth = mode !== 'bloom';
+    warmShadowLight.castShadow = !isSmooth;
+    ambientLight.intensity = isSmooth ? 0.68 : 0.50;
+    hemiLight.intensity = isSmooth ? 1.24 : 1.05;
+    warmRimDir.intensity = isSmooth ? 0.54 : 0.45;
+  };
+
+  // Twinkling twilight stars (batched into 1 single InstancedMesh -> saves 119 draw calls!)
+  const starGeo = new THREE.BoxGeometry(1, 1, 1);
+  const starMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const starInst = new THREE.InstancedMesh(starGeo, starMat, 120);
+  const starColWarm = new THREE.Color(1.8, 1.45, 0.85);
+  const starColSoft = new THREE.Color(1.4, 1.25, 1.05);
   for (let i = 0; i < 120; i++) {
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.random() * Math.PI * 0.44 + 0.07;
     const r = 48;
     const s = 0.14 + Math.random() * 0.18;
-    const star = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), i % 2 === 0 ? starWarmMat : starSoftMat);
-    star.position.set(Math.cos(theta) * Math.cos(phi) * r, Math.sin(phi) * r + 2, Math.sin(theta) * Math.cos(phi) * r);
-    starGroup.add(star);
+    _instDummy.position.set(Math.cos(theta) * Math.cos(phi) * r, Math.sin(phi) * r + 2, Math.sin(theta) * Math.cos(phi) * r);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.setScalar(s);
+    _instDummy.updateMatrix();
+    starInst.setMatrixAt(i, _instDummy.matrix);
+    starInst.setColorAt(i, i % 2 === 0 ? starColWarm : starColSoft);
   }
-  scene.add(starGroup);
+  starInst.instanceMatrix.needsUpdate = true;
+  if (starInst.instanceColor) starInst.instanceColor.needsUpdate = true;
+  starInst.frustumCulled = false;
+  scene.add(starInst);
 
   const floorMat = new THREE.MeshStandardMaterial({
     map: tex.woodFloorMap,
@@ -710,47 +722,51 @@ export function buildBathhouseScene(scene) {
   const terraceColliders = [];
 
   // --- Hanging Lanterns & Stage 3 Festoon Upgrade ---
+  const secondFloorGroup = new THREE.Group();
+  secondFloorGroup.visible = false;
+  scene.add(secondFloorGroup);
+
   const addHangingLantern = (x, y, z, scale = 1.0, addLight = false, lightIntensity = 5.6, parent = scene, cordTop = 18, lightDist = 22) => {
     const g = buildVoxelLantern(scale, cordTop);
     g.position.set(x, y, z);
     parent.add(g);
     animated.lanternMeshes.push({ group: g, phase: Math.random() * Math.PI * 2 });
 
-    const innerHalo = createSoftGlowHalo(2.5 * scale, 0.48, 0xffb347);
-    innerHalo.position.set(x, y + 0.35 * scale, z);
-    parent.add(innerHalo);
-    const outerHalo = createSoftGlowHalo(4.8 * scale, 0.20, 0xff7b1f);
-    outerHalo.position.set(x, y + 0.35 * scale, z);
-    parent.add(outerHalo);
+    // Single soft combined halo per lantern (halves fullscreen additive sprite overdraw!)
+    const halo = createSoftGlowHalo(3.3 * scale, 0.50, 0xffa638);
+    halo.position.set(x, y + 0.35 * scale, z);
+    parent.add(halo);
     const phase = Math.random() * 10;
-    animated.glowHalos.push({ sprite: innerHalo, baseOpacity: 0.48, phase });
-    animated.glowHalos.push({ sprite: outerHalo, baseOpacity: 0.20, phase });
+    animated.glowHalos.push({ sprite: halo, baseOpacity: 0.50, phase });
 
     if (addLight) {
-      const pl = new THREE.PointLight(0xff8a24, lightIntensity, lightDist, 1.15);
+      const pl = new THREE.PointLight(0xff8a24, lightIntensity, lightDist, 1.05);
       pl.position.set(x, y + 0.12, z);
+      pl.visible = parent !== secondFloorGroup;
       parent.add(pl);
-      animated.lanternLights.push({ light: pl, base: lightIntensity, phase });
+      animated.lanternLights.push({
+        light: pl,
+        base: lightIntensity,
+        phase,
+        floor: parent === secondFloorGroup ? 2 : 1,
+      });
     }
   };
 
-  // 1F Warm Lanterns (consolidated into 2 wide lush PointLights + soft halos on all 7 lanterns for 3x higher FPS!)
+  // 1F Warm Lanterns (1 wide central PointLight + boilerLight = strictly 2 active PointLights on 1F!)
   addHangingLantern(-1.75, 2.7, -10.2, 0.95, false, 0, scene, 13);
   addHangingLantern(1.75, 2.7, -10.2, 0.95, false, 0, scene, 13);
-  addHangingLantern(0, 2.72, -7.2, 1.08, true, 8.8, scene, 12, 22);
+  addHangingLantern(0, 2.72, -7.2, 1.08, false, 0, scene, 12);
   addHangingLantern(-5.6, 2.72, 2.4, 1.02, false, 0, scene, 12);
-  addHangingLantern(-0.2, 2.72, -0.6, 1.12, true, 9.6, scene, 12, 24);
+  addHangingLantern(-0.2, 2.72, -1.8, 1.12, true, 12.2, scene, 12, 28);
   addHangingLantern(5.4, 2.72, 2.2, 1.02, false, 0, scene, 12);
   addHangingLantern(1.4, 2.72, 4.6, 0.98, false, 0, scene, 12);
 
-  // 2F Izakaya Warm Hanging Lanterns (1 master broad PointLight + glowing halos on all 8 lanterns!)
-  const secondFloorGroup = new THREE.Group();
-  secondFloorGroup.visible = false;
-  scene.add(secondFloorGroup);
+  // 2F Izakaya Warm Hanging Lanterns (1 master broad PointLight + kitchenOverheadLight = strictly 2 active PointLights on 2F!)
   addHangingLantern(-6.2, 6.65, 2.2, 1.15, false, 0, secondFloorGroup, 18);
   addHangingLantern(-6.2, 6.65, -2.6, 1.15, false, 0, secondFloorGroup, 18);
   addHangingLantern(-6.2, 6.65, -7.2, 1.05, false, 0, secondFloorGroup, 18);
-  addHangingLantern(-0.5, 6.65, -1.6, 1.22, true, 10.2, secondFloorGroup, 18, 26);
+  addHangingLantern(-0.5, 6.65, -1.6, 1.22, true, 11.2, secondFloorGroup, 18, 28);
   addHangingLantern(5.8, 6.65, -2.2, 1.15, false, 0, secondFloorGroup, 18);
   addHangingLantern(5.8, 6.65, 2.6, 1.15, false, 0, secondFloorGroup, 18);
   addHangingLantern(0.0, 6.65, 4.3, 1.1, false, 0, secondFloorGroup, 18);
@@ -828,14 +844,25 @@ export function buildBathhouseScene(scene) {
     }
   };
 
-  // Sparse subtle warm dust motes high near ceiling
-  const moteMat = new THREE.MeshBasicMaterial({ color: 0xffd088, transparent: true, opacity: 0.34 });
+  // Sparse subtle warm dust motes high near ceiling (batched into 1 InstancedMesh!)
+  const moteGeo = new THREE.BoxGeometry(1, 1, 1);
+  const moteMat = new THREE.MeshBasicMaterial({ color: 0xffd088, transparent: true, opacity: 0.34, depthWrite: false });
+  const moteInst = new THREE.InstancedMesh(moteGeo, moteMat, 14);
+  moteInst.frustumCulled = false;
   for (let i = 0; i < 14; i++) {
     const s = 0.026 + Math.random() * 0.022;
-    const mote = createBox(s, s, s, moteMat, (Math.random() - 0.5) * 15.0, 2.6 + Math.random() * 2.6, -8.5 + Math.random() * 15.0);
-    scene.add(mote);
-    animated.warmMotes.push({ mesh: mote, baseX: mote.position.x, baseZ: mote.position.z, speedY: 0.08 + Math.random() * 0.1, phase: Math.random() * 6.28 });
+    const baseX = (Math.random() - 0.5) * 15.0;
+    const y = 2.6 + Math.random() * 2.6;
+    const baseZ = -8.5 + Math.random() * 15.0;
+    _instDummy.position.set(baseX, y, baseZ);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.setScalar(s);
+    _instDummy.updateMatrix();
+    moteInst.setMatrixAt(i, _instDummy.matrix);
+    animated.warmMotes.push({ baseX, y, baseZ, s, speedY: 0.08 + Math.random() * 0.1, phase: Math.random() * 6.28 });
   }
+  moteInst.instanceMatrix.needsUpdate = true;
+  scene.add(moteInst);
 
   // --- 360° Spirited-Away Twilight Spirit-Town Nightscape, Grounded Moss Courtyard & Yokai Ghost-Fires! ---
   const outsideGroup = new THREE.Group();
@@ -1144,32 +1171,36 @@ export function buildBathhouseScene(scene) {
   const moonMesh = moonG.compile({ voxelSize: 0.42, emissiveBoost: 1.85, castShadow: false, receiveShadow: false });
   moonMesh.position.set(-22, 15.8, -36);
   outsideGroup.add(moonMesh);
-  const moonHaloInner = createSoftGlowHalo(13.5, 0.55, 0xffe49c);
-  moonHaloInner.position.set(-22, 15.8, -35.2);
-  outsideGroup.add(moonHaloInner);
-  const moonHaloOuter = createSoftGlowHalo(24.0, 0.24, 0xffb866);
-  moonHaloOuter.position.set(-22, 15.8, -35.5);
-  outsideGroup.add(moonHaloOuter);
+  const moonHalo = createSoftGlowHalo(16.5, 0.50, 0xffd888);
+  moonHalo.position.set(-22, 15.8, -35.2);
+  outsideGroup.add(moonHalo);
 
-  // 8. Shimmering Ghost-Fire Cyan/Jade & Warm Inn River Reflections (North + West water surfaces)
-  const reflMatCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.55, 1.85), transparent: true, opacity: 0.52, toneMapped: false });
-  const reflMatJade = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.75, 1.12), transparent: true, opacity: 0.46, toneMapped: false });
-  const reflMatWarm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.65, 0.96, 0.36), transparent: true, opacity: 0.42, toneMapped: false });
+  // 8. Shimmering Ghost-Fire Cyan/Jade & Warm Inn River Reflections (batched into 1 InstancedMesh!)
+  const reflGeo = new THREE.BoxGeometry(1, 0.04, 0.24);
+  const reflMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, toneMapped: false, depthWrite: false });
+  const reflInst = new THREE.InstancedMesh(reflGeo, reflMat, 46);
+  reflInst.frustumCulled = false;
+  const reflColCyan = new THREE.Color(0.35, 1.55, 1.85);
+  const reflColJade = new THREE.Color(0.35, 1.75, 1.12);
+  const reflColWarm = new THREE.Color(1.65, 0.96, 0.36);
   for (let i = 0; i < 46; i++) {
     const isWest = i >= 28;
     const rx = isWest ? -14.2 - Math.random() * 9.2 : (Math.random() - 0.5) * 34;
     const rz = isWest ? -12 + Math.random() * 24 : -13.0 - Math.random() * 10.2;
-    const mat = i % 3 === 0 ? reflMatWarm : i % 3 === 1 ? reflMatCyan : reflMatJade;
-    const strip = createBox(0.85 + Math.random() * 1.8, 0.04, 0.24, mat, rx, -1.12, rz);
-    outsideGroup.add(strip);
-    animated.riverStrips.push({ mesh: strip, baseX: strip.position.x, phase: Math.random() * 6.28 });
+    const sx = 0.85 + Math.random() * 1.8;
+    _instDummy.position.set(rx, -1.12, rz);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.set(sx, 1, 1);
+    _instDummy.updateMatrix();
+    reflInst.setMatrixAt(i, _instDummy.matrix);
+    reflInst.setColorAt(i, i % 3 === 0 ? reflColWarm : i % 3 === 1 ? reflColCyan : reflColJade);
+    animated.riverStrips.push({ baseX: rx, y: -1.12, z: rz, sx, phase: Math.random() * 6.28 });
   }
+  reflInst.instanceMatrix.needsUpdate = true;
+  if (reflInst.instanceColor) reflInst.instanceColor.needsUpdate = true;
+  outsideGroup.add(reflInst);
 
   outsideGroup.add(buildDetailedBridge(-10.8));
-
-  const bridgeLight = new THREE.PointLight(0xff8e2b, 7.2, 18, 1.3);
-  bridgeLight.position.set(0, 2.5, -14.8);
-  scene.add(bridgeLight);
 
   // 9. Illuminated Multi-Story Spirit Townhouses & Ryokan Inns grounded on Stone Plazas!
   const innTall = buildSpiritTownhouse(3, 8, 0x24203b);
@@ -1260,7 +1291,7 @@ export function buildBathhouseScene(scene) {
     outsideGroup.add(tree);
   }
 
-  // 13. 64 Living Sculpted Yokai Ghost-Fires (百鬼鬼火 / 狐火) replacing ALL Exterior Floating Lanterns!
+  // 13. 34 Vivid Sculpted Yokai Ghost-Fires (百鬼鬼火 / 狐火) with single soft halo for silky fullscreen FPS!
   // 3 palettes: 0 = Ghost Cyan (幽蓝), 1 = Jade Fox-Fire (灵翠), 2 = Mystic Violet (妖紫)
   const ghostFireTpls = buildGhostFireTemplates();
   const spawnGhostFire = ({ x, y, z, scale = 1.0, variant = 0, mode = 'hover', driftR = 1.1, bobH = 0.42, riseSpeed = 0 }) => {
@@ -1276,16 +1307,12 @@ export function buildBathhouseScene(scene) {
     tail.scale.setScalar(scale);
     root.add(tail);
 
-    const innerHalo = createColoredGlowHalo(2.25 * scale, 0.54, tpl.haloColor);
-    innerHalo.position.set(0, 0.30 * scale, 0);
-    root.add(innerHalo);
-    const outerHalo = createColoredGlowHalo(4.4 * scale, 0.20, tpl.haloColor);
-    outerHalo.position.set(0, 0.36 * scale, 0);
-    root.add(outerHalo);
+    const halo = createColoredGlowHalo(2.65 * scale, 0.58, tpl.haloColor);
+    halo.position.set(0, 0.32 * scale, 0);
+    root.add(halo);
 
     const phase = Math.random() * Math.PI * 2;
-    animated.glowHalos.push({ sprite: innerHalo, baseOpacity: 0.54, phase, isGhostFire: true });
-    animated.glowHalos.push({ sprite: outerHalo, baseOpacity: 0.20, phase: phase + 1.1, isGhostFire: true });
+    animated.glowHalos.push({ sprite: halo, baseOpacity: 0.58, phase, isGhostFire: true });
 
     outsideGroup.add(root);
     animated.ghostFires.push({
@@ -1307,47 +1334,43 @@ export function buildBathhouseScene(scene) {
     });
   };
 
-  // Tier A (26 wisps): Scenic Window-Level Drifting Ghost-Fires framing North, West & South 2F panoramic windows!
+  // Tier A (14 wisps): Scenic Window-Level Drifting Ghost-Fires framing North, West & South 2F panoramic windows!
   const windowGhostSpots = [
-    // North Bridge, Sakura & River Vista (x in [-14..14], z in [-22..-13])
-    [-11.2, 4.9, -15.4, 1.05, 0], [-7.4, 5.8, -17.2, 0.92, 1], [-4.2, 4.4, -14.8, 0.88, 0],
-    [-1.6, 5.5, -18.5, 1.02, 2], [2.2, 4.8, -15.6, 0.96, 0], [5.8, 6.0, -17.8, 1.05, 1],
-    [9.6, 4.6, -15.2, 0.90, 0], [12.4, 5.6, -19.0, 0.95, 2], [-9.2, 3.5, -20.5, 0.96, 1],
-    [4.4, 3.6, -21.2, 0.92, 0],
-    // West Moonlit River & Sakura Terrace Vista (x in [-22..-12], z in [-11..10])
-    [-14.2, 4.8, -9.2, 0.98, 0], [-17.5, 5.8, -5.6, 1.05, 1], [-13.8, 4.3, -1.8, 0.88, 2],
-    [-18.8, 5.4, 2.4, 1.02, 0], [-14.6, 4.9, 6.4, 0.94, 1], [-20.5, 3.8, -8.4, 0.92, 0],
-    [-21.2, 4.2, 0.8, 0.98, 2], [-17.8, 3.6, 8.8, 0.90, 0],
-    // South Moss Courtyard & Zen Garden Vista (x in [-11..10], z in [11..19])
-    [-8.6, 4.6, 13.2, 0.96, 0], [-4.8, 5.5, 15.8, 1.04, 1], [-1.2, 4.3, 13.4, 0.90, 2],
-    [2.8, 5.2, 14.8, 0.98, 0], [6.8, 4.7, 13.8, 0.92, 1], [9.8, 5.6, 16.6, 0.88, 0],
-    [-6.2, 3.3, 17.5, 0.94, 2], [4.2, 3.4, 17.2, 0.92, 0],
+    // North Bridge, Sakura & River Vista
+    [-10.8, 5.0, -15.6, 1.08, 0], [-5.4, 5.7, -17.0, 0.96, 1], [-1.2, 5.3, -18.2, 1.04, 2],
+    [3.8, 4.9, -15.8, 1.00, 0], [9.8, 5.2, -16.6, 0.98, 1],
+    // West Moonlit River & Sakura Terrace Vista
+    [-14.2, 4.9, -8.8, 1.02, 0], [-17.8, 5.7, -4.4, 1.06, 1], [-14.0, 4.5, 0.2, 0.94, 2],
+    [-18.6, 5.3, 4.8, 1.02, 0], [-19.8, 4.1, -6.2, 0.96, 2],
+    // South Moss Courtyard & Zen Garden Vista
+    [-7.8, 4.8, 13.6, 1.00, 0], [-2.8, 5.5, 15.6, 1.05, 1],
+    [2.8, 5.1, 14.6, 1.00, 2], [8.0, 5.0, 15.2, 0.96, 0],
   ];
   for (const [gx, gy, gz, sc, v] of windowGhostSpots) {
     spawnGhostFire({ x: gx, y: gy, z: gz, scale: sc, variant: v, mode: 'hover', driftR: 0.95 + Math.random() * 0.65, bobH: 0.42 + Math.random() * 0.3 });
   }
 
-  // Tier B (22 wisps): High Wandering Sky Ghost-Fires spiraling gently across the moonlit twilight sky!
-  for (let i = 0; i < 22; i++) {
+  // Tier B (10 wisps): High Wandering Sky Ghost-Fires spiraling gently across the moonlit twilight sky!
+  for (let i = 0; i < 10; i++) {
     const sector = i % 3;
     let sx, sz;
     if (sector === 0) {
-      sx = (Math.random() - 0.5) * 36;
-      sz = -15.5 - Math.random() * 19;
+      sx = (Math.random() - 0.5) * 34;
+      sz = -16.0 - Math.random() * 18;
     } else if (sector === 1) {
-      sx = -14.5 - Math.random() * 18;
-      sz = -12 + Math.random() * 25;
+      sx = -15.0 - Math.random() * 17;
+      sz = -11 + Math.random() * 23;
     } else {
-      sx = -13 + Math.random() * 26;
-      sz = 12.5 + Math.random() * 13;
+      sx = -12 + Math.random() * 24;
+      sz = 13.0 + Math.random() * 12;
     }
-    const sy = 4.6 + Math.random() * 10.5;
+    const sy = 5.0 + Math.random() * 9.8;
     const variant = i % 5 === 0 ? 2 : i % 3 === 0 ? 1 : 0;
     spawnGhostFire({
       x: sx,
       y: sy,
       z: sz,
-      scale: 0.72 + Math.random() * 0.48,
+      scale: 0.80 + Math.random() * 0.45,
       variant,
       mode: 'rise',
       driftR: 1.15 + Math.random() * 0.85,
@@ -1355,55 +1378,82 @@ export function buildBathhouseScene(scene) {
     });
   }
 
-  // Tier C (16 wisps): Low River-Skimming & Courtyard Ghost-Fires dancing right above the water & moss!
+  // Tier C (10 wisps): Low River-Skimming & Courtyard Ghost-Fires dancing right above the water & moss!
   const lowGhostSpots = [
-    [-8.5, 0.15, -15.8, 0.84, 0], [-4.8, 0.35, -19.2, 0.78, 1], [5.4, 0.20, -16.8, 0.86, 0],
-    [9.8, 0.30, -19.6, 0.80, 2], [-14.2, 0.15, -19.4, 0.82, 1], [13.5, 0.25, -15.2, 0.76, 0],
-    [-18.4, 0.15, -9.6, 0.85, 0], [-20.2, 0.28, -2.4, 0.82, 1], [-18.6, 0.18, 4.8, 0.84, 2],
-    [-14.4, 0.55, 11.2, 0.80, 0], [-8.8, 0.85, 12.8, 0.78, 1], [-3.2, 0.95, 14.6, 0.82, 0],
-    [2.6, 0.75, 13.8, 0.84, 2], [6.4, 0.85, 15.0, 0.78, 1], [12.6, 0.95, 10.4, 0.76, 0],
-    [12.4, 1.05, -2.8, 0.80, 1],
+    [-8.5, 0.20, -16.2, 0.88, 0], [-3.8, 0.35, -19.0, 0.84, 1], [5.4, 0.22, -16.8, 0.88, 0],
+    [10.2, 0.30, -18.8, 0.84, 2], [-18.4, 0.18, -9.2, 0.88, 0], [-19.8, 0.28, -1.6, 0.86, 1],
+    [-18.2, 0.20, 5.4, 0.86, 2], [-8.2, 0.85, 13.2, 0.84, 1], [0.8, 0.90, 14.4, 0.86, 0],
+    [7.4, 0.88, 14.8, 0.82, 2],
   ];
   for (const [gx, gy, gz, sc, v] of lowGhostSpots) {
     spawnGhostFire({ x: gx, y: gy, z: gz, scale: sc, variant: v, mode: 'hover', driftR: 0.75 + Math.random() * 0.55, bobH: 0.28 + Math.random() * 0.22 });
   }
 
-  // 14. Twinkling Spirit-Wisp Fireflies & High Sakura Petals drifting right outside 2F windows!
-  const fireflyMatA = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 1.85, 2.0), toneMapped: false });
-  const fireflyMatB = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.65, 2.0, 1.35), toneMapped: false });
+  // 14. Twinkling Spirit-Wisp Fireflies & High Sakura Petals (batched into InstancedMeshes -> 2 draw calls total!)
+  const fireflyGeo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
+  const fireflyMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const fireflyInst = new THREE.InstancedMesh(fireflyGeo, fireflyMat, 30);
+  fireflyInst.frustumCulled = false;
+  const ffColA = new THREE.Color(0.55, 1.85, 2.0);
+  const ffColB = new THREE.Color(0.65, 2.0, 1.35);
   for (let i = 0; i < 30; i++) {
     const isWest = i % 3 === 1;
     const isSouth = i % 3 === 2;
     const fx = isWest ? -10.6 - Math.random() * 7.8 : (Math.random() - 0.5) * 19;
     const fz = isWest ? -9 + Math.random() * 18 : isSouth ? 9.8 + Math.random() * 6.8 : -11.8 - Math.random() * 7.8;
     const fy = 4.0 + Math.random() * 3.2;
-    const ff = createBox(0.075, 0.075, 0.075, i % 2 === 0 ? fireflyMatA : fireflyMatB, fx, fy, fz);
-    outsideGroup.add(ff);
-    animated.fireflies.push({ mesh: ff, baseX: fx, baseY: fy, baseZ: fz, phase: Math.random() * 6.28 });
+    _instDummy.position.set(fx, fy, fz);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.setScalar(1);
+    _instDummy.updateMatrix();
+    fireflyInst.setMatrixAt(i, _instDummy.matrix);
+    fireflyInst.setColorAt(i, i % 2 === 0 ? ffColA : ffColB);
+    animated.fireflies.push({ baseX: fx, baseY: fy, baseZ: fz, phase: Math.random() * 6.28 });
   }
+  fireflyInst.instanceMatrix.needsUpdate = true;
+  if (fireflyInst.instanceColor) fireflyInst.instanceColor.needsUpdate = true;
+  outsideGroup.add(fireflyInst);
 
-  const petalMat = new THREE.MeshBasicMaterial({ color: 0xffb3d1, transparent: true, opacity: 0.85 });
+  const petalGeo = new THREE.BoxGeometry(0.09, 0.035, 0.09);
+  const petalMat = new THREE.MeshBasicMaterial({ color: 0xffb3d1, transparent: true, opacity: 0.85, depthWrite: false });
+  const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, 42);
+  petalInst.frustumCulled = false;
   for (let i = 0; i < 42; i++) {
     const isWest = i >= 26;
     const px = isWest ? -10.5 - Math.random() * 10 : -4 + (Math.random() - 0.5) * 24;
+    const py = 1.5 + Math.random() * 6.4;
     const pz = isWest ? -9 + Math.random() * 18 : -12.2 - Math.random() * 13;
-    const petal = createBox(0.09, 0.035, 0.09, petalMat, px, 1.5 + Math.random() * 6.4, pz);
-    scene.add(petal);
-    animated.petals.push({ mesh: petal, speedY: 0.24 + Math.random() * 0.2, driftX: 0.22 + Math.random() * 0.25, phase: Math.random() * 6.28 });
+    _instDummy.position.set(px, py, pz);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.setScalar(1);
+    _instDummy.updateMatrix();
+    petalInst.setMatrixAt(i, _instDummy.matrix);
+    animated.petals.push({ x: px, y: py, z: pz, rx: Math.random() * 6, ry: Math.random() * 6, speedY: 0.24 + Math.random() * 0.2, driftX: 0.22 + Math.random() * 0.25, phase: Math.random() * 6.28 });
   }
+  petalInst.instanceMatrix.needsUpdate = true;
+  scene.add(petalInst);
 
-  const rainGroup = new THREE.Group();
-  rainGroup.visible = false;
-  outsideGroup.add(rainGroup);
-  const rainMat = new THREE.MeshBasicMaterial({ color: 0x99d6ff, transparent: true, opacity: 0.55 });
+  const rainGeo = new THREE.BoxGeometry(0.04, 0.55, 0.04);
+  const rainMat = new THREE.MeshBasicMaterial({ color: 0x99d6ff, transparent: true, opacity: 0.55, depthWrite: false });
+  const rainInst = new THREE.InstancedMesh(rainGeo, rainMat, 85);
+  rainInst.frustumCulled = false;
+  rainInst.visible = false;
   for (let i = 0; i < 85; i++) {
-    const drop = createBox(0.04, 0.55, 0.04, rainMat, (Math.random() - 0.5) * 28, Math.random() * 9.0, -11.5 - Math.random() * 14);
-    rainGroup.add(drop);
-    animated.rainDrops.push({ mesh: drop, speed: 9.5 + Math.random() * 3.5 });
+    const rx = (Math.random() - 0.5) * 28;
+    const ry = Math.random() * 9.0;
+    const rz = -11.5 - Math.random() * 14;
+    _instDummy.position.set(rx, ry, rz);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.setScalar(1);
+    _instDummy.updateMatrix();
+    rainInst.setMatrixAt(i, _instDummy.matrix);
+    animated.rainDrops.push({ x: rx, y: ry, z: rz, speed: 9.5 + Math.random() * 3.5 });
   }
+  rainInst.instanceMatrix.needsUpdate = true;
+  outsideGroup.add(rainInst);
   const setWeather = (mode) => {
     weatherMode = mode;
-    rainGroup.visible = mode === 'rain';
+    rainInst.visible = mode === 'rain';
   };
 
   // --- BATH TUB FACTORY (Used for 2 Starter Tubs AND Player-Placed Custom DIY Tubs!) ---
@@ -1447,7 +1497,7 @@ export function buildBathhouseScene(scene) {
     }
 
     const tubSteam = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const puff = buildVoxelSteamPuff();
       puff.position.set((Math.random() - 0.5) * (w - 0.9), 0.78 + Math.random() * 1.9, (Math.random() - 0.5) * (d - 0.9));
       g.add(puff);
@@ -1780,6 +1830,7 @@ export function buildBathhouseScene(scene) {
   // Single broad warm overhead kitchen stove light covering all 6 low stations cleanly!
   const kitchenOverheadLight = new THREE.PointLight(0xffcb80, 7.2, 13.5, 1.25);
   kitchenOverheadLight.position.set(-0.75, 2.35, 0);
+  kitchenOverheadLight.visible = false;
   kitchenGroup.add(kitchenOverheadLight);
 
   // High Overhead wooden Izakaya canopy beam + glowing red Noren curtains (NO front pillars!)
@@ -2662,7 +2713,11 @@ export function buildBathhouseScene(scene) {
   };
 
   // --- Dynamic Helpers: Puddles, Scrub Bubbles, Coin Bursts (Shared Geometries/Materials — ZERO GPU Leaks!) ---
-  const sharedPuddleMat = new THREE.MeshStandardMaterial({ color: 0x62d6e8, emissive: 0x1a7fa6, emissiveIntensity: 0.35, transparent: true, opacity: 0.74, roughness: 0.16 });
+  const sharedPuddleMat = new THREE.MeshLambertMaterial({ color: 0x62d6e8, emissive: 0x1a7fa6, emissiveIntensity: 0.35, transparent: true, opacity: 0.74 });
+  const sharedPuddleGeoA = new THREE.BoxGeometry(0.92, 0.03, 0.68);
+  const sharedPuddleGeoB = new THREE.BoxGeometry(0.45, 0.03, 0.85);
+  const sharedPuddleHitGeo = new THREE.BoxGeometry(1.15, 0.45, 1.05);
+  const sharedHiddenHitMat = new THREE.MeshBasicMaterial({ visible: false });
   const sharedBubbleGeo = new THREE.BoxGeometry(1, 1, 1);
   const bubbleMatCache = new Map();
   const sharedSmallCoinGeo = new THREE.BoxGeometry(0.18, 0.18, 0.06);
@@ -2679,9 +2734,11 @@ export function buildBathhouseScene(scene) {
   const spawnPuddle = (x, z) => {
     const g = new THREE.Group();
     g.position.set(x, 0.015, z);
-    g.add(createBox(0.92, 0.03, 0.68, sharedPuddleMat, 0, 0, 0));
-    g.add(createBox(0.45, 0.03, 0.85, sharedPuddleMat, 0.12, 0.002, 0.05));
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 1.05), new THREE.MeshBasicMaterial({ visible: false }));
+    const p1 = new THREE.Mesh(sharedPuddleGeoA, sharedPuddleMat);
+    const p2 = new THREE.Mesh(sharedPuddleGeoB, sharedPuddleMat);
+    p2.position.set(0.12, 0.002, 0.05);
+    g.add(p1, p2);
+    const hit = new THREE.Mesh(sharedPuddleHitGeo, sharedHiddenHitMat);
     hit.position.set(0, 0.2, 0);
     g.add(hit);
     scene.add(g);
@@ -2807,6 +2864,92 @@ export function buildBathhouseScene(scene) {
     }
   };
 
+  // --- 3D Glowing Golden Tutorial Waypoint Beacon (Visible only during Guided Trial Night!) ---
+  const tutBeaconGroup = new THREE.Group();
+  tutBeaconGroup.visible = false;
+  scene.add(tutBeaconGroup);
+
+  const tutRingMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(2.0, 1.65, 0.55),
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const tutRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.62, 32), tutRingMat);
+  tutRing.rotation.x = -Math.PI / 2;
+  tutRing.position.y = 0.05;
+  tutBeaconGroup.add(tutRing);
+
+  const tutBeamMat = new THREE.MeshBasicMaterial({
+    color: 0xffd24d,
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const tutBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.36, 2.35, 16, 1, true), tutBeamMat);
+  tutBeam.position.y = 1.22;
+  tutBeaconGroup.add(tutBeam);
+
+  const tutArrowG = new VoxelGrid();
+  const goldHi = 0xfff099;
+  const goldMid = 0xffbd2e;
+  const goldEdge = 0xd96e14;
+  // Sculpted downward pointing 3D golden voxel arrow (▼)
+  tutArrowG.box(-1, 6, -1, 1, 11, 1, goldMid, true);
+  tutArrowG.box(0, 7, 0, 0, 10, 0, goldHi, true);
+  tutArrowG.box(-4, 5, -1, 4, 6, 1, goldEdge, true);
+  tutArrowG.box(-3, 4, -1, 3, 5, 1, goldMid, true);
+  tutArrowG.box(-2, 3, -1, 2, 3, 1, goldHi, true);
+  tutArrowG.box(-1, 2, -1, 1, 2, 1, goldMid, true);
+  tutArrowG.set(0, 1, 0, goldHi, true);
+  const tutArrow = tutArrowG.compile({ voxelSize: 0.056, emissiveBoost: 1.9, castShadow: false, receiveShadow: false });
+  tutArrow.position.y = 1.55;
+  tutBeaconGroup.add(tutArrow);
+
+  const tutCanvas = document.createElement('canvas');
+  tutCanvas.width = 320;
+  tutCanvas.height = 84;
+  const tutCtx = tutCanvas.getContext('2d');
+  const tutTex = new THREE.CanvasTexture(tutCanvas);
+  tutTex.colorSpace = THREE.SRGBColorSpace;
+  const tutSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tutTex, transparent: true, depthTest: false }));
+  tutSprite.scale.set(1.55, 0.42, 1);
+  tutSprite.position.y = 2.38;
+  tutSprite.renderOrder = 999;
+  tutBeaconGroup.add(tutSprite);
+
+  let lastTutLabel = '';
+  const setTutorialBeacon = (posOrNull, labelText = '') => {
+    if (!posOrNull) {
+      tutBeaconGroup.visible = false;
+      return;
+    }
+    tutBeaconGroup.visible = true;
+    tutBeaconGroup.position.set(posOrNull.x, posOrNull.y || 0, posOrNull.z);
+    if (labelText && labelText !== lastTutLabel) {
+      lastTutLabel = labelText;
+      tutCtx.clearRect(0, 0, 320, 84);
+      tutCtx.fillStyle = 'rgba(42, 16, 10, 0.94)';
+      tutCtx.strokeStyle = '#ffe066';
+      tutCtx.lineWidth = 5;
+      tutCtx.beginPath();
+      tutCtx.roundRect(6, 8, 308, 68, 16);
+      tutCtx.fill();
+      tutCtx.stroke();
+      tutCtx.fillStyle = '#fff5c2';
+      tutCtx.font = 'bold 28px "Microsoft YaHei", sans-serif';
+      tutCtx.textAlign = 'center';
+      tutCtx.textBaseline = 'middle';
+      tutCtx.fillText(labelText, 160, 43);
+      tutTex.needsUpdate = true;
+    }
+    tutSprite.visible = Boolean(labelText);
+  };
+
   // Hoisted reusable temp objects so updateAtmosphere allocates ZERO GC garbage per frame!
   const _warmColor = new THREE.Color();
   const _dimWarmColor = new THREE.Color(0xc46b3b);
@@ -2821,7 +2964,13 @@ export function buildBathhouseScene(scene) {
     warmShadowLight.color.copy(_curLanternColor);
     warmShadowLight.intensity = (0.95 + warmth * 0.38) * (blessingActive ? 1.15 : 1);
 
+    const on2F = Boolean(currentShopStage >= 2 && playerPos && playerPos.y >= FLOOR2_Y * 0.5);
+    boilerLight.visible = !on2F;
+    kitchenOverheadLight.visible = on2F;
+
     for (const l of animated.lanternLights) {
+      l.light.visible = l.floor === 2 ? on2F : !on2F;
+      if (!l.light.visible) continue;
       const flicker = 1 + Math.sin(elapsed * 3.8 + l.phase) * 0.05;
       l.light.intensity = l.base * (0.8 + warmth * 0.26) * flicker * (blessingActive ? 1.15 : 1);
       l.light.color.copy(_curLanternColor);
@@ -2859,17 +3008,33 @@ export function buildBathhouseScene(scene) {
       }
     }
     if (weatherMode === 'rain') {
-      for (const rd of animated.rainDrops) {
-        rd.mesh.position.y -= dt * rd.speed;
-        if (rd.mesh.position.y < -1.0) rd.mesh.position.y = 8.8;
+      for (let i = 0; i < animated.rainDrops.length; i++) {
+        const rd = animated.rainDrops[i];
+        rd.y -= dt * rd.speed;
+        if (rd.y < -1.0) rd.y = 8.8;
+        _instDummy.position.set(rd.x, rd.y, rd.z);
+        _instDummy.rotation.set(0, 0, 0);
+        _instDummy.scale.setScalar(1);
+        _instDummy.updateMatrix();
+        rainInst.setMatrixAt(i, _instDummy.matrix);
       }
+      rainInst.instanceMatrix.needsUpdate = true;
     }
-    for (const m of animated.warmMotes) {
-      m.mesh.position.y += dt * m.speedY;
-      m.mesh.position.x = m.baseX + Math.sin(elapsed * 0.9 + m.phase) * 0.35;
-      m.mesh.position.z = m.baseZ + Math.cos(elapsed * 0.8 + m.phase) * 0.35;
-      if (m.mesh.position.y > 5.4) m.mesh.position.y = 2.6;
+    for (let i = 0; i < animated.warmMotes.length; i++) {
+      const m = animated.warmMotes[i];
+      m.y += dt * m.speedY;
+      if (m.y > 5.4) m.y = 2.6;
+      _instDummy.position.set(
+        m.baseX + Math.sin(elapsed * 0.9 + m.phase) * 0.35,
+        m.y,
+        m.baseZ + Math.cos(elapsed * 0.8 + m.phase) * 0.35
+      );
+      _instDummy.rotation.set(0, 0, 0);
+      _instDummy.scale.setScalar(m.s);
+      _instDummy.updateMatrix();
+      moteInst.setMatrixAt(i, _instDummy.matrix);
     }
+    moteInst.instanceMatrix.needsUpdate = true;
     for (const tub of tubs) {
       tub.waterMesh.position.y = 0.55 + Math.sin(elapsed * 2.2 + tub.x) * 0.015;
       for (const f of tub.floaters) {
@@ -2886,13 +3051,20 @@ export function buildBathhouseScene(scene) {
       const norm = (s.mesh.position.y - s.baseY) / (s.maxY - s.baseY);
       s.mesh.scale.setScalar(Math.max(0.12, (1 - norm * 0.52) * (s.isCold ? 0.72 : 0.45 + warmth * 0.72)));
     }
-    for (const p of animated.petals) {
-      p.mesh.position.y -= dt * p.speedY;
-      p.mesh.position.x += Math.sin(elapsed * 1.4 + p.phase) * dt * p.driftX;
-      p.mesh.rotation.x += dt * 1.4;
-      p.mesh.rotation.y += dt * 1.1;
-      if (p.mesh.position.y < -0.5) p.mesh.position.y = 7.6;
+    for (let i = 0; i < animated.petals.length; i++) {
+      const p = animated.petals[i];
+      p.y -= dt * p.speedY;
+      p.x += Math.sin(elapsed * 1.4 + p.phase) * dt * p.driftX;
+      p.rx += dt * 1.4;
+      p.ry += dt * 1.1;
+      if (p.y < -0.5) p.y = 7.6;
+      _instDummy.position.set(p.x, p.y, p.z);
+      _instDummy.rotation.set(p.rx, p.ry, 0);
+      _instDummy.scale.setScalar(1);
+      _instDummy.updateMatrix();
+      petalInst.setMatrixAt(i, _instDummy.matrix);
     }
+    petalInst.instanceMatrix.needsUpdate = true;
     for (const gf of animated.ghostFires) {
       const t = elapsed * gf.speed + gf.phase;
       gf.group.position.x = gf.baseX + Math.sin(t) * gf.driftR;
@@ -2911,16 +3083,29 @@ export function buildBathhouseScene(scene) {
       gf.tail.rotation.y += dt * 1.55;
       gf.tail.position.y = Math.sin(elapsed * 4.8 + gf.phase) * 0.09 * gf.baseScale;
     }
-    for (const ff of animated.fireflies) {
-      ff.mesh.position.x = ff.baseX + Math.sin(elapsed * 1.1 + ff.phase) * 0.55;
-      ff.mesh.position.y = ff.baseY + Math.sin(elapsed * 1.8 + ff.phase * 1.3) * 0.35;
-      ff.mesh.position.z = ff.baseZ + Math.cos(elapsed * 0.9 + ff.phase) * 0.55;
+    for (let i = 0; i < animated.fireflies.length; i++) {
+      const ff = animated.fireflies[i];
       const pulse = 0.55 + Math.max(0, Math.sin(elapsed * 3.6 + ff.phase * 2.0)) * 0.9;
-      ff.mesh.scale.setScalar(pulse);
+      _instDummy.position.set(
+        ff.baseX + Math.sin(elapsed * 1.1 + ff.phase) * 0.55,
+        ff.baseY + Math.sin(elapsed * 1.8 + ff.phase * 1.3) * 0.35,
+        ff.baseZ + Math.cos(elapsed * 0.9 + ff.phase) * 0.55
+      );
+      _instDummy.rotation.set(0, 0, 0);
+      _instDummy.scale.setScalar(pulse);
+      _instDummy.updateMatrix();
+      fireflyInst.setMatrixAt(i, _instDummy.matrix);
     }
-    for (const rs of animated.riverStrips) {
-      rs.mesh.position.x = rs.baseX + Math.sin(elapsed * 1.6 + rs.phase) * 0.28;
+    fireflyInst.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < animated.riverStrips.length; i++) {
+      const rs = animated.riverStrips[i];
+      _instDummy.position.set(rs.baseX + Math.sin(elapsed * 1.6 + rs.phase) * 0.28, rs.y, rs.z);
+      _instDummy.rotation.set(0, 0, 0);
+      _instDummy.scale.set(rs.sx, 1, 1);
+      _instDummy.updateMatrix();
+      reflInst.setMatrixAt(i, _instDummy.matrix);
     }
+    reflInst.instanceMatrix.needsUpdate = true;
     for (let i = animated.bubbles.length - 1; i >= 0; i--) {
       const b = animated.bubbles[i];
       b.life -= dt;
@@ -3088,6 +3273,15 @@ export function buildBathhouseScene(scene) {
       if (!cb.sprite.visible) continue;
       cb.sprite.position.y = cb.baseY + (cb.pulse ? Math.sin(elapsed * 7.5) * 0.045 : Math.sin(elapsed * 3.0) * 0.018);
     }
+    if (tutBeaconGroup.visible) {
+      const pulse = 1 + Math.sin(elapsed * 4.5) * 0.14;
+      tutRing.scale.setScalar(pulse);
+      tutRing.rotation.z = elapsed * 0.9;
+      tutBeamMat.opacity = 0.16 + Math.sin(elapsed * 3.8) * 0.07;
+      tutArrow.position.y = 1.48 + Math.sin(elapsed * 5.2) * 0.16;
+      tutArrow.rotation.y = elapsed * 2.1;
+      tutSprite.position.y = 2.34 + Math.sin(elapsed * 4.0) * 0.06;
+    }
   };
 
   return {
@@ -3138,6 +3332,8 @@ export function buildBathhouseScene(scene) {
     setSakeWarmVisual,
     setCookBadge,
     setTableDishVisual,
+    setTutorialBeacon,
+    setGraphicsMode,
     updateAtmosphere,
   };
 }
