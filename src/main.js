@@ -10,7 +10,19 @@ import { buildWorkerMesh, buildYokaiMesh, YOKAI_CATALOG } from './yokaiModels.js
 import { createFirstPersonHand, ITEM_LABELS } from './firstPersonHand.js';
 import { DECOR_CATALOG, FLOOR_SKINS, getDecorDef, SHOP_STAGES, WALL_SKINS } from './decorCatalog.js';
 import { updateBubbleSprite } from './voxelBuilder.js';
-import { sound, SOUND_CATEGORIES } from './audio.js';
+import { sound, SOUND_CATEGORIES, SOUND_VARIANTS, SOUND_PRESETS } from './audio.js';
+import {
+  DECOR_ICONS,
+  getDecorIcon,
+  getHeldItemIcon,
+  getReviewPortrait,
+  getYokaiPortrait,
+  POLICY_ICONS,
+  renderPixelStars,
+  SOUVENIR_ICONS,
+  STAFF_PORTRAITS,
+  UI_ICONS,
+} from './uiIcons.js';
 
 const NIGHT_DURATION = 150;
 const SAVE_KEY = 'yokai_bathhouse_save_v3';
@@ -256,6 +268,8 @@ const elTopHud = document.getElementById('top-hud');
 const elNight = document.getElementById('hud-night');
 const elClock = document.getElementById('hud-clock');
 const elPolicyPill = document.getElementById('pill-policy');
+const elPolicyTagIcon = document.getElementById('policy-tag-icon');
+const elPolicyTagText = document.getElementById('policy-tag-text');
 const elFloorPill = document.getElementById('pill-floor');
 const elGrillPill = document.getElementById('pill-grill');
 const elCoins = document.getElementById('hud-coins');
@@ -278,6 +292,7 @@ const elInspectGuestName = document.getElementById('inspect-guest-name');
 const elInspectCoinVisual = document.getElementById('inspect-coin-visual');
 const elTouchExposeBtn = document.getElementById('touch-expose');
 const elBottomStatus = document.getElementById('bottom-status');
+const elHeldIcon = document.getElementById('held-icon');
 const elHeldName = document.getElementById('held-name');
 const elStaminaFill = document.getElementById('stamina-fill');
 const elPcTips = document.getElementById('pc-tips');
@@ -297,14 +312,20 @@ const elCodexCount = document.getElementById('codex-count');
 const elSoundModal = document.getElementById('sound-modal');
 const elSoundList = document.getElementById('sound-list');
 const elSoundMuteSync = document.getElementById('btn-sound-mute-sync');
+const elSoundPickerBtn = document.getElementById('btn-sound-picker');
 const elVolumeBtn = document.getElementById('btn-volume');
+const elVolumeIcon = document.getElementById('icon-btn-volume');
 const elVolumePopover = document.getElementById('volume-popover');
 const elPointerLockHint = document.getElementById('pointer-lock-hint');
 const elQualityBtn = document.getElementById('btn-quality');
+const elTouchToggleBtn = document.getElementById('btn-touch-toggle');
+const elTouchToggleLabel = document.getElementById('touch-toggle-label');
 const elFullscreenBtn = document.getElementById('btn-fullscreen');
+const elFullscreenIcon = document.getElementById('icon-btn-fullscreen');
 const elStartFullscreenBtn = document.getElementById('btn-start-fullscreen');
 const elSummaryModal = document.getElementById('summary-modal');
 const elDecorBtn = document.getElementById('btn-decor');
+const elDecorBtnLabel = elDecorBtn ? elDecorBtn.querySelector('.plaque-label') : null;
 const elDecorDock = document.getElementById('decor-dock');
 const elDecorRow = document.getElementById('decor-items-row');
 const elDecorQuota = document.getElementById('decor-quota');
@@ -365,10 +386,43 @@ const state = {
   spawnedThisNight: 0,
   vipSpawnedThisNight: false,
   bossSpawnedThisNight: false,
-  touchMode: 'ontouchstart' in window || navigator.maxTouchPoints > 0,
+  touchMode: Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024),
   bannerTimer: 0,
   brewing: { active: false, itemId: null, value: 0, dir: 1 },
 };
+
+function hydrateStaticUiIcons() {
+  const map = {
+    'hud-lantern-icon': UI_ICONS.lantern,
+    'hud-coin-icon': UI_ICONS.coin,
+    'hud-sakura-icon': UI_ICONS.sakura,
+    'hud-furnace-icon': UI_ICONS.furnace,
+    'icon-btn-decor': UI_ICONS.chair,
+    'icon-btn-hire': UI_ICONS.tanukiIcon,
+    'icon-btn-codex': UI_ICONS.book,
+    'icon-btn-volume': UI_ICONS.sound,
+    'icon-btn-fullscreen': UI_ICONS.fullscreen,
+    'icon-btn-settings': UI_ICONS.gear,
+    'hud-bolt-icon': UI_ICONS.bolt,
+    'icon-decor-rotate': UI_ICONS.rotate,
+    'icon-decor-pickup': UI_ICONS.pickup,
+    'icon-decor-done': UI_ICONS.check,
+    'btn-x-hire': UI_ICONS.close,
+    'btn-x-codex': UI_ICONS.close,
+    'btn-x-sound': UI_ICONS.close,
+  };
+  for (const [id, svg] of Object.entries(map)) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = svg;
+  }
+  document.querySelectorAll('[data-lantern-slot]').forEach((el) => { el.innerHTML = UI_ICONS.lantern; });
+  document.querySelectorAll('[data-coin-slot]').forEach((el) => { el.innerHTML = UI_ICONS.coin; });
+  document.querySelectorAll('[data-chair-slot]').forEach((el) => { el.innerHTML = UI_ICONS.chair; });
+  document.querySelectorAll('[data-tanuki-slot]').forEach((el) => { el.innerHTML = UI_ICONS.tanukiIcon; });
+  document.querySelectorAll('[data-trophy-slot]').forEach((el) => { el.innerHTML = UI_ICONS.trophy; });
+  if (elHeldIcon) elHeldIcon.innerHTML = getHeldItemIcon(null);
+}
+hydrateStaticUiIcons();
 
 const player = {
   pos: new THREE.Vector3(0.8, 1.58, 1.4),
@@ -743,10 +797,13 @@ function setHeldItem(itemId, quality = 'normal') {
   state.heldItem = itemId;
   state.heldQuality = itemId ? quality : 'normal';
   fpHand.setItem(itemId);
+  if (elHeldIcon) {
+    elHeldIcon.innerHTML = getHeldItemIcon(itemId);
+  }
   if (!itemId) {
     elHeldName.textContent = '空手（对准脏池左右晃动即可刷）';
   } else {
-    const qPrefix = quality === 'perfect' ? '✨ 极品·' : '';
+    const qPrefix = quality === 'perfect' ? '极品 · ' : '';
     elHeldName.textContent = `${qPrefix}${ITEM_LABELS[itemId]}`;
   }
 }
@@ -799,13 +856,15 @@ function renderDecorDock() {
       const selected = !state.decorPickupMode && state.decorSelectedId === def.id;
       const card = document.createElement('button');
       card.className = `decor-card ${selected ? 'selected' : ''}`;
+      card.title = def.desc;
       card.innerHTML = `
-        <div>
-          <div class="decor-card-head"><span>${def.icon} ${def.name}</span><span>✨+${def.elegance}</span></div>
-          <div class="decor-card-meta">${def.desc}</div>
+        <div class="decor-card-title">${def.name}</div>
+        <div class="decor-card-mid">
+          <div class="decor-thumb">${getDecorIcon(def.id)}</div>
+          <span class="decor-eleg-badge">+${def.elegance} 雅致</span>
         </div>
         <div class="decor-card-price ${inBag > 0 ? 'free' : ''}">
-          ${inBag > 0 ? `🎒 背包 x${inBag}（免费摆）` : `🪙 ${def.cost} 妖币`}
+          ${inBag > 0 ? `背包 x${inBag}（免费摆）` : `<span class="btn-ic">${UI_ICONS.coin}</span><span>${def.cost} 妖币</span>`}
         </div>
       `;
       card.addEventListener('click', () => {
@@ -826,11 +885,16 @@ function renderDecorDock() {
         card.className = `decor-card wide ${equipped ? 'selected' : owned ? 'unlocked' : ''}`;
         card.innerHTML = `
           <div>
-            <div class="decor-card-head"><span>${isFloor ? '🪵' : '🪟'} ${sk.name}</span><span>${equipped ? '使用中' : ''}</span></div>
-            <div class="decor-card-meta">${sk.desc}</div>
+            <div class="decor-card-mid" style="margin-bottom:4px;">
+              <div class="decor-thumb">${isFloor ? DECOR_ICONS.floorSkin : DECOR_ICONS.wallSkin}</div>
+              <div style="flex:1;min-width:0;">
+                <div class="decor-card-title" style="text-align:left;">${sk.name}</div>
+                <div class="decor-card-meta">${sk.desc}</div>
+              </div>
+            </div>
           </div>
           <div class="decor-card-price ${owned ? 'free' : ''}">
-            ${equipped ? '✅ 当前已装潢' : owned ? '点击一键更换' : `🪙 ${sk.cost} 妖币购买`}
+            ${equipped ? '当前已装潢' : owned ? '点击一键更换' : `<span class="btn-ic">${UI_ICONS.coin}</span><span>${sk.cost} 妖币购买</span>`}
           </div>
         `;
         card.addEventListener('click', () => {
@@ -876,16 +940,21 @@ function renderDecorDock() {
       card.className = `decor-card wide ${reached ? 'unlocked' : canBuy ? 'selected' : ''}`;
       card.innerHTML = `
         <div>
-          <div class="decor-card-head"><span>${st.name}</span><span>${reached ? '✅' : ''}</span></div>
-          <div class="decor-card-meta">${st.desc}</div>
+          <div class="decor-card-mid" style="margin-bottom:4px;">
+            <div class="decor-thumb">${DECOR_ICONS.expand}</div>
+            <div style="flex:1;min-width:0;">
+              <div class="decor-card-title" style="text-align:left;">${st.name}</div>
+              <div class="decor-card-meta">${st.desc}</div>
+            </div>
+          </div>
         </div>
         <div class="decor-card-price ${reached ? 'free' : ''}">
           ${
             reached
-              ? '✅ 已扩建达成'
+              ? '已扩建达成'
               : !isNext
-              ? `🔒 先完成阶段 ${st.stage - 1}`
-              : `🪙 ${st.cost} 币 + ✨ 雅致 ${st.minElegance}${!meetsEl ? `（差${st.minElegance - state.elegance}）` : ''}`
+              ? `先完成阶段 ${st.stage - 1}`
+              : `<span class="btn-ic">${UI_ICONS.coin}</span><span>${st.cost} 币 + 雅致 ${st.minElegance}${!meetsEl ? `（差${st.minElegance - state.elegance}）` : ''}</span>`
           }
         </div>
       `;
@@ -939,7 +1008,7 @@ function enterDecorateMode(defaultTab = 'decor') {
   elBottomStatus.classList.add('hidden');
   elPcTips.classList.add('hidden');
   elDecorBtn.classList.add('active');
-  elDecorBtn.textContent = '✅ 退出装修';
+  if (elDecorBtnLabel) elDecorBtnLabel.textContent = '退出装修';
   elDecorDock.classList.remove('hidden');
   if (state.touchMode) elTouchControls.classList.remove('hidden');
 
@@ -965,7 +1034,7 @@ function exitDecorateMode() {
   decorAimedPlacedUid = null;
   elDecorDock.classList.add('hidden');
   elDecorBtn.classList.remove('active');
-  elDecorBtn.textContent = '🪑 装修扩建';
+  if (elDecorBtnLabel) elDecorBtnLabel.textContent = '装修扩建';
   hoverLookReady = false;
 
   if (state.returnPhase === 'summary' || state.timeLeft <= 0) {
@@ -2052,7 +2121,7 @@ function updateGrills(dt) {
       world.setGrillVisual(dishId, nextPhase);
       const dishName = SUPPLY_CATALOG[dishId].name;
       if (nextPhase === 'needFlip') {
-        sound.coalFire();
+        sound.sizzle();
         showBanner(`🥢 二楼「${dishName}」一面烤香啦！快回去翻面刷秘制酱汁！`, 3.0);
       } else if (nextPhase === 'perfect') {
         sound.teaPerfect(1);
@@ -2105,8 +2174,7 @@ function performPotStir(dishId, worldPos) {
   if (worldPos) {
     world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.24, worldPos.z, pot.stirs % 2 ? 0xffcf54 : 0xfff0c2, 9);
   }
-  if (pot.stirs % 2 === 1) sound.coalFire();
-  else sound.splash();
+  sound.wok();
 
   if (pot.stirs >= 4) {
     const fastWok = performance.now() - pot.startTime <= 5500;
@@ -2450,8 +2518,7 @@ function performInteractStart() {
           world.setGrillVisual(dishId, 'flipped');
           fpHand.triggerSwing('tongs');
           world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.24, worldPos.z, 0xffa629, 12);
-          sound.coalFire();
-          sound.pickup();
+          sound.sizzle();
           showBanner(`🥢 滋啦翻面刷上秘制酱汁！再烤一会变金黄即可起锅出极品！`, 2.4);
           return;
         }
@@ -2495,7 +2562,7 @@ function performInteractStart() {
       gr.phase = 'cooking';
       world.setGrillVisual(dishId, 'cooking');
       fpHand.triggerSwing('tongs');
-      sound.coalFire();
+      sound.sizzle();
       saveProgress();
       showBanner(`🔥 「${def.name}」上炭火滋滋开烤！烤熟一面记得翻面刷酱～`, 2.6);
       return;
@@ -2574,10 +2641,10 @@ function performInteractStart() {
           showBanner(`🥒 铺海苔卷好「${def.name}」（手快连切带卷可出极品哦）`, 2.0);
         }
       } else if (state.chopping.hits === 3) {
-        sound.pickup();
+        sound.chop();
         showBanner(`🔪 黄瓜切齐啦！再点一下铺海苔紧卷出餐！`, 1.8);
       } else {
-        sound.pickup();
+        sound.chop();
       }
       return;
     }
@@ -3068,6 +3135,12 @@ document.getElementById('touch-sprint').addEventListener('pointerdown', (e) => {
 window.addEventListener('pointerup', () => { touchSprinting = false; if (state.brewing.active) finishBrewing(); });
 
 function syncTouchModeUI() {
+  if (elTouchToggleBtn) {
+    elTouchToggleBtn.classList.toggle('active', state.touchMode);
+  }
+  if (elTouchToggleLabel) {
+    elTouchToggleLabel.textContent = state.touchMode ? '开' : '关';
+  }
   if ((state.phase === 'playing' || state.phase === 'decorate') && state.touchMode) {
     elTouchControls.classList.remove('hidden');
     elPcTips.classList.add('hidden');
@@ -3209,7 +3282,7 @@ function openPolicyModal() {
   elVolumePopover.classList.add('hidden');
   elStartOverlay.classList.add('hidden');
   elSummaryModal.classList.add('hidden');
-  elPolicyBadge.textContent = `🎴 第 ${state.night} 晚经营策略`;
+  elPolicyBadge.textContent = `第 ${state.night} 晚经营策略`;
 
   const pool = [...NIGHT_POLICIES];
   const chosen = [];
@@ -3221,17 +3294,27 @@ function openPolicyModal() {
     chosen.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   }
 
+  const themeMap = {
+    sakura_chill: 'theme-hinoki',
+    tanuki_prank: 'theme-vermilion',
+    boss_gods: 'theme-indigo',
+    tea_ceremony: 'theme-tea',
+    storm_rush: 'theme-indigo',
+  };
+
   elPolicyGrid.innerHTML = '';
   for (const pol of chosen) {
     const btn = document.createElement('button');
-    btn.className = 'policy-option';
+    btn.className = `policy-option ${themeMap[pol.id] || 'theme-hinoki'}`;
     btn.innerHTML = `
-      <div>
-        <div class="policy-icon">${pol.icon}</div>
-        <div class="policy-name">${pol.name}</div>
-        <div class="policy-desc">${pol.desc}</div>
+      <div class="policy-plaque-outer">
+        <div class="policy-plaque-inner">
+          <div class="policy-icon">${POLICY_ICONS[pol.id] || UI_ICONS.lantern}</div>
+          <div class="policy-name">${pol.name}</div>
+          <div class="policy-desc">${pol.desc}</div>
+        </div>
       </div>
-      <div><span class="policy-tag">${pol.tag}</span></div>
+      <span class="policy-tag">${pol.tag}</span>
     `;
     btn.addEventListener('click', () => {
       state.activePolicy = pol;
@@ -3253,9 +3336,11 @@ function renderHireList() {
     let isMaxed = false;
     let lockedByStage = false;
     let cost = item.cost;
-    let title = item.title;
+    const cleanTitle = item.title.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').replace(/（.*?）/, '').trim();
+    let badgeHtml = '';
     let desc = item.desc;
     let btnLabel = '';
+    let btnClass = 'hire-buy-btn';
 
     if (item.kind === 'worker') {
       const lv = state.workerLevels[item.role] || 0;
@@ -3265,27 +3350,46 @@ function renderHireList() {
         : (lv === 0 ? 1 : lv === 1 ? 2 : 3);
       lockedByStage = !isMaxed && state.shopStage < reqStage;
       cost = isMaxed ? 0 : item.costs[lv];
-      title = `${item.title} ${lv > 0 ? `· Lv.${lv}` : ''}`;
+      if (lv > 0) {
+        badgeHtml = `<span class="hire-lv-tag">Lv.${lv}</span>`;
+      } else if (lockedByStage) {
+        badgeHtml = `<span class="hire-lv-tag muted">${item.requiresSecondFloor ? '需二楼' : `需阶段${reqStage}`}</span>`;
+      } else {
+        badgeHtml = `<span class="hire-lv-tag muted">未雇</span>`;
+      }
       desc = isMaxed ? `已满级！${item.levelDescs[2]}` : item.levelDescs[lv];
-      btnLabel = isMaxed
-        ? '🌟 已满级在岗'
-        : lockedByStage
-        ? `🔒 需扩建到阶段 ${reqStage}`
-        : lv === 0
-        ? `🪙 ${cost} 妖币雇佣`
-        : `⬆️ ${cost} 妖币升 Lv.${lv + 1}`;
+      if (isMaxed) {
+        btnLabel = '已满级';
+        btnClass += ' done-badge';
+      } else if (lockedByStage) {
+        btnLabel = `阶段 ${reqStage} 解锁`;
+      } else if (lv === 0) {
+        btnLabel = `雇佣<br/>${cost} 币`;
+      } else {
+        btnLabel = `升级<br/>${cost} 币`;
+        btnClass += ' upgrade';
+      }
     } else {
       isMaxed = state.owned.has(item.id);
-      btnLabel = isMaxed ? '✅ 已拥有生效' : `🪙 ${cost} 妖币解锁`;
+      if (isMaxed) {
+        btnLabel = '已购入';
+        btnClass += ' done-badge';
+      } else {
+        btnLabel = `${cost}<br/>妖币`;
+      }
     }
 
-    card.className = `hire-item ${isMaxed ? 'owned' : ''}`;
+    card.className = `hire-item ${isMaxed ? 'owned' : ''} ${lockedByStage ? 'locked' : ''}`;
     card.innerHTML = `
-      <div>
-        <div class="hire-title">${title}</div>
+      <div class="hire-portrait">${STAFF_PORTRAITS[item.id] || UI_ICONS.tanukiIcon}</div>
+      <div class="hire-body">
+        <div class="hire-head">
+          <span class="hire-title">${cleanTitle}</span>
+          ${badgeHtml}
+        </div>
         <div class="hire-desc">${desc}</div>
       </div>
-      <button class="hire-buy-btn" ${isMaxed || lockedByStage || state.coins < cost ? 'disabled' : ''}>${btnLabel}</button>
+      <button class="${btnClass}" ${isMaxed || lockedByStage || state.coins < cost ? 'disabled' : ''}>${btnLabel}</button>
     `;
     card.querySelector('button').addEventListener('click', () => {
       if (isMaxed || lockedByStage || state.coins < cost) return;
@@ -3348,16 +3452,36 @@ function renderCodex() {
   elCodexList.innerHTML = '';
   for (const def of Object.values(YOKAI_CATALOG)) {
     const count = state.servedStats[def.id] || 0;
+    const target = def.souvenir.targetCount;
+    const pct = Math.min(100, Math.round((count / target) * 100));
     const unlocked = state.souvenirs.has(def.id);
+    const hiddenBoss = def.boss && count === 0;
+    const souvenirName = def.souvenir.name.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim();
+    const ribbon = def.boss
+      ? '<span class="codex-ribbon boss">BOSS</span>'
+      : def.vip
+      ? '<span class="codex-ribbon vip">VIP</span>'
+      : '';
     const card = document.createElement('div');
     card.className = `codex-item ${unlocked ? 'unlocked' : ''}`;
+    card.title = def.bio;
     card.innerHTML = `
-      <div class="codex-head">
-        <span class="codex-name">${def.name} ${def.boss ? '👑BOSS' : def.vip ? '✨贵客' : ''}</span>
-        <span class="codex-progress">${unlocked ? '🏆 纪念品已上架' : `招待 ${count}/${def.souvenir.targetCount}`}</span>
+      ${ribbon}
+      <div class="codex-top">
+        <div class="codex-portrait">${getYokaiPortrait(def.id, hiddenBoss)}</div>
+        <div class="codex-info">
+          <div class="codex-name">${def.name}</div>
+          <div class="codex-progress-text">${unlocked ? `${target}/${target} 已集齐` : hiddenBoss ? `0/${target} 未遇见` : `招待 ${count}/${target}`}</div>
+          <div class="codex-prog-bar"><div class="codex-prog-fill" style="width:${pct}%"></div></div>
+        </div>
       </div>
-      <div class="codex-bio">${def.bio}</div>
-      <div class="codex-buff">${unlocked ? '✅ 已生效 · ' : '🔒 解锁可得：'}${def.souvenir.name}（${def.souvenir.buff}）</div>
+      <div class="codex-souvenir-row">
+        <div class="codex-souvenir-icon">${SOUVENIR_ICONS[def.id] || UI_ICONS.trophy}</div>
+        <div class="codex-souvenir-meta">
+          <div class="codex-souvenir-name">${souvenirName}</div>
+          <div class="codex-buff">${def.souvenir.buff}</div>
+        </div>
+      </div>
     `;
     elCodexList.appendChild(card);
   }
@@ -3402,15 +3526,17 @@ function syncMuteButtons() {
   const sfxPct = Math.round(vols.sfx * 100);
   const isSilent = vols.muted || masterPct === 0;
 
+  if (elVolumeIcon) {
+    elVolumeIcon.innerHTML = isSilent ? UI_ICONS.soundMuted : UI_ICONS.sound;
+  }
   if (elVolumeBtn) {
-    const icon = isSilent ? '🔇' : masterPct < 35 ? '🔈' : masterPct < 70 ? '🔉' : '🔊';
-    elVolumeBtn.textContent = isSilent ? '🔇 静音' : `${icon} ${masterPct}%`;
+    elVolumeBtn.title = isSilent ? '当前静音（点击调节音量）' : `总音量 ${masterPct}%（点击调节）`;
   }
   if (btnMute) {
-    btnMute.textContent = vols.muted ? '🔊 恢复声音 (M)' : '🔇 一键静音 (M)';
+    btnMute.textContent = vols.muted ? '恢复声音 (M)' : '一键静音 (M)';
   }
   if (elSoundMuteSync) {
-    elSoundMuteSync.textContent = vols.muted ? '🔇 当前静音（点此开启）' : `🔊 总音量 ${masterPct}%`;
+    elSoundMuteSync.textContent = vols.muted ? '当前静音（点此开启）' : `总音量 ${masterPct}%`;
   }
 
   for (const el of volInputs.master) if (el) el.value = String(masterPct);
@@ -3421,8 +3547,18 @@ function syncMuteButtons() {
   for (const el of volLabels.sfx) if (el) el.textContent = `${sfxPct}%`;
 }
 
+function syncSoundPresetButtons() {
+  const activePreset = SOUND_VARIANTS.find((v) => SOUND_CATEGORIES.every((c) => sound.getChoice(c.id) === v)) || null;
+  document.querySelectorAll('.preset-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.preset === activePreset);
+  });
+}
+
 function renderSoundPicker() {
   syncMuteButtons();
+  syncQualityButton();
+  syncTouchModeUI();
+  syncSoundPresetButtons();
   elSoundList.innerHTML = '';
   for (const cat of SOUND_CATEGORIES) {
     const active = sound.getChoice(cat.id);
@@ -3440,19 +3576,24 @@ function renderSoundPicker() {
     const choicesWrap = document.createElement('div');
     choicesWrap.className = 'sound-choices';
 
-    for (const v of ['a', 'b', 'c']) {
+    for (const v of SOUND_VARIANTS) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sound-choice-btn ${active === v ? 'active' : ''}`;
+      btn.title = `${v.toUpperCase()} · ${cat.variants[v]}`;
       btn.textContent = `▶ ${v.toUpperCase()} ${cat.variants[v]}`;
+      btn.addEventListener('pointerenter', () => {
+        sound.loadClip(cat.id, v);
+      }, { once: true });
       btn.addEventListener('click', async () => {
         btn.classList.add('playing');
         setTimeout(() => btn.classList.remove('playing'), 220);
         await sound.audition(cat.id, v);
         syncMuteButtons();
         choicesWrap.querySelectorAll('.sound-choice-btn').forEach((b, idx) => {
-          b.classList.toggle('active', ['a', 'b', 'c'][idx] === v);
+          b.classList.toggle('active', SOUND_VARIANTS[idx] === v);
         });
+        syncSoundPresetButtons();
       });
       choicesWrap.appendChild(btn);
     }
@@ -3473,11 +3614,13 @@ function openSoundModal() {
   elVolumePopover.classList.add('hidden');
   sound.preloadAllVariants();
   renderSoundPicker();
+  if (elSoundPickerBtn) elSoundPickerBtn.classList.add('active');
   elSoundModal.classList.remove('hidden');
 }
 
 function closeSoundModal() {
   elSoundModal.classList.add('hidden');
+  if (elSoundPickerBtn) elSoundPickerBtn.classList.remove('active');
   hoverLookReady = false;
   if (state.returnPhase === 'title') {
     state.phase = 'title';
@@ -3502,13 +3645,14 @@ function isFullscreenActive() {
 
 function syncFullscreenButtons() {
   const active = isFullscreenActive();
-  if (elFullscreenBtn) elFullscreenBtn.textContent = active ? '🗗 退出全屏' : '⛶ 全屏';
-  if (elStartFullscreenBtn) elStartFullscreenBtn.textContent = active ? '🗗 退出全屏' : '⛶ 全屏游玩';
+  if (elFullscreenIcon) elFullscreenIcon.innerHTML = active ? UI_ICONS.exitFullscreen : UI_ICONS.fullscreen;
+  if (elFullscreenBtn) elFullscreenBtn.title = active ? '退出全屏' : '切换全屏游玩';
+  if (elStartFullscreenBtn) elStartFullscreenBtn.textContent = active ? '退出全屏' : '全屏游玩';
 }
 
 function syncQualityButton() {
   if (!elQualityBtn) return;
-  elQualityBtn.textContent = qualityMode === 'bloom' ? '✨ 辉光' : '⚡ 流畅';
+  elQualityBtn.textContent = qualityMode === 'bloom' ? '辉光特效' : '流畅高帧';
   elQualityBtn.classList.toggle('active', qualityMode === 'bloom');
 }
 
@@ -3566,7 +3710,7 @@ function openSummaryModal() {
   elTouchControls.classList.add('hidden');
 
   const isVictoryNight = state.night === 10;
-  document.getElementById('summary-badge').textContent = isVictoryNight ? '🏆 荣登「百鬼第一名汤」通关庆典！' : '🌙 午夜打烊结算';
+  document.getElementById('summary-badge').textContent = isVictoryNight ? '荣登「百鬼第一名汤」通关庆典！' : '午夜打烊结算';
   document.getElementById('summary-title').textContent = isVictoryNight
     ? '第 10 晚圆满通关！已解锁无尽自由装修模式'
     : `第 ${state.night} 晚营业结束`;
@@ -3587,18 +3731,24 @@ function openSummaryModal() {
   document.getElementById('sum-combo').textContent = `x${state.maxComboThisNight}`;
   const elBill = document.getElementById('sum-bill');
   if (elBill) {
-    elBill.textContent = `🧾 本晚固定开销：水电灯油 -${facilityUpkeep} · 员工夜薪 -${staffWages}　｜　净结余 ${netProfit >= 0 ? '+' : ''}${netProfit} 妖币`;
+    elBill.textContent = `水电灯油 -${facilityUpkeep} · 员工夜薪 -${staffWages}　｜　今晚净赚 ${netProfit >= 0 ? '+' : ''}${netProfit} 妖币`;
   }
 
   const reviews = [];
-  if (state.purifiedBossCount > 0) reviews.push({ who: '金光河神', text: '“洗净千年淤泥浑身轻了八百斤，舒坦得想飞升！满地金元宝老板收好！” ★★★★★' });
-  if (state.elegance >= 30) reviews.push({ who: '雪女', text: `“老板亲手布置的汤屋雅致度高达 ${state.elegance}，灯笼屏风配樱花太绝了！” ★★★★★` });
-  if (state.caughtTanukiCount > 0) reviews.push({ who: '贪吃狸猫', text: '“老板眼睛太毒了，树叶假钱一眼看穿，下次老实带真钱来吃团子！” ★★★★☆' });
-  if (state.servedInariCount > 0) reviews.push({ who: '稻荷狐神', text: '“极品抹茶配樱花暖汤，本神极满意，已降下招财祝福！” ★★★★★' });
-  if (state.boilerWentCold) reviews.push({ who: '提灯小鬼', text: '“中间水凉得我灯笼芯都打哆嗦啦，幸好老板赶紧添了煤！” ★★★☆☆' });
-  reviews.push({ who: '河童', text: '“晃动刷池子起泡太解压啦！快多摆点长椅和石灯笼呀～” ★★★★★' });
+  if (state.purifiedBossCount > 0) reviews.push({ who: '金光河神', stars: 5, text: '“洗净千年淤泥浑身轻了八百斤，舒坦得想飞升！满地金元宝老板收好！”' });
+  if (state.elegance >= 30) reviews.push({ who: '雪女', stars: 5, text: `“老板亲手布置的汤屋雅致度高达 ${state.elegance}，灯笼屏风配樱花太绝了！”` });
+  if (state.caughtTanukiCount > 0) reviews.push({ who: '贪吃狸猫', stars: 4, text: '“老板眼睛太毒了，树叶假钱一眼看穿，下次老实带真钱来吃团子！”' });
+  if (state.servedInariCount > 0) reviews.push({ who: '稻荷狐神', stars: 5, text: '“极品抹茶配樱花暖汤，本神极满意，已降下招财祝福！”' });
+  if (state.boilerWentCold) reviews.push({ who: '提灯小鬼', stars: 3, text: '“中间水凉得我灯笼芯都打哆嗦啦，幸好老板赶紧添了煤！”' });
+  reviews.push({ who: '河童', stars: 5, text: '“晃动刷池子起泡太解压啦！快多摆点长椅和石灯笼呀～”' });
 
-  document.getElementById('review-list').innerHTML = reviews.slice(0, 3).map((r) => `<div class="review-item"><strong>${r.who}：</strong>${r.text}</div>`).join('');
+  document.getElementById('review-list').innerHTML = reviews.slice(0, 3).map((r) => `
+    <div class="review-item">
+      <div class="review-avatar">${getReviewPortrait(r.who)}</div>
+      <div class="review-text"><strong>${r.who}：</strong>${r.text}</div>
+      <div class="review-stars">${renderPixelStars(r.stars || 5)}</div>
+    </div>
+  `).join('');
 
   state.night += 1;
   saveProgress();
@@ -3631,7 +3781,8 @@ function startNight(nightNum) {
   world.setWeather(state.activePolicy?.weather || 'clear');
   world.setBoilerClogged(false);
   elComboPill.classList.add('hidden');
-  elPolicyPill.textContent = `${state.activePolicy.icon} ${state.activePolicy.name}`;
+  if (elPolicyTagIcon) elPolicyTagIcon.innerHTML = POLICY_ICONS[state.activePolicy.id] || UI_ICONS.leaf;
+  if (elPolicyTagText) elPolicyTagText.textContent = state.activePolicy.name;
   elPolicyPill.classList.remove('hidden');
 
   for (let i = guests.length - 1; i >= 0; i--) {
@@ -3732,23 +3883,25 @@ document.getElementById('btn-start').addEventListener('click', () => { sound.ens
 elResetSaveBtn.addEventListener('click', () => { localStorage.removeItem(SAVE_KEY); window.location.reload(); });
 document.getElementById('btn-hire').addEventListener('click', openHireModal);
 document.getElementById('btn-close-hire').addEventListener('click', closeHireModal);
+document.getElementById('btn-x-hire')?.addEventListener('click', closeHireModal);
 document.getElementById('btn-goto-decor').addEventListener('click', () => {
   elHireModal.classList.add('hidden');
   enterDecorateMode('decor');
 });
 document.getElementById('btn-codex').addEventListener('click', openCodexModal);
 document.getElementById('btn-close-codex').addEventListener('click', closeCodexModal);
+document.getElementById('btn-x-codex')?.addEventListener('click', closeCodexModal);
 document.getElementById('btn-sound-picker').addEventListener('click', openSoundModal);
 document.getElementById('btn-start-sound').addEventListener('click', openSoundModal);
 document.getElementById('btn-close-sound').addEventListener('click', closeSoundModal);
+document.getElementById('btn-x-sound')?.addEventListener('click', closeSoundModal);
 elSoundMuteSync.addEventListener('click', () => { toggleMute(); });
 document.querySelectorAll('.preset-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const preset = btn.dataset.preset;
     sound.applyStylePreset(preset);
     renderSoundPicker();
-    const names = { a: '方案 A · 温润和风', b: '方案 B · 清脆灵动', c: '方案 C · 梦幻治愈' };
-    showBanner(`🎵 已一键切换整套「${names[preset]}」音效与音乐！`, 2.4);
+    showBanner(`🎵 已一键切换整套「${SOUND_PRESETS[preset]}」音效与音乐！`, 2.4);
   });
 });
 if (elQualityBtn) elQualityBtn.addEventListener('click', toggleQualityMode);
@@ -3774,6 +3927,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 document.getElementById('btn-unstuck').addEventListener('click', () => {
+  if (state.phase === 'sound') closeSoundModal();
   unstuckPlayer(false);
   if (state.phase === 'playing') requestGamePointerLock();
 });
