@@ -136,9 +136,29 @@ const NIGHT_POLICIES = [
 
 // --- Three.js Renderer, Shadows, EnvMap, Smart Fullscreen Scaling & First-Person Camera ---
 const QUALITY_STORAGE_KEY = 'yokai_bathhouse_quality_v1';
+const TOUCH_MODE_STORAGE_KEY = 'yokai_bathhouse_touch_mode_v1';
+const TOUCH_SENS_STORAGE_KEY = 'yokai_bathhouse_touch_sens_v1';
+const TOUCH_AUTOSPRINT_KEY = 'yokai_bathhouse_autosprint_v1';
+
+function isTouchPrimaryDevice() {
+  const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const fine = Boolean(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+  const hasTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+  return coarse || (hasTouch && !fine);
+}
+
+let savedTouchPref = 'auto';
+let savedTouchSens = 1.0;
+let savedTouchAutoSprint = true;
 let qualityMode = 'smooth';
 try {
   if (localStorage.getItem(QUALITY_STORAGE_KEY) === 'bloom') qualityMode = 'bloom';
+  const tp = localStorage.getItem(TOUCH_MODE_STORAGE_KEY);
+  if (tp === 'on' || tp === 'off' || tp === 'auto') savedTouchPref = tp;
+  const ts = parseFloat(localStorage.getItem(TOUCH_SENS_STORAGE_KEY));
+  if (Number.isFinite(ts) && ts >= 0.5 && ts <= 2.0) savedTouchSens = ts;
+  const tas = localStorage.getItem(TOUCH_AUTOSPRINT_KEY);
+  if (tas === '0') savedTouchAutoSprint = false;
 } catch {
   // Ignore storage errors
 }
@@ -168,20 +188,34 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
+function getViewportSize() {
+  const vv = window.visualViewport;
+  const w = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
+  const h = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
+  return { w, h };
+}
+
 function computeAdaptiveDpr(w, h) {
   const rawDpr = window.devicePixelRatio || 1;
-  // Cap framebuffer pixel budget so 1080p/2K/4K Fullscreen runs at silky 60 FPS!
-  const pixelBudget = qualityMode === 'bloom' ? 1_050_000 : 1_380_000;
+  const isCompactPhone = Math.min(w, h) <= 520;
+  // Cap framebuffer pixel budget so Phones, Tablets & 2K/4K Fullscreen lock smoothly to 60 FPS!
+  const pixelBudget = isCompactPhone
+    ? (qualityMode === 'bloom' ? 760_000 : 960_000)
+    : (qualityMode === 'bloom' ? 1_050_000 : 1_380_000);
   const budgetDpr = Math.sqrt(pixelBudget / Math.max(1, w * h));
-  const maxDpr = qualityMode === 'bloom' ? 1.1 : 1.25;
+  const maxDpr = isCompactPhone
+    ? (qualityMode === 'bloom' ? 1.25 : 1.5)
+    : (qualityMode === 'bloom' ? 1.1 : 1.25);
   return Math.max(0.75, Math.min(rawDpr, maxDpr, budgetDpr));
 }
 
 function applyRenderViewport() {
-  const w = Math.max(1, window.innerWidth);
-  const h = Math.max(1, window.innerHeight);
+  const { w, h } = getViewportSize();
   const dpr = computeAdaptiveDpr(w, h);
-  camera.aspect = w / h;
+  const aspect = w / h;
+  // Adapt camera FOV cleanly across 20:9 wide phones, 16:9 screens, and 4:3 tablets!
+  camera.fov = aspect >= 1.95 ? 62 : aspect <= 1.48 ? 70 : 66;
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
@@ -224,7 +258,22 @@ const elBrewCursor = document.getElementById('brew-cursor');
 const elInspectCard = document.getElementById('inspect-coin-card');
 const elInspectGuestName = document.getElementById('inspect-guest-name');
 const elInspectCoinVisual = document.getElementById('inspect-coin-visual');
+const elInspectAcceptBtn = document.getElementById('btn-inspect-accept');
+const elInspectExposeBtn = document.getElementById('btn-inspect-expose');
 const elTouchExposeBtn = document.getElementById('touch-expose');
+const elTouchInteractBtn = document.getElementById('touch-interact');
+const elTouchInteractLabel = document.getElementById('touch-interact-label');
+const elTouchSprintBtn = document.getElementById('touch-sprint');
+const elTouchDropBtn = document.getElementById('touch-drop');
+const elTouchRotateBtn = document.getElementById('touch-rotate');
+const elTouchPickupBtn = document.getElementById('touch-pickup');
+const elRotateOverlay = document.getElementById('rotate-overlay');
+const elLockLandscapeBtn = document.getElementById('btn-lock-landscape');
+const elStartControlHint = document.getElementById('start-control-hint');
+const elTouchSensSlider = document.getElementById('touch-sens-slider');
+const elTouchSensVal = document.getElementById('touch-sens-val');
+const elAutoSprintBtn = document.getElementById('btn-autosprint-toggle');
+const elAutoSprintLabel = document.getElementById('autosprint-toggle-label');
 const elBottomStatus = document.getElementById('bottom-status');
 const elHeldIcon = document.getElementById('held-icon');
 const elHeldName = document.getElementById('held-name');
@@ -331,7 +380,9 @@ const state = {
   spawnedThisNight: 0,
   vipSpawnedThisNight: false,
   bossSpawnedThisNight: false,
-  touchMode: Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024),
+  touchMode: savedTouchPref === 'on' ? true : savedTouchPref === 'off' ? false : isTouchPrimaryDevice(),
+  touchSensitivity: savedTouchSens,
+  touchAutoSprint: savedTouchAutoSprint,
   bannerTimer: 0,
   brewing: { active: false, itemId: null, value: 0, dir: 1 },
 };
@@ -777,13 +828,20 @@ function setHeldItem(itemId, quality = 'normal') {
     elHeldIcon.innerHTML = getHeldItemIcon(itemId);
   }
   if (!itemId) {
-    elHeldName.textContent = '空手（对准脏池/洗碗池晃动即可刷）';
+    elHeldName.textContent = state.touchMode
+      ? '空手（对准脏池滑屏或长按互动刷洗）'
+      : '空手（对准脏池/洗碗池晃动即可刷）';
   } else {
     const qPrefix = quality === 'perfect' ? '极品 · ' : '';
     const isCookedDish = DISH_IDS.includes(itemId);
     elHeldName.textContent = isCookedDish
-      ? `✅ ${qPrefix}${ITEM_LABELS[itemId]}（端给二楼客人 · Q放下）`
+      ? state.touchMode
+        ? `✅ ${qPrefix}${ITEM_LABELS[itemId]}（端给二楼客人）`
+        : `✅ ${qPrefix}${ITEM_LABELS[itemId]}（端给二楼客人 · Q放下）`
       : `${qPrefix}${ITEM_LABELS[itemId]}`;
+  }
+  if (elTouchDropBtn) {
+    elTouchDropBtn.classList.toggle('empty', !itemId);
   }
 }
 
@@ -1118,7 +1176,8 @@ function enterDecorateMode(defaultTab = 'decor') {
   elDecorBtn.classList.add('active');
   if (elDecorBtnLabel) elDecorBtnLabel.textContent = '退出装修';
   elDecorDock.classList.remove('hidden');
-  if (state.touchMode) elTouchControls.classList.remove('hidden');
+  document.body.classList.add('decorating');
+  syncTouchModeUI();
 
   if (defaultTab === 'decor' || defaultTab === 'tub' || defaultTab === 'dining') {
     const first = DECOR_CATALOG.find((d) => d.category === defaultTab);
@@ -1130,7 +1189,12 @@ function enterDecorateMode(defaultTab = 'decor') {
     rebuildDecorGhost(null);
   }
   renderDecorDock();
-  showBanner('🪑 已进入自由装修模式（营业计时已暂停）：对准地面摆家具，按 R 旋转，按 X 收回重摆！', 3.6);
+  showBanner(
+    state.touchMode
+      ? '🪑 已进入装修模式（营业计时暂停）：左手走动、右手滑屏瞄准，点「摆放 / 旋转 / 收回」即可布置！'
+      : '🪑 已进入自由装修模式（营业计时已暂停）：对准地面摆家具，按 R 旋转，按 X 收回重摆！',
+    3.6
+  );
 }
 
 function exitDecorateMode() {
@@ -1141,6 +1205,7 @@ function exitDecorateMode() {
   decorGhostDefId = null;
   decorAimedPlacedUid = null;
   elDecorDock.classList.add('hidden');
+  document.body.classList.remove('decorating');
   elDecorBtn.classList.remove('active');
   if (elDecorBtnLabel) elDecorBtnLabel.textContent = '装修扩建';
   hoverLookReady = false;
@@ -1173,8 +1238,11 @@ function updateDecorateRaycast() {
         const def = getDecorDef(rec.defId);
         decorAimedPlacedUid = uid;
         elCrosshair.classList.add('active');
-        elActionHint.textContent = `📦 左键/E 收回「${def?.name || '家具'}」到背包（免费重摆）`;
+        elActionHint.textContent = state.touchMode
+          ? `📦 点「收回」把「${def?.name || '家具'}」收进背包（免费重摆）`
+          : `📦 左键/E 收回「${def?.name || '家具'}」到背包（免费重摆）`;
         elActionHint.classList.remove('hidden');
+        updateTouchActionButtons();
         return;
       }
     }
@@ -1182,6 +1250,7 @@ function updateDecorateRaycast() {
     elCrosshair.classList.remove('active');
     elActionHint.textContent = '📦 对准你摆过的任意家具或新增汤池即可收回重摆';
     elActionHint.classList.remove('hidden');
+    updateTouchActionButtons();
     return;
   }
 
@@ -1190,6 +1259,7 @@ function updateDecorateRaycast() {
     if (decorGhost) decorGhost.visible = false;
     elCrosshair.classList.remove('active');
     elActionHint.classList.add('hidden');
+    updateTouchActionButtons();
     return;
   }
 
@@ -1226,7 +1296,9 @@ function updateDecorateRaycast() {
     if (def.secondFloorOnly && !isFloor2) invalidMsg = '❌ 食堂餐桌请沿南侧红木楼梯上二楼摆放哦！';
     else if (def.isTub && isFloor2) invalidMsg = '❌ 汤池太重啦，请摆在一楼大堂或露天露台！';
     elActionHint.textContent = valid
-      ? `✅ 左键/E 摆放「${def.name}」${inBag > 0 ? '（用背包免费）' : `（🪙${def.cost}妖币）`} · R 旋转`
+      ? state.touchMode
+        ? `✅ 点「摆放」放下「${def.name}」${inBag > 0 ? '（用背包免费）' : `（🪙${def.cost}妖币）`}`
+        : `✅ 左键/E 摆放「${def.name}」${inBag > 0 ? '（用背包免费）' : `（🪙${def.cost}妖币）`} · R 旋转`
       : invalidMsg;
     elActionHint.classList.remove('hidden');
   } else {
@@ -1236,6 +1308,7 @@ function updateDecorateRaycast() {
     elActionHint.textContent = '🪑 把准星对准一楼或二楼木地板摆放家具/餐桌';
     elActionHint.classList.remove('hidden');
   }
+  updateTouchActionButtons();
 }
 
 function performDecorateAction() {
@@ -2571,14 +2644,18 @@ function hideInspectCard() {
 
 function describeTarget(hit) {
   if (!hit) return null;
+  const tapAct = state.touchMode ? '点「互动」' : '左键/E';
+  const scrubAct = state.touchMode ? '长按「互动」或左右滑屏' : '左右晃动鼠标（或点击）';
+  const dropAct = state.touchMode ? '点「放下」' : '按 Q 放下';
+
   if (hit.type === 'stairGate') {
-    return '🚧 二楼「百鬼食堂」待解锁 · 左键/E 打开店铺扩建（需 880 妖币 + 25 雅致度）';
+    return `🚧 二楼「百鬼食堂」待解锁 · ${tapAct}打开店铺扩建（需 880 妖币 + 25 雅致度）`;
   }
   if (hit.type === 'dishSink') {
     const maxB = getMaxBowls();
     if (state.dirtySinkBowls > 0) {
       const pct = Math.round(state.sinkWashProgress * 100);
-      return `🧼 左键/E 或左右晃动刷洗脏碗！（待洗 ${state.dirtySinkBowls} 只 · 净碗 ${state.cleanBowls}/${maxB}${pct > 0 ? ` · ${pct}%` : ''}）`;
+      return `🧼 ${scrubAct}刷洗脏碗！（待洗 ${state.dirtySinkBowls} 只 · 净碗 ${state.cleanBowls}/${maxB}${pct > 0 ? ` · ${pct}%` : ''}）`;
     }
     return `✨ 二楼洗碗池 · 当前净碗 ${state.cleanBowls}/${maxB}（暂无脏碗）`;
   }
@@ -2590,14 +2667,14 @@ function describeTarget(hit) {
     if (kind === 'grill') {
       const gr = state.grills[dishId];
       if (gr?.active) {
-        if (gr.phase === 'burnt') return `💨 「${def.name}」烤焦了！左键/E 铲掉黑炭清理烤网`;
+        if (gr.phase === 'burnt') return `💨 「${def.name}」烤焦了！${tapAct}铲掉黑炭清理烤网`;
         if (gr.phase === 'perfect') {
           return DISH_IDS.includes(state.heldItem)
-            ? `✅ 「${def.name}」已烤好！先把手里「${ITEM_LABELS[state.heldItem]}」端给客人（或按 Q 放下）`
-            : `✅ 「${def.name}」烤好啦！左键/E 点 1 下端走「极品」！（绝不会误触重烤）`;
+            ? `✅ 「${def.name}」已烤好！先把手里「${ITEM_LABELS[state.heldItem]}」端给客人（或${dropAct}）`
+            : `✅ 「${def.name}」烤好啦！${tapAct}端走「极品」！（绝不会误触重烤）`;
         }
         if (!gr.flipped && gr.progress >= 0.30) {
-          return `🥢 一面已烤香！左键/E 点 1 下给「${def.name}」翻面刷酱！`;
+          return `🥢 一面已烤香！${tapAct}给「${def.name}」翻面刷酱！`;
         }
         if (gr.flipped) {
           const pct = Math.min(99, Math.round(((gr.progress - 0.38) / 0.24) * 100));
@@ -2607,49 +2684,49 @@ function describeTarget(hit) {
         return `🔥 炭火滋滋烤第一面「${def.name}」(${pct}%) · 熟一面后提示翻面`;
       }
       if (DISH_IDS.includes(state.heldItem)) {
-        return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（或按 Q 放下）`;
+        return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（或${dropAct}）`;
       }
       if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
         return `⚠️ 没有干净碗盘了！先去右边「洗碗池」刷碗再出菜！`;
       }
-      if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
-      return `🔥 左键/E 放上炭火烤「${def.name}」（余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
+      if (stock <= 0) return `📦 「${def.name}」食材缺货！${tapAct}花 ${def.restockCost} 妖币补满（${def.max}份）`;
+      return `🔥 ${tapAct}放上炭火烤「${def.name}」（余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
     }
 
     if (kind === 'pot') {
       const pot = state.pots[dishId];
       if (pot?.active) {
-        return `🍳 锅气正旺！左右晃动鼠标（或左键/E）翻炒「${def.name}」(${pot.stirs}/4 下出锅！)`;
+        return `🍳 锅气正旺！${scrubAct}翻炒「${def.name}」(${pot.stirs}/4 下出锅！)`;
       }
       if (DISH_IDS.includes(state.heldItem)) {
-        return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（按 Q 可放下）`;
+        return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（${dropAct}）`;
       }
       if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
         return `⚠️ 没有干净碗盘了！先去右边「洗碗池」刷碗再煮面！`;
       }
-      if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
-      return `🍲 左键/E 食材下锅煮「${def.name}」（翻炒 4 下出锅 · 余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
+      if (stock <= 0) return `📦 「${def.name}」食材缺货！${tapAct}花 ${def.restockCost} 妖币补满（${def.max}份）`;
+      return `🍲 ${tapAct}食材下锅煮「${def.name}」（翻炒 4 下出锅 · 余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
     }
 
     if (DISH_IDS.includes(state.heldItem)) {
-      return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（按 Q 可放下）`;
+      return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（${dropAct}）`;
     }
     if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
       return `⚠️ 没有干净碗盘了！先去右边「洗碗池」刷碗再出餐！`;
     }
-    if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
+    if (stock <= 0) return `📦 「${def.name}」食材缺货！${tapAct}花 ${def.restockCost} 妖币补满（${def.max}份）`;
     if (kind === 'board') {
       const hits = state.chopping.hits;
-      if (hits >= 3) return `🍣 黄瓜切齐啦！左键/E 第 4 下卷好端走「${def.name}」！`;
+      if (hits >= 3) return `🍣 黄瓜切齐啦！${tapAct}第 4 下卷好端走「${def.name}」！`;
       return hits > 0
         ? `🔪 切黄瓜中 (${hits}/3 刀 · 切完第 4 下直接卷好端走！)`
         : `🔪 ${label}（余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
     }
-    return `🍶 ${label}（金色区松手出极品 · 余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
+    return `🍶 ${label}（按住互动 · 金色区松手出极品 · 余 ${stock}/${def.max}）`;
   }
   if (hit.type === 'table') {
     const tbl = hit.data;
-    if (tbl.dirty) return `🧽 左键/E（或晃动鼠标）收拾擦净「${tbl.name}」脏碗筷`;
+    if (tbl.dirty) return `🧽 ${scrubAct}收拾擦净「${tbl.name}」脏碗筷`;
     if (tbl.occupant && tbl.occupant.state === 'diningWait') {
       const g = tbl.occupant;
       const dishDef = SUPPLY_CATALOG[g.wantedDish];
@@ -2666,48 +2743,48 @@ function describeTarget(hit) {
     const def = SUPPLY_CATALOG[itemId];
     const stock = state.stock[itemId] ?? 0;
     if (def && state.heldItem === itemId) {
-      return `↩️ 左键/E 把「${def.name}」放回货架（不浪费库存）`;
+      return `↩️ ${tapAct}把「${def.name}」放回货架（不浪费库存）`;
     }
     if (def && stock <= 0) {
       return def.restockCost === 0
-        ? `🧺 「${def.name}」用完啦！左键/E 免费重新叠满（${def.max} 条）`
-        : `📦 「${def.name}」缺货！左键/E 花 ${def.restockCost} 妖币进货补满（${def.max} 份）`;
+        ? `🧺 「${def.name}」用完啦！${tapAct}免费重新叠满（${def.max} 条）`
+        : `📦 「${def.name}」缺货！${tapAct}花 ${def.restockCost} 妖币进货补满（${def.max} 份）`;
     }
     const stockTag = def ? ` · 余 ${stock}/${def.max}` : '';
-    if (hit.type === 'brew') return `🎯 ${hit.label}（松手金色区出极品${stockTag}）`;
+    if (hit.type === 'brew') return `🎯 ${hit.label}（${state.touchMode ? '按住「互动」' : '按住'}金色区松手出极品${stockTag}）`;
     return `✋ ${hit.label}${stockTag ? `（${stockTag.slice(3)}）` : ''}`;
   }
   if (hit.type === 'boiler') {
-    if (state.boilerClogged) return `🔧 敲击疏通卡壳锅炉！（剩 ${2 - state.boilerClogHits} 下）`;
-    return `🔥 铲煤升温（当前水温 ${Math.round(state.boilerTemp)}%）`;
+    if (state.boilerClogged) return `🔧 ${tapAct}敲击疏通卡壳锅炉！（剩 ${2 - state.boilerClogHits} 下）`;
+    return `🔥 ${tapAct}铲煤升温（当前水温 ${Math.round(state.boilerTemp)}%）`;
   }
-  if (hit.type === 'puddle') return `🧽 左右晃动鼠标（或点击）擦干水渍`;
+  if (hit.type === 'puddle') return `🧽 ${scrubAct}擦干水渍`;
   if (hit.type === 'tub' || hit.type === 'guest') {
     const tub = hit.type === 'tub' ? hit.data : hit.data.targetTub;
     const guest = hit.type === 'guest' ? hit.data : hit.data.occupant;
     if (guest && guest.def.boss && guest.state === 'soaking') {
       if (!guest.bossElixirApplied) {
-        if (state.heldItem === 'elixir') return `✨ 倒入「${state.heldQuality === 'perfect' ? '极品' : ''}秘制神明汤」软化淤泥！`;
+        if (state.heldItem === 'elixir') return `✨ ${tapAct}倒入「${state.heldQuality === 'perfect' ? '极品' : ''}秘制神明汤」软化淤泥！`;
         return `🟣 先去右边紫金药槽按住调配「秘制神明汤」`;
       }
-      if (!guest.bossPurified) return `🧽 左右晃动鼠标狂刷淤泥河神！（已洗净 ${Math.round(guest.bossScrubProgress * 100)}%）`;
+      if (!guest.bossPurified) return `🧽 ${scrubAct}狂刷淤泥河神！（已洗净 ${Math.round(guest.bossScrubProgress * 100)}%）`;
       return `✨ 金光河神正在豪撒金币雨`;
     }
     if (guest && guest.state === 'checkout') {
       return `🪙 「${guest.def.name}」等待收银结账`;
     }
     if (guest && guest.state === 'toCheckout') return `🪙 ${guest.def.name} 泡完正走向收银台`;
-    if (tub && tub.dirty) return `🧽 左右晃动鼠标（或点击）刷净「${tub.name}」(${Math.round(tub.scrubProgress * 100)}%)`;
+    if (tub && tub.dirty) return `🧽 ${scrubAct}刷净「${tub.name}」(${Math.round(tub.scrubProgress * 100)}%)`;
     if (tub && !tub.isCold && state.heldItem && ['yuzu', 'mugwort', 'sakura', 'elixir'].includes(state.heldItem)) {
-      return `💦 丢入「${state.heldQuality === 'perfect' ? '极品·' : ''}${ITEM_LABELS[state.heldItem]}」→ ${tub.name}`;
+      return `💦 ${tapAct}丢入「${state.heldQuality === 'perfect' ? '极品·' : ''}${ITEM_LABELS[state.heldItem]}」→ ${tub.name}`;
     }
     if (guest && guest.state === 'soaking' && guest.snackRequested && !guest.snackSatisfied && state.heldItem === guest.wantedSnack) {
-      return `🎁 给 ${guest.def.name} 递上「${state.heldQuality === 'perfect' ? '极品·' : ''}${ITEM_LABELS[state.heldItem]}」`;
+      return `🎁 ${tapAct}给 ${guest.def.name} 递上「${state.heldQuality === 'perfect' ? '极品·' : ''}${ITEM_LABELS[state.heldItem]}」`;
     }
     if (guest && guest.state === 'diningWait') {
       const dishDef = SUPPLY_CATALOG[guest.wantedDish];
       if (state.heldItem === guest.wantedDish) {
-        return `🍽️ 给「${guest.def.name}」端上「${state.heldQuality === 'perfect' ? '极品·' : ''}${dishDef.name}」！`;
+        return `🍽️ ${tapAct}给「${guest.def.name}」端上「${state.heldQuality === 'perfect' ? '极品·' : ''}${dishDef.name}」！`;
       }
       return `${dishDef.icon} ${guest.def.name} 正在二楼点「${dishDef.name}」`;
     }
@@ -2719,6 +2796,111 @@ function describeTarget(hit) {
     if (guest) return `🏮 ${guest.def.name}`;
   }
   return null;
+}
+
+let lastTouchBtnStateKey = '';
+function updateTouchActionButtons() {
+  if (!state.touchMode || !elTouchInteractBtn || !elTouchInteractLabel) return;
+  let label = '互动';
+  let ctxClass = '';
+
+  if (state.phase === 'decorate') {
+    elTouchRotateBtn?.classList.remove('hidden');
+    elTouchPickupBtn?.classList.remove('hidden');
+    elTouchPickupBtn?.classList.toggle('active', state.decorPickupMode);
+    if (state.decorPickupMode) {
+      label = decorAimedPlacedUid ? '收回' : '对准家具';
+      ctxClass = decorAimedPlacedUid ? 'ctx-warn' : '';
+    } else if (state.decorTab === 'decor' || state.decorTab === 'tub' || state.decorTab === 'dining') {
+      label = decorGhostValid ? '摆放' : '对准地面';
+      ctxClass = decorGhostValid ? 'ctx-ready' : '';
+    } else {
+      label = '选择';
+    }
+  } else {
+    elTouchRotateBtn?.classList.add('hidden');
+    elTouchPickupBtn?.classList.add('hidden');
+    const t = currentTarget;
+    const checkoutGuest = getAimedCheckoutGuest(t);
+    if (state.brewing.active) {
+      label = '松手起锅';
+      ctxClass = 'ctx-brew';
+    } else if (checkoutGuest) {
+      label = '收钱';
+      ctxClass = 'ctx-ready';
+    } else if (t) {
+      if (t.type === 'brew' || (t.type === 'cook' && t.data?.kind === 'brew')) {
+        label = '按住制作';
+        ctxClass = 'ctx-brew';
+      } else if (t.type === 'cook') {
+        const { dishId, kind } = t.data;
+        if (kind === 'grill') {
+          const gr = state.grills[dishId];
+          if (gr?.active && gr.phase === 'perfect') { label = '端走'; ctxClass = 'ctx-ready'; }
+          else if (gr?.active && !gr.flipped && gr.progress >= 0.30) { label = '翻面'; ctxClass = 'ctx-warn'; }
+          else if (gr?.active && gr.phase === 'burnt') { label = '清理'; ctxClass = 'ctx-warn'; }
+          else if (!gr?.active) { label = '上炉烤'; ctxClass = 'ctx-ready'; }
+          else { label = '火候中'; }
+        } else if (kind === 'pot') {
+          const pot = state.pots[dishId];
+          if (pot?.active) { label = '长按翻炒'; ctxClass = 'ctx-warn'; }
+          else { label = '下锅煮'; ctxClass = 'ctx-ready'; }
+        } else if (kind === 'board') {
+          label = state.chopping.hits >= 3 ? '卷好端走' : '切寿司';
+          ctxClass = state.chopping.hits >= 3 ? 'ctx-ready' : 'ctx-warn';
+        }
+      } else if (t.type === 'dishSink' && state.dirtySinkBowls > 0) {
+        label = '长按洗碗';
+        ctxClass = 'ctx-warn';
+      } else if (t.type === 'boiler') {
+        label = state.boilerClogged ? '敲击疏通' : '铲煤';
+        ctxClass = 'ctx-warn';
+      } else if (t.type === 'puddle') {
+        label = '擦水渍';
+        ctxClass = 'ctx-warn';
+      } else if (t.type === 'table') {
+        if (t.data?.dirty) { label = '收碗擦桌'; ctxClass = 'ctx-warn'; }
+        else if (t.data?.occupant?.state === 'diningWait' && state.heldItem === t.data.occupant.wantedDish) {
+          label = '上菜';
+          ctxClass = 'ctx-ready';
+        }
+      } else if (t.type === 'pickup') {
+        const stock = state.stock[t.data.itemId] ?? 0;
+        label = state.heldItem === t.data.itemId ? '放回' : stock <= 0 ? '补货' : '拿取';
+        ctxClass = stock <= 0 ? 'ctx-warn' : 'ctx-ready';
+      } else if (t.type === 'tub' || t.type === 'guest') {
+        const tub = t.type === 'tub' ? t.data : t.data.targetTub;
+        const guest = t.type === 'guest' ? t.data : t.data.occupant;
+        if (guest?.def.boss && guest.state === 'soaking') {
+          if (!guest.bossElixirApplied && state.heldItem === 'elixir') { label = '倒神汤'; ctxClass = 'ctx-brew'; }
+          else if (guest.bossElixirApplied && !guest.bossPurified) { label = '长按狂刷'; ctxClass = 'ctx-warn'; }
+        } else if (tub?.dirty) {
+          label = '长按刷池';
+          ctxClass = 'ctx-warn';
+        } else if (guest?.state === 'diningWait' && state.heldItem === guest.wantedDish) {
+          label = '上菜';
+          ctxClass = 'ctx-ready';
+        } else if (guest?.state === 'soaking' && guest.snackRequested && !guest.snackSatisfied && state.heldItem === guest.wantedSnack) {
+          label = '递小食';
+          ctxClass = 'ctx-ready';
+        } else if (tub && !tub.isCold && state.heldItem && ['yuzu', 'mugwort', 'sakura', 'elixir'].includes(state.heldItem)) {
+          label = '投药浴';
+          ctxClass = 'ctx-ready';
+        }
+      } else if (t.type === 'stairGate') {
+        label = '看扩建';
+        ctxClass = 'ctx-warn';
+      }
+    }
+  }
+
+  const key = `${label}|${ctxClass}`;
+  if (key !== lastTouchBtnStateKey) {
+    lastTouchBtnStateKey = key;
+    elTouchInteractLabel.textContent = label;
+    elTouchInteractBtn.classList.remove('ctx-ready', 'ctx-warn', 'ctx-brew');
+    if (ctxClass) elTouchInteractBtn.classList.add(ctxClass);
+  }
 }
 
 let lastActionHintText = '';
@@ -2746,6 +2928,7 @@ function updateRaycast() {
       elInspectGuestName.textContent = `${checkoutGuest.def.name} 递来妖币`;
       elInspectCoinVisual.innerHTML = buildCoinInspectSvg(checkoutGuest.fakeCoinActive, checkoutGuest.fakeCoinVariant);
     }
+    updateTouchActionButtons();
     return;
   }
 
@@ -2762,6 +2945,7 @@ function updateRaycast() {
       elActionHint.classList.add('hidden');
     }
   }
+  updateTouchActionButtons();
 }
 
 function beginBrewing(itemId) {
@@ -3284,9 +3468,27 @@ let cursorOverHud = false;
 let scrubWiggleAccum = 0;
 let lastWiggleSign = 0;
 let pointerLockUnavailable = typeof canvas.requestPointerLock !== 'function';
-const touchJoy = { active: false, id: null, dx: 0, dy: 0 };
+const touchJoy = { active: false, id: null, dx: 0, dy: 0, originX: 0, originY: 0 };
 let touchLookId = null;
-let touchSprinting = false;
+let touchLookStartX = 0;
+let touchLookStartY = 0;
+let touchLookStartTime = 0;
+let touchLookMoved = false;
+let touchSprintLocked = false;
+let touchAutoSprinting = false;
+let interactPointerId = null;
+let touchHoldScrubActive = false;
+let touchHoldScrubTimer = 0;
+let lastTouchAt = 0;
+
+function hapticTap(ms = 12) {
+  if (!state.touchMode || typeof navigator.vibrate !== 'function') return;
+  try {
+    navigator.vibrate(ms);
+  } catch {
+    // Ignore browsers without vibration permission
+  }
+}
 
 function isPointerLocked() {
   return document.pointerLockElement === canvas;
@@ -3418,10 +3620,12 @@ window.addEventListener('keyup', (e) => {
 
 canvas.addEventListener('mousedown', (e) => {
   if (state.phase !== 'playing' && state.phase !== 'decorate') return;
+  // Ignore synthetic mouse events fired right after touch input on mobile/tablet!
+  if (state.touchMode || performance.now() - lastTouchAt < 650) return;
   sound.ensureContext();
   elVolumePopover.classList.add('hidden');
 
-  if (state.phase === 'playing' && !state.touchMode && !isPointerLocked() && !pointerLockUnavailable) {
+  if (state.phase === 'playing' && !isPointerLocked() && !pointerLockUnavailable) {
     // Re-hide system cursor and re-engage pure crosshair control on first click back into the 3D view
     requestGamePointerLock();
     return;
@@ -3514,101 +3718,310 @@ window.addEventListener('mousemove', (e) => {
 window.addEventListener('mouseleave', () => { hoverLookReady = false; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// Touch Virtual Joystick & Swipe Look
+// --- Floating Dynamic Virtual Joystick & Multi-Touch Camera Look (Phones & Tablets) ---
+const joyPad = document.getElementById('joy-pad');
 const joyZone = document.getElementById('joy-zone');
 const joyKnob = document.getElementById('joy-knob');
-joyZone.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  const t = e.changedTouches[0];
-  touchJoy.active = true;
-  touchJoy.id = t.identifier;
-  updateJoystick(t);
-});
-joyZone.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  for (const t of e.changedTouches) if (t.identifier === touchJoy.id) updateJoystick(t);
-});
-const resetJoy = (e) => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === touchJoy.id) {
-      touchJoy.active = false;
-      touchJoy.id = null;
-      touchJoy.dx = 0;
-      touchJoy.dy = 0;
-      joyKnob.style.transform = 'translate(0, 0)';
-    }
-  }
-};
-joyZone.addEventListener('touchend', resetJoy);
-joyZone.addEventListener('touchcancel', resetJoy);
 
-function updateJoystick(touch) {
-  const rect = joyZone.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  const maxR = rect.width * 0.36;
-  let dx = touch.clientX - cx;
-  let dy = touch.clientY - cy;
+function updateJoystickFromTouch(touch) {
+  const maxR = Math.max(36, joyZone.offsetWidth * 0.38);
+  let dx = touch.clientX - touchJoy.originX;
+  let dy = touch.clientY - touchJoy.originY;
   const dist = Math.hypot(dx, dy);
-  if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-  touchJoy.dx = dx / maxR;
-  touchJoy.dy = dy / maxR;
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  const norm = dist / maxR;
+  if (norm < 0.12) {
+    touchJoy.dx = 0;
+    touchJoy.dy = 0;
+  } else {
+    touchJoy.dx = dx / maxR;
+    touchJoy.dy = dy / maxR;
+  }
+  touchAutoSprinting = Boolean(state.touchAutoSprint && norm >= 0.88);
+  joyPad.classList.toggle('auto-sprint', touchAutoSprinting);
   joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
 }
 
-canvas.addEventListener('touchstart', (e) => {
-  if (state.phase !== 'playing' && state.phase !== 'decorate') return;
+function resetJoystickVisual() {
+  touchJoy.active = false;
+  touchJoy.id = null;
+  touchJoy.dx = 0;
+  touchJoy.dy = 0;
+  touchAutoSprinting = false;
+  joyPad.classList.remove('active', 'auto-sprint');
+  joyZone.style.left = '';
+  joyZone.style.bottom = '';
+  joyKnob.style.transform = 'translate(0, 0)';
+}
+
+joyPad.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  lastTouchAt = performance.now();
   sound.ensureContext();
+  if (touchJoy.active) return;
+  const t = e.changedTouches[0];
+  const padRect = joyPad.getBoundingClientRect();
+  const half = (joyZone.offsetWidth || 104) * 0.5;
+  const clampedX = Math.max(half + 6, Math.min(padRect.width - half - 6, t.clientX - padRect.left));
+  const clampedBottom = Math.max(half + 6, Math.min(padRect.height - half - 6, padRect.bottom - t.clientY));
+  joyZone.style.left = `${clampedX - half}px`;
+  joyZone.style.bottom = `${clampedBottom - half}px`;
+
+  touchJoy.active = true;
+  touchJoy.id = t.identifier;
+  touchJoy.originX = padRect.left + clampedX;
+  touchJoy.originY = padRect.bottom - clampedBottom;
+  joyPad.classList.add('active');
+  updateJoystickFromTouch(t);
+}, { passive: false });
+
+joyPad.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === touchJoy.id) updateJoystickFromTouch(t);
+  }
+}, { passive: false });
+
+const handleJoyEnd = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === touchJoy.id) resetJoystickVisual();
+  }
+};
+joyPad.addEventListener('touchend', handleJoyEnd, { passive: true });
+joyPad.addEventListener('touchcancel', handleJoyEnd, { passive: true });
+
+// Smooth Right-Half Touch Swipe Look + Clean Short-Tap Interact + Wiggle Scrub
+canvas.addEventListener('touchstart', (e) => {
+  lastTouchAt = performance.now();
+  sound.ensureContext();
+  if (state.phase !== 'playing' && state.phase !== 'decorate') return;
+  e.preventDefault();
+  elVolumePopover.classList.add('hidden');
   for (const t of e.changedTouches) {
     if (touchLookId === null && t.identifier !== touchJoy.id) {
       touchLookId = t.identifier;
       lastLookX = t.clientX;
       lastLookY = t.clientY;
+      touchLookStartX = t.clientX;
+      touchLookStartY = t.clientY;
+      touchLookStartTime = performance.now();
+      touchLookMoved = false;
     }
   }
-});
+}, { passive: false });
+
 canvas.addEventListener('touchmove', (e) => {
   if (state.phase !== 'playing' && state.phase !== 'decorate') return;
+  e.preventDefault();
+  const sens = state.touchSensitivity || 1.0;
   for (const t of e.changedTouches) {
     if (t.identifier === touchLookId) {
       const dx = t.clientX - lastLookX;
       const dy = t.clientY - lastLookY;
       lastLookX = t.clientX;
       lastLookY = t.clientY;
-      if (isAimingScrubbable() && Math.abs(dx) >= 5) {
-        scrubWiggleAccum += Math.abs(dx);
-        if (scrubWiggleAccum >= 40) { scrubWiggleAccum = 0; applyScrubStroke(0.24); }
+      if (Math.hypot(t.clientX - touchLookStartX, t.clientY - touchLookStartY) > 10) {
+        touchLookMoved = true;
       }
-      player.yaw -= dx * 0.0052;
-      player.pitch = Math.max(-0.98, Math.min(0.82, player.pitch - dy * 0.0046));
+      if (isAimingScrubbable() && Math.abs(dx) >= 4) {
+        scrubWiggleAccum += Math.abs(dx);
+        if (scrubWiggleAccum >= 36) {
+          scrubWiggleAccum = 0;
+          applyScrubStroke(0.26);
+          hapticTap(8);
+        }
+      }
+      player.yaw -= dx * 0.0048 * sens;
+      player.pitch = Math.max(-0.98, Math.min(0.82, player.pitch - dy * 0.0042 * sens));
     }
   }
-});
-canvas.addEventListener('touchend', (e) => {
-  for (const t of e.changedTouches) if (t.identifier === touchLookId) touchLookId = null;
+}, { passive: false });
+
+const handleCanvasTouchEnd = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === touchLookId) {
+      const quickTap = !touchLookMoved && (performance.now() - touchLookStartTime < 220);
+      touchLookId = null;
+      if (quickTap && state.touchMode) {
+        if (state.phase === 'decorate') {
+          performDecorateAction();
+          hapticTap(10);
+        } else if (state.phase === 'playing' && currentTarget && currentTarget.type !== 'brew' && !(currentTarget.type === 'cook' && currentTarget.data?.kind === 'brew')) {
+          performInteractStart();
+          hapticTap(10);
+        }
+      }
+    }
+  }
+};
+canvas.addEventListener('touchend', handleCanvasTouchEnd, { passive: true });
+canvas.addEventListener('touchcancel', () => { touchLookId = null; }, { passive: true });
+
+// Multi-Touch Isolated Right-Thumb Action Buttons (Lifting Left Joystick NEVER breaks Hold-to-Brew!)
+elTouchInteractBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  sound.ensureContext();
+  interactPointerId = e.pointerId;
+  elTouchInteractBtn.classList.add('pressed');
+  try { elTouchInteractBtn.setPointerCapture(e.pointerId); } catch {}
+  hapticTap(12);
+  performInteractStart();
+  if (state.phase === 'playing' && isAimingScrubbable()) {
+    touchHoldScrubActive = true;
+    touchHoldScrubTimer = 0.24;
+  }
 });
 
-document.getElementById('touch-interact').addEventListener('pointerdown', (e) => { e.preventDefault(); performInteractStart(); });
-document.getElementById('touch-interact').addEventListener('pointerup', (e) => { e.preventDefault(); if (state.brewing.active) finishBrewing(); });
-elTouchExposeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); tryExposeCheckoutGuest(); });
-document.getElementById('touch-drop').addEventListener('pointerdown', (e) => { e.preventDefault(); dropHeldItemSafely(); });
-document.getElementById('touch-sprint').addEventListener('pointerdown', (e) => { e.preventDefault(); touchSprinting = true; });
-window.addEventListener('pointerup', () => { touchSprinting = false; if (state.brewing.active) finishBrewing(); });
+const releaseTouchInteract = (e) => {
+  if (interactPointerId !== null && e.pointerId !== interactPointerId) return;
+  interactPointerId = null;
+  touchHoldScrubActive = false;
+  elTouchInteractBtn.classList.remove('pressed');
+  if (state.brewing.active) {
+    finishBrewing();
+    hapticTap(14);
+  }
+};
+elTouchInteractBtn.addEventListener('pointerup', releaseTouchInteract);
+elTouchInteractBtn.addEventListener('pointercancel', releaseTouchInteract);
+
+elTouchExposeBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  hapticTap(18);
+  tryExposeCheckoutGuest();
+});
+
+elTouchDropBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  hapticTap(10);
+  dropHeldItemSafely();
+});
+
+elTouchSprintBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  touchSprintLocked = !touchSprintLocked;
+  elTouchSprintBtn.classList.toggle('active', touchSprintLocked);
+  elTouchSprintBtn.textContent = touchSprintLocked ? '冲刺中' : '冲刺';
+  hapticTap(10);
+});
+
+elTouchRotateBtn?.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  state.decorRotY += Math.PI / 2;
+  sound.pickup();
+  hapticTap(10);
+});
+
+elTouchPickupBtn?.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  state.decorPickupMode = !state.decorPickupMode;
+  renderDecorDock();
+  updateTouchActionButtons();
+  sound.pickup();
+  hapticTap(10);
+});
+
+// Direct tap on Coin Inspection Card Buttons (super comfortable on Phones & Tablets!)
+elInspectAcceptBtn?.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  const guest = getAimedCheckoutGuest(currentTarget);
+  if (!guest) return;
+  sound.ensureContext();
+  fpHand.triggerSwing(false);
+  completeGuestCheckout(guest, 'accept');
+  hideInspectCard();
+  hapticTap(12);
+});
+
+elInspectExposeBtn?.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchAt = performance.now();
+  hapticTap(20);
+  tryExposeCheckoutGuest();
+});
+
+// Auto-unlock audio & auto-enable touch controls on first real screen touch (unless manually turned off)
+document.addEventListener('touchstart', () => {
+  lastTouchAt = performance.now();
+  sound.ensureContext();
+  if (!state.touchMode && savedTouchPref !== 'off') {
+    state.touchMode = true;
+    exitGamePointerLock();
+    syncTouchModeUI();
+    syncPointerLockUI();
+  }
+}, { capture: true, passive: true });
+
+function syncOrientationGuard() {
+  if (!elRotateOverlay) return;
+  const { w, h } = getViewportSize();
+  const isPortrait = h > w + 24;
+  const shouldGuard = isPortrait && (isTouchPrimaryDevice() || state.touchMode || w <= 640);
+  elRotateOverlay.classList.toggle('hidden', !shouldGuard);
+}
 
 function syncTouchModeUI() {
+  document.body.classList.toggle('touch-mode', state.touchMode);
+  document.body.classList.toggle('decorating', state.phase === 'decorate');
   if (elTouchToggleBtn) {
     elTouchToggleBtn.classList.toggle('active', state.touchMode);
   }
   if (elTouchToggleLabel) {
     elTouchToggleLabel.textContent = state.touchMode ? '开' : '关';
   }
+  if (elAutoSprintBtn) {
+    elAutoSprintBtn.classList.toggle('active', state.touchAutoSprint);
+  }
+  if (elAutoSprintLabel) {
+    elAutoSprintLabel.textContent = state.touchAutoSprint ? '开' : '关';
+  }
+  if (elTouchSensSlider) {
+    elTouchSensSlider.value = String(Math.round((state.touchSensitivity || 1.0) * 100));
+  }
+  if (elTouchSensVal) {
+    elTouchSensVal.textContent = `${(state.touchSensitivity || 1.0).toFixed(1)}x`;
+  }
+  if (elInspectAcceptBtn && elInspectExposeBtn) {
+    elInspectAcceptBtn.textContent = state.touchMode ? '✅ 收钱结账' : '左键 / E 收钱结账';
+    elInspectExposeBtn.textContent = state.touchMode ? '🚨 拍案拆穿假钱' : '右键 / R 拍案拆穿假钱';
+  }
+  if (elStartControlHint) {
+    elStartControlHint.textContent = state.touchMode
+      ? '左手摇杆走动 · 右手滑屏转视角 · 右下角大按钮互动（横屏体验最佳）'
+      : '电脑挪动鼠标即可转视角，手机 / 平板横屏自动开启触屏操控';
+  }
+  if (elTouchDropBtn) {
+    elTouchDropBtn.classList.toggle('empty', !state.heldItem);
+  }
   if ((state.phase === 'playing' || state.phase === 'decorate') && state.touchMode) {
     elTouchControls.classList.remove('hidden');
     elPcTips.classList.add('hidden');
+    updateTouchActionButtons();
   } else {
     elTouchControls.classList.add('hidden');
+    resetJoystickVisual();
+    touchHoldScrubActive = false;
     if (state.phase === 'playing') elPcTips.classList.remove('hidden');
   }
+  syncOrientationGuard();
 }
 
 // --- Movement, Multi-Floor Collision & One-Click Unstuck Rescue ---
@@ -3706,7 +4119,7 @@ function updatePlayer(dt) {
 
   const mag = Math.hypot(fwd, right);
   const moving = mag > 0.08;
-  const wantsSprint = (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchSprinting) && moving;
+  const wantsSprint = (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchSprintLocked || touchAutoSprinting) && moving;
   const sprinting = wantsSprint && state.stamina > 6;
 
   const hasShoes = state.owned.has('shoes');
@@ -3785,6 +4198,7 @@ function openPolicyModal() {
     });
     elPolicyGrid.appendChild(btn);
   }
+  syncTouchModeUI();
   elPolicyModal.classList.remove('hidden');
 }
 
@@ -4014,6 +4428,7 @@ function openHireModal() {
   hideInspectCard();
   exitGamePointerLock();
   elVolumePopover.classList.add('hidden');
+  syncTouchModeUI();
   renderHireList();
   elHireModal.classList.remove('hidden');
 }
@@ -4080,6 +4495,7 @@ function openCodexModal() {
   hideInspectCard();
   exitGamePointerLock();
   elVolumePopover.classList.add('hidden');
+  syncTouchModeUI();
   renderCodex();
   elCodexModal.classList.remove('hidden');
 }
@@ -4261,6 +4677,17 @@ function toggleQualityMode() {
 
 function resizeViewport() {
   applyRenderViewport();
+  syncOrientationGuard();
+}
+
+async function lockLandscapeOrientation() {
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      await screen.orientation.lock('landscape');
+    }
+  } catch {
+    // Some browsers require fullscreen first or ignore JS lock (native WebView/APK honors manifest/AndroidManifest)
+  }
 }
 
 async function toggleFullscreen() {
@@ -4272,16 +4699,22 @@ async function toggleFullscreen() {
       } else if (target.webkitRequestFullscreen) {
         target.webkitRequestFullscreen();
       }
+      await lockLandscapeOrientation();
     } else if (document.exitFullscreen) {
       await document.exitFullscreen();
     } else if (document.webkitExitFullscreen) {
       document.webkitExitFullscreen();
     }
   } catch {
-    showBanner('⚠️ 当前浏览器窗口限制了全屏，可按键盘 F11 切换全屏', 2.6);
+    showBanner(
+      state.touchMode
+        ? '📱 当前浏览器限制自动全屏，直接横向旋转手机即可满屏游玩！'
+        : '⚠️ 当前浏览器窗口限制了全屏，可按键盘 F11 切换全屏',
+      2.6
+    );
   }
   syncFullscreenButtons();
-  setTimeout(resizeViewport, 60);
+  setTimeout(resizeViewport, 80);
 }
 
 // --- Night Summary ---
@@ -4588,10 +5021,33 @@ document.getElementById('btn-decor-exit').addEventListener('click', exitDecorate
 
 document.getElementById('btn-touch-toggle').addEventListener('click', () => {
   state.touchMode = !state.touchMode;
+  savedTouchPref = state.touchMode ? 'on' : 'off';
+  try { localStorage.setItem(TOUCH_MODE_STORAGE_KEY, savedTouchPref); } catch {}
   if (state.touchMode) exitGamePointerLock();
+  setHeldItem(state.heldItem, state.heldQuality);
   syncTouchModeUI();
   syncPointerLockUI();
-  showBanner(state.touchMode ? '📱 已开启手机触屏键位预览' : '🖥️ 已切回电脑键鼠模式', 1.8);
+  showBanner(state.touchMode ? '📱 已开启手机 / 平板触屏操控' : '🖥️ 已切回电脑键鼠模式', 1.8);
+});
+
+elAutoSprintBtn?.addEventListener('click', () => {
+  state.touchAutoSprint = !state.touchAutoSprint;
+  try { localStorage.setItem(TOUCH_AUTOSPRINT_KEY, state.touchAutoSprint ? '1' : '0'); } catch {}
+  syncTouchModeUI();
+  showBanner(state.touchAutoSprint ? '🏃 已开启摇杆外推自动冲刺' : '🚶 已关闭摇杆外推冲刺（仅点冲刺键触发）', 2.0);
+});
+
+elTouchSensSlider?.addEventListener('input', () => {
+  state.touchSensitivity = Math.max(0.5, Math.min(2.0, Number(elTouchSensSlider.value) / 100));
+  if (elTouchSensVal) elTouchSensVal.textContent = `${state.touchSensitivity.toFixed(1)}x`;
+  try { localStorage.setItem(TOUCH_SENS_STORAGE_KEY, String(state.touchSensitivity)); } catch {}
+});
+
+elLockLandscapeBtn?.addEventListener('click', async () => {
+  sound.ensureContext();
+  await toggleFullscreen();
+  await lockLandscapeOrientation();
+  setTimeout(resizeViewport, 120);
 });
 
 const btnMute = document.getElementById('btn-mute');
@@ -4645,8 +5101,18 @@ for (const el of volInputs.sfx) {
 
 syncMuteButtons();
 syncFullscreenButtons();
+syncTouchModeUI();
 
 window.addEventListener('resize', resizeViewport);
+window.addEventListener('orientationchange', () => setTimeout(resizeViewport, 120));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', resizeViewport);
+}
+window.addEventListener('pageshow', () => {
+  lastTime = performance.now();
+  sound.resumeFromBackground();
+  resizeViewport();
+});
 
 loadProgress();
 syncAllStationStockVisuals();
@@ -4706,6 +5172,19 @@ function animate(now) {
   } else if (state.phase === 'playing') {
     updatePlayer(dt);
     updateRaycast();
+
+    if (touchHoldScrubActive) {
+      if (isAimingScrubbable()) {
+        touchHoldScrubTimer -= dt;
+        if (touchHoldScrubTimer <= 0) {
+          touchHoldScrubTimer = 0.24;
+          applyScrubStroke(0.28);
+          hapticTap(8);
+        }
+      } else {
+        touchHoldScrubActive = false;
+      }
+    }
 
     if (state.brewing.active) {
       state.brewing.value += dt * 0.85 * state.brewing.dir;

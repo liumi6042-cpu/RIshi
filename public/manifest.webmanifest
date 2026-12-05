@@ -1,0 +1,10 @@
+{
+  "name": "百鬼汤屋 · 第一视角自由装修经营",
+  "short_name": "百鬼汤屋",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0c1433",
+  "theme_color": "#24110a",
+  "lang": "zh-CN"
+}

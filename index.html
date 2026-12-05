@@ -2,7 +2,16 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#24110a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="screen-orientation" content="landscape" />
+    <meta name="x5-orientation" content="landscape" />
+    <meta name="x5-fullscreen" content="true" />
+    <meta name="full-screen" content="yes" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>百鬼汤屋 · 第一视角自由装修经营</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
@@ -166,8 +175,8 @@
         </div>
         <div id="inspect-coin-visual" class="inspect-coin-visual"></div>
         <div class="inspect-controls">
-          <span class="act-accept">左键 / E 收钱结账</span>
-          <span class="act-expose">右键 / R 拍案拆穿假钱</span>
+          <button type="button" id="btn-inspect-accept" class="act-accept">左键 / E 收钱结账</button>
+          <button type="button" id="btn-inspect-expose" class="act-expose">右键 / R 拍案拆穿假钱</button>
         </div>
       </div>
       <div id="action-hint" class="hidden"></div>
@@ -226,18 +235,25 @@
       </div>
     </section>
 
-    <!-- Mobile Touch Controls -->
+    <!-- Mobile & Tablet Landscape Touch Controls -->
     <div id="touch-controls" class="hidden">
-      <div id="joy-zone">
-        <div id="joy-base">
-          <div id="joy-knob"></div>
+      <div id="joy-pad" aria-label="左手移动摇杆区">
+        <div id="joy-zone">
+          <div id="joy-base">
+            <div class="joy-ring-sprint" aria-hidden="true"></div>
+            <div id="joy-knob"></div>
+          </div>
         </div>
       </div>
       <div id="touch-actions">
-        <button id="touch-expose" class="touch-btn expose hidden">拆穿</button>
-        <button id="touch-drop" class="touch-btn small">放下</button>
-        <button id="touch-sprint" class="touch-btn sprint">冲刺</button>
-        <button id="touch-interact" class="touch-btn primary">互动</button>
+        <button type="button" id="touch-expose" class="touch-btn expose hidden">拆穿假钱</button>
+        <button type="button" id="touch-pickup" class="touch-btn decor-sub hidden">收回</button>
+        <button type="button" id="touch-rotate" class="touch-btn decor-sub hidden">旋转</button>
+        <button type="button" id="touch-drop" class="touch-btn small">放下</button>
+        <button type="button" id="touch-sprint" class="touch-btn sprint">冲刺</button>
+        <button type="button" id="touch-interact" class="touch-btn primary">
+          <span id="touch-interact-label">互动</span>
+        </button>
       </div>
     </div>
 
@@ -265,7 +281,7 @@
           <button id="btn-start-sound" class="hud-btn">汤屋设置与音效台</button>
         </div>
         <button id="btn-reset-save" class="text-link-btn hidden">重置本地存档，从毛坯第 1 晚重新开始</button>
-        <p class="hint-small">电脑挪动鼠标即可转视角，手机键位可在右上角齿轮「设置」里随时开启</p>
+        <p class="hint-small" id="start-control-hint">电脑挪动鼠标即可转视角，手机/平板横屏自动开启触屏操控</p>
       </div>
     </div>
 
@@ -411,13 +427,27 @@
               <button id="btn-quality" class="ops-toggle-btn" title="切换流畅高帧 / 辉光特效画质">流畅高帧</button>
             </div>
             <div class="ops-item">
-              <span class="ops-label">手机触屏键位</span>
-              <button id="btn-touch-toggle" class="ops-switch-btn" title="切换手机触屏按键预览">
+              <span class="ops-label">触屏键位</span>
+              <button id="btn-touch-toggle" class="ops-switch-btn" title="切换手机/平板触屏按键">
                 <span class="switch-state" id="touch-toggle-label">关</span>
                 <span class="switch-track"><span class="switch-thumb"></span></span>
               </button>
             </div>
-            <button id="btn-unstuck" class="ops-danger-btn" title="卡住模型时一键传送回空旷大厅 (快捷键 U)">脱离卡死 (U)</button>
+            <div class="ops-item">
+              <span class="ops-label">摇杆外推冲刺</span>
+              <button id="btn-autosprint-toggle" class="ops-switch-btn active" title="左手摇杆推到底自动冲刺">
+                <span class="switch-state" id="autosprint-toggle-label">开</span>
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </button>
+            </div>
+            <button id="btn-unstuck" class="ops-danger-btn" title="卡住模型时一键传送回空旷大厅 (快捷键 U)">脱离卡死</button>
+          </div>
+          <div class="modal-volume-strip touch-sens-strip">
+            <div class="vol-row">
+              <label for="touch-sens-slider">滑屏灵敏度</label>
+              <input id="touch-sens-slider" type="range" min="50" max="200" step="10" value="100" />
+              <span id="touch-sens-val">1.0x</span>
+            </div>
           </div>
         </div>
 
@@ -471,6 +501,21 @@
             <span>进入下一晚</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Portrait-to-Landscape Orientation Guard for Mobile & Tablet -->
+    <div id="rotate-overlay" class="rotate-overlay hidden" role="dialog" aria-modal="true" aria-label="请横屏游玩">
+      <div class="wood-card rotate-card gold-corners">
+        <div class="rotate-phone-anim" aria-hidden="true">
+          <div class="rotate-phone-body">
+            <span class="rotate-phone-notch"></span>
+            <span class="rotate-phone-screen">♨️</span>
+          </div>
+        </div>
+        <h2>请将手机 / 平板横过来游玩</h2>
+        <p class="rotate-desc">《百鬼汤屋》为横屏第一视角 3D 经营游戏，旋转横屏即可享受宽阔汤屋视野与顺手双拇指操控！</p>
+        <button type="button" id="btn-lock-landscape" class="big-btn gold-cta compact-btn">一键全屏并锁定横屏</button>
       </div>
     </div>
 

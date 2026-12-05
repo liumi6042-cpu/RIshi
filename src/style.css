@@ -21,6 +21,10 @@
   --jade-bright: #5ce88f;
   --jade-dark: #1d6b3c;
   --cord-red: #b52418;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 * {
@@ -28,6 +32,7 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -36,7 +41,10 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
   background: #0c1433;
   font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
   color: var(--text-ivory);
@@ -138,9 +146,9 @@ body {
 #top-hud {
   position: fixed;
   top: 0;
-  left: 14px;
-  right: 14px;
-  padding-top: 10px;
+  left: calc(14px + var(--safe-left));
+  right: calc(14px + var(--safe-right));
+  padding-top: calc(10px + var(--safe-top));
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -799,6 +807,7 @@ body {
   align-items: center;
   gap: 8px;
   min-width: 256px;
+  pointer-events: auto;
 }
 
 .inspect-header {
@@ -854,20 +863,34 @@ body {
   font-weight: 800;
 }
 
+.inspect-controls .act-accept,
+.inspect-controls .act-expose {
+  padding: 6px 11px;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
 .inspect-controls .act-accept {
-  padding: 5px 10px;
-  border-radius: 4px;
-  background: rgba(34, 122, 66, 0.38);
+  background: rgba(34, 122, 66, 0.48);
   border: 1.5px solid #6be89c;
   color: #d4ffe2;
 }
 
 .inspect-controls .act-expose {
-  padding: 5px 10px;
-  border-radius: 4px;
-  background: rgba(188, 42, 24, 0.42);
+  background: rgba(188, 42, 24, 0.54);
   border: 1.5px solid #ff8c6e;
   color: #ffd7cc;
+}
+
+.inspect-controls .act-accept:active,
+.inspect-controls .act-expose:active {
+  transform: scale(0.95);
+  filter: brightness(1.18);
 }
 
 /* ============================================================================
@@ -1309,8 +1332,10 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 36px;
+  padding: calc(16px + var(--safe-top)) calc(28px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(28px + var(--safe-left));
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   z-index: 40;
 }
 
@@ -2955,99 +2980,1117 @@ body {
 }
 
 /* ============================================================================
-   MOBILE TOUCH CONTROLS (Restyled in Matching Wood & Lacquer Palette)
+   MOBILE & TABLET LANDSCAPE TOUCH CONTROLS (Floating Joystick + Ergonomic Arc)
    ============================================================================ */
+.touch-sens-strip {
+  margin-top: 8px;
+}
+
 #touch-controls {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 22;
+  z-index: 24;
+}
+
+/* Generous invisible lower-left thumb zone so left thumb NEVER misses the joystick! */
+#joy-pad {
+  position: absolute;
+  left: var(--safe-left);
+  bottom: var(--safe-bottom);
+  width: min(36vw, 280px);
+  height: min(56dvh, 240px);
+  pointer-events: auto;
+  touch-action: none;
 }
 
 #joy-zone {
   position: absolute;
-  left: 24px;
-  bottom: 134px;
-  width: 124px;
-  height: 124px;
-  pointer-events: auto;
-  touch-action: none;
+  left: 22px;
+  bottom: 20px;
+  width: 128px;
+  height: 128px;
+  pointer-events: none;
+  transition: left 0.14s ease-out, bottom 0.14s ease-out;
+}
+
+#joy-pad.active #joy-zone {
+  transition: none;
 }
 
 #joy-base {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: rgba(34, 16, 10, 0.58);
-  border: 2.5px solid rgba(230, 168, 50, 0.7);
-  box-shadow: 0 0 0 2px rgba(20, 8, 4, 0.65);
+  background: radial-gradient(circle, rgba(38, 18, 10, 0.45) 0%, rgba(28, 12, 7, 0.72) 100%);
+  border: 2.5px solid rgba(230, 168, 50, 0.72);
+  box-shadow: 0 0 0 2px rgba(20, 8, 4, 0.65), inset 0 0 18px rgba(255, 188, 72, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
 }
 
-#joy-knob {
-  width: 50px;
-  height: 50px;
+.joy-ring-sprint {
+  position: absolute;
+  inset: -5px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffe699, #c9681e);
-  border: 2.5px solid #fff3d1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  border: 2.5px dashed rgba(108, 242, 164, 0);
+  pointer-events: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#joy-pad.auto-sprint .joy-ring-sprint {
+  border-color: rgba(108, 242, 164, 0.92);
+  box-shadow: 0 0 16px rgba(92, 232, 143, 0.55);
+}
+
+#joy-knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff0b3 0%, #e89c34 55%, #a84e14 100%);
+  border: 2.5px solid #fff5d6;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
   transform: translate(0, 0);
 }
 
+/* Ergonomic Right-Thumb Action Arc */
 #touch-actions {
   position: absolute;
-  right: 22px;
-  bottom: 28px;
-  display: flex;
-  align-items: flex-end;
-  gap: 11px;
-  pointer-events: auto;
+  right: calc(18px + var(--safe-right));
+  bottom: calc(16px + var(--safe-bottom));
+  width: 196px;
+  height: 176px;
+  pointer-events: none;
 }
 
 .touch-btn {
+  position: absolute;
   border-radius: 50%;
   border: 2.5px solid var(--gold-bright);
   color: #fff8ea;
+  font-family: inherit;
   font-weight: 900;
+  line-height: 1.1;
+  padding: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   background: linear-gradient(180deg, #542815, #2e1309);
-  box-shadow: 0 0 0 2px var(--ink-dark), 0 6px 16px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 2px var(--ink-dark), 0 6px 16px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 232, 170, 0.35);
+  pointer-events: auto;
   touch-action: none;
+  cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.touch-btn.pressed,
+.touch-btn:active {
+  transform: scale(0.91);
+  filter: brightness(1.16);
 }
 
 .touch-btn.primary {
-  width: 78px;
-  height: 78px;
+  right: 0;
+  bottom: 0;
+  width: 82px;
+  height: 82px;
   font-size: 15px;
   background: linear-gradient(180deg, #d63e22, #8f1d0d);
 }
 
+.touch-btn.primary.ctx-ready {
+  background: linear-gradient(180deg, #30a862, #1b693b);
+  border-color: #a6ffca;
+  box-shadow: 0 0 0 2px var(--ink-dark), 0 0 18px rgba(90, 240, 148, 0.72), 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.touch-btn.primary.ctx-warn {
+  background: linear-gradient(180deg, #e09622, #99550c);
+  border-color: #fff099;
+  color: #2b1104;
+  box-shadow: 0 0 0 2px var(--ink-dark), 0 0 18px rgba(255, 206, 72, 0.75), 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.touch-btn.primary.ctx-brew {
+  background: linear-gradient(180deg, #8842d9, #4c1d8c);
+  border-color: #e6c4ff;
+  box-shadow: 0 0 0 2px var(--ink-dark), 0 0 18px rgba(178, 118, 255, 0.72), 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
 .touch-btn.sprint {
-  width: 64px;
-  height: 64px;
+  right: 92px;
+  bottom: 8px;
+  width: 60px;
+  height: 60px;
   font-size: 13px;
   background: linear-gradient(180deg, #329456, #1d5e35);
 }
 
+.touch-btn.sprint.active {
+  border-color: #b4ffd0;
+  background: linear-gradient(180deg, #43c270, #237d44);
+  box-shadow: 0 0 0 2px var(--ink-dark), 0 0 16px rgba(92, 240, 148, 0.85);
+}
+
 .touch-btn.small {
-  width: 52px;
-  height: 52px;
-  font-size: 12px;
+  right: 152px;
+  bottom: 4px;
+  width: 48px;
+  height: 48px;
+  font-size: 11.5px;
+}
+
+.touch-btn.small.empty {
+  opacity: 0.42;
 }
 
 .touch-btn.expose {
-  width: 62px;
-  height: 62px;
+  right: 8px;
+  bottom: 94px;
+  width: 68px;
+  height: 68px;
   font-size: 12.5px;
-  background: linear-gradient(180deg, #cf3520, #8a190c);
+  background: linear-gradient(180deg, #d9301e, #8a150a);
+  border-color: #ffbfa8;
+  box-shadow: 0 0 0 2px var(--ink-dark), 0 0 18px rgba(255, 86, 60, 0.82);
+}
+
+.touch-btn.decor-sub {
+  width: 58px;
+  height: 58px;
+  font-size: 12.5px;
+  background: linear-gradient(180deg, #6b3d1e, #3d1f0e);
+}
+
+#touch-rotate {
+  right: 8px;
+  bottom: 92px;
+}
+
+#touch-pickup {
+  right: 76px;
+  bottom: 78px;
+}
+
+#touch-pickup.active {
+  background: linear-gradient(180deg, #cf3b22, #851b0d);
+  border-color: #ffe382;
+  box-shadow: 0 0 0 2px var(--ink-dark), 0 0 14px rgba(255, 112, 56, 0.78);
 }
 
 /* ============================================================================
-   RESPONSIVE POLISH
+   TOUCH MODE UNIFIED HUD PLACEMENT (Phones & Tablets — Zero Thumb Collisions!)
    ============================================================================ */
-@media (max-width: 960px) {
+body.touch-mode #pc-tips,
+body.touch-mode #pointer-lock-hint {
+  display: none !important;
+}
+
+/* Move Held Item + Stamina neatly to Bottom-Center so Left Joystick & Right Arc are 100% unobstructed! */
+body.touch-mode #bottom-status {
+  left: 50%;
+  bottom: calc(10px + var(--safe-bottom));
+  transform: translateX(-50%);
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 340px - var(--safe-left) - var(--safe-right));
+}
+
+body.touch-mode .held-card {
+  min-width: 0;
+  padding: 6px 12px 6px 7px;
+  gap: 8px;
+  border-width: 2px;
+}
+
+body.touch-mode .tray-knot {
+  display: none;
+}
+
+body.touch-mode .held-slot {
+  width: 38px;
+  height: 38px;
+  padding: 4px;
+}
+
+body.touch-mode .held-label {
+  font-size: 10px;
+}
+
+body.touch-mode .held-card strong {
+  font-size: 13px;
+  white-space: nowrap;
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.touch-mode .stamina-wrap {
+  padding: 5px 8px;
+  gap: 5px;
+  border-width: 2px;
+}
+
+body.touch-mode .stamina-wrap::before,
+body.touch-mode .stamina-wrap::after {
+  display: none;
+}
+
+body.touch-mode .stamina-text {
+  display: none;
+}
+
+body.touch-mode .stamina-track {
+  width: 78px;
+  height: 10px;
+}
+
+/* Touch Decorate Mode: keep compact workbench centered cleanly between Joystick & Action Arc! */
+body.touch-mode.decorating #decor-dock {
+  left: calc(146px + var(--safe-left));
+  right: calc(156px + var(--safe-right));
+  bottom: calc(8px + var(--safe-bottom));
+}
+
+body.touch-mode.decorating .decor-top-strip {
+  padding: 0 4px;
+  gap: 4px;
+}
+
+body.touch-mode.decorating .decor-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  gap: 4px;
+}
+
+body.touch-mode.decorating .decor-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+body.touch-mode.decorating .decor-tab {
+  padding: 5px 10px 4px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+body.touch-mode.decorating .decor-quota {
+  display: none;
+}
+
+body.touch-mode.decorating .decor-deck {
+  padding: 7px 9px;
+  gap: 8px;
+  border-width: 2px;
+}
+
+body.touch-mode.decorating .decor-items-row {
+  gap: 7px;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+
+body.touch-mode.decorating .decor-card {
+  flex: 0 0 116px;
+  padding: 6px 7px;
+  gap: 4px;
+}
+
+body.touch-mode.decorating .decor-card.wide {
+  flex: 0 0 166px;
+}
+
+body.touch-mode.decorating .decor-card-title {
+  font-size: 11.5px;
+}
+
+body.touch-mode.decorating .decor-thumb {
+  width: 34px;
+  height: 30px;
+}
+
+body.touch-mode.decorating .decor-card-meta {
+  display: none;
+}
+
+body.touch-mode.decorating .decor-card-price {
+  font-size: 11px;
+  padding-top: 3px;
+}
+
+body.touch-mode.decorating .decor-tools-col {
+  width: 78px;
+  gap: 4px;
+}
+
+body.touch-mode.decorating #btn-decor-rotate,
+body.touch-mode.decorating #btn-decor-pickup {
+  display: none;
+}
+
+body.touch-mode.decorating #btn-decor-exit {
+  font-size: 11.5px;
+  padding: 6px 5px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+body.touch-mode.decorating #touch-sprint,
+body.touch-mode.decorating #touch-drop {
+  display: none;
+}
+
+/* Bigger tactile slider thumbs for touch screens */
+body.touch-mode .vol-row input[type="range"]::-webkit-slider-thumb {
+  width: 22px;
+  height: 26px;
+}
+
+/* ============================================================================
+   PORTRAIT-TO-LANDSCAPE GUARD OVERLAY (#rotate-overlay)
+   ============================================================================ */
+.rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(circle at 50% 42%, rgba(42, 18, 12, 0.96), rgba(10, 12, 28, 0.98));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.rotate-card {
+  width: min(360px, 88vw);
+  text-align: center;
+  padding: 24px 20px 22px;
+}
+
+.rotate-card h2 {
+  margin: 14px 0 8px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffe8a6;
+}
+
+.rotate-desc {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #ecd0a6;
+}
+
+.rotate-phone-anim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76px;
+}
+
+.rotate-phone-body {
+  width: 44px;
+  height: 72px;
+  border-radius: 9px;
+  border: 3px solid var(--gold-bright);
+  background: linear-gradient(180deg, #3e1d11, #1d0c07);
+  box-shadow: 0 0 18px rgba(255, 198, 72, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  animation: phoneTiltLandscape 2.2s ease-in-out infinite;
+}
+
+.rotate-phone-notch {
+  position: absolute;
+  top: 5px;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--gold-mid);
+}
+
+.rotate-phone-screen {
+  font-size: 20px;
+}
+
+@keyframes phoneTiltLandscape {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 82% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* ============================================================================
+   TABLET LANDSCAPE TUNING (iPad / Android Pad 960px ~ 1400px Coarse Pointer)
+   ============================================================================ */
+@media (min-width: 900px) and (max-width: 1440px) and (pointer: coarse) {
+  #joy-zone {
+    width: 140px;
+    height: 140px;
+    left: 28px;
+    bottom: 24px;
+  }
+  #joy-knob {
+    width: 58px;
+    height: 58px;
+  }
+  #touch-actions {
+    width: 212px;
+    height: 192px;
+    right: calc(26px + var(--safe-right));
+    bottom: calc(22px + var(--safe-bottom));
+  }
+  .touch-btn.primary {
+    width: 88px;
+    height: 88px;
+    font-size: 16px;
+  }
+  .touch-btn.sprint {
+    right: 98px;
+    width: 64px;
+    height: 64px;
+    font-size: 13.5px;
+  }
+  .touch-btn.small {
+    right: 162px;
+    width: 52px;
+    height: 52px;
+    font-size: 12px;
+  }
+}
+
+/* ============================================================================
+   PHONE LANDSCAPE SHORT-HEIGHT TUNING (height <= 540px: iPhone & Android Phones!)
+   ============================================================================ */
+@media (max-height: 540px) and (orientation: landscape) {
+  #top-hud {
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    padding-top: calc(5px + var(--safe-top));
+    gap: 6px;
+  }
+
+  .hud-left {
+    gap: 4px;
+  }
+
+  .hud-lantern-hang,
+  .pill-cord,
+  .tag-twine,
+  .plaque-cords,
+  .modal-lanterns,
+  .modal-cords {
+    display: none !important;
+  }
+
+  .hud-info-rows {
+    gap: 4px;
+  }
+
+  .hud-info-row {
+    gap: 5px;
+  }
+
+  .lacquer-pill {
+    padding: 3px 8px;
+    font-size: 11.5px;
+    border-width: 1.5px;
+    gap: 4px;
+  }
+
+  .pill-night {
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+
+  .pill-coins strong,
+  .pill-elegance strong {
+    font-size: 13px;
+  }
+
+  .lacquer-pill .unit {
+    font-size: 10.5px;
+  }
+
+  .res-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .wood-hanging-tag {
+    padding: 3px 8px 3px 6px;
+    font-size: 11px;
+    border-width: 1.5px;
+  }
+
+  .tag-icon {
+    width: 13px;
+    height: 13px;
+  }
+
+  .boiler-card {
+    min-width: 142px;
+    padding: 3px 8px 4px 6px;
+    gap: 6px;
+    border-width: 2px;
+  }
+
+  .boiler-furnace-art {
+    width: 26px;
+    height: 26px;
+  }
+
+  .boiler-label-row {
+    font-size: 11px;
+  }
+
+  .boiler-label-row strong {
+    font-size: 12px;
+  }
+
+  .mini-bar {
+    width: 92px;
+    height: 9px;
+  }
+
+  .hud-right {
+    gap: 5px;
+  }
+
+  .hanging-plaque {
+    padding-top: 0;
+    margin-top: 0;
+  }
+
+  .plaque-body {
+    min-width: 68px;
+    padding: 9px 7px 5px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  .plaque-indigo .plaque-body {
+    min-width: 58px;
+  }
+
+  .plaque-icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .hud-util-group {
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .wood-icon-btn {
+    width: 31px;
+    height: 31px;
+    padding: 5px;
+    border-width: 1.5px;
+  }
+
+  .wood-icon-btn > span {
+    width: 17px;
+    height: 17px;
+  }
+
+  #event-banner {
+    top: calc(46px + var(--safe-top));
+    padding: 5px 12px;
+    font-size: 11.5px;
+  }
+
+  #action-hint {
+    margin-top: 10px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    max-width: 62vw;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  #brew-meter {
+    margin-top: 8px;
+    padding: 6px 10px;
+    min-width: 196px;
+  }
+
+  .brew-title {
+    font-size: 11.5px;
+    margin-bottom: 5px;
+  }
+
+  .brew-track {
+    width: 176px;
+    height: 12px;
+  }
+
+  #inspect-coin-card {
+    margin-top: 8px;
+    padding: 7px 10px;
+    gap: 5px;
+    min-width: 224px;
+  }
+
+  .inspect-header {
+    font-size: 11.5px;
+  }
+
+  .inspect-coin-visual {
+    width: 68px;
+    height: 68px;
+  }
+
+  .inspect-controls .act-accept,
+  .inspect-controls .act-expose {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  #joy-pad {
+    width: min(34vw, 220px);
+    height: min(62dvh, 210px);
+  }
+
+  #joy-zone {
+    left: 14px;
+    bottom: 12px;
+    width: 104px;
+    height: 104px;
+  }
+
+  #joy-knob {
+    width: 44px;
+    height: 44px;
+  }
+
+  #touch-actions {
+    right: calc(12px + var(--safe-right));
+    bottom: calc(10px + var(--safe-bottom));
+    width: 172px;
+    height: 152px;
+  }
+
+  .touch-btn.primary {
+    width: 72px;
+    height: 72px;
+    font-size: 13.5px;
+  }
+
+  .touch-btn.sprint {
+    right: 80px;
+    bottom: 6px;
+    width: 52px;
+    height: 52px;
+    font-size: 11.5px;
+  }
+
+  .touch-btn.small {
+    right: 134px;
+    bottom: 4px;
+    width: 42px;
+    height: 42px;
+    font-size: 10.5px;
+  }
+
+  .touch-btn.expose {
+    right: 4px;
+    bottom: 80px;
+    width: 58px;
+    height: 58px;
+    font-size: 11px;
+  }
+
+  .touch-btn.decor-sub {
+    width: 48px;
+    height: 48px;
+    font-size: 11px;
+  }
+
+  #touch-rotate {
+    right: 6px;
+    bottom: 80px;
+  }
+
+  #touch-pickup {
+    right: 62px;
+    bottom: 66px;
+  }
+
+  body.touch-mode #bottom-status {
+    bottom: calc(7px + var(--safe-bottom));
+    max-width: calc(100vw - 296px - var(--safe-left) - var(--safe-right));
+  }
+
+  body.touch-mode .held-slot {
+    width: 30px;
+    height: 30px;
+  }
+
+  body.touch-mode .held-card strong {
+    font-size: 11.5px;
+    max-width: 130px;
+  }
+
+  body.touch-mode .stamina-track {
+    width: 58px;
+  }
+
+  /* Compact Phone-Landscape Modals — zero clipped CTA buttons! */
+  .modal-backdrop {
+    padding: calc(6px + var(--safe-top)) calc(12px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    align-items: flex-start;
+  }
+
+  .wood-card {
+    padding: 11px 16px 12px;
+    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  .carved-title-plaque {
+    padding: 4px 12px;
+  }
+
+  .carved-title-plaque h2 {
+    font-size: 15px;
+  }
+
+  .modal-top-bar {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+
+  .modal-coins {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .modal-close-x {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+  }
+
+  .big-btn {
+    padding: 8px 14px;
+    font-size: 13.5px;
+  }
+
+  .hud-btn {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+
+  .start-card {
+    width: min(680px, 92vw);
+    padding: 11px 18px 11px;
+  }
+
+  .lantern-badge {
+    padding: 3px 10px;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+
+  .start-card h1 {
+    font-size: 26px;
+    letter-spacing: 3px;
+    margin-bottom: 4px;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+
+  .guide-list {
+    margin-bottom: 9px;
+    padding: 7px 12px 7px 24px;
+    font-size: 11.5px;
+    line-height: 1.42;
+  }
+
+  .guide-list li {
+    margin-bottom: 3px;
+  }
+
+  .start-quick-row {
+    margin-top: 7px;
+    gap: 8px;
+  }
+
+  .text-link-btn,
+  .hint-small {
+    margin-top: 5px;
+    font-size: 11px;
+  }
+
+  /* Keep 3 Night-Policy Plaques cleanly side-by-side in Phone Landscape! */
+  .policy-stage {
+    gap: 5px;
+    width: min(760px, 94vw);
+  }
+
+  .policy-mini-lantern {
+    display: none;
+  }
+
+  .policy-night-pill {
+    padding: 3px 12px;
+    font-size: 12px;
+  }
+
+  .policy-card {
+    padding: 10px 14px 12px;
+  }
+
+  .policy-eaves-beam {
+    padding-bottom: 5px;
+    margin-bottom: 4px;
+  }
+
+  .policy-sub {
+    margin-bottom: 8px;
+    font-size: 11.5px;
+  }
+
+  .policy-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  .policy-option {
+    padding-top: 6px;
+    gap: 5px;
+  }
+
+  .policy-option::before {
+    display: none;
+  }
+
+  .policy-plaque-inner {
+    padding: 14px 8px 10px;
+    gap: 4px;
+  }
+
+  .policy-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .policy-name {
+    font-size: 14px;
+  }
+
+  .policy-desc {
+    font-size: 11px;
+    line-height: 1.32;
+  }
+
+  .policy-tag {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  /* Compact Staff Modal for Phone Landscape */
+  .hire-card {
+    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+  }
+
+  .staff-top-tip {
+    font-size: 11px;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+  }
+
+  .staff-slots-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .staff-dept-box {
+    padding: 5px 7px;
+  }
+
+  .staff-dept-head {
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+
+  .staff-dept-tabs {
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+
+  .staff-tab {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+
+  .hire-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px;
+    max-height: none;
+    overflow-y: visible;
+    margin-bottom: 8px;
+  }
+
+  .staff-card {
+    padding: 7px 8px;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .staff-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .staff-btn-group {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .hire-portrait {
+    width: 40px;
+    height: 40px;
+    padding: 4px;
+  }
+
+  .hire-title {
+    font-size: 13px;
+  }
+
+  .staff-skill-row {
+    font-size: 10.5px;
+    padding: 3px 5px;
+  }
+
+  .staff-action-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  /* Compact Codex & Sound & Summary Modals */
+  .codex-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .codex-item {
+    padding: 8px;
+    gap: 5px;
+  }
+
+  .codex-portrait {
+    width: 42px;
+    height: 42px;
+  }
+
+  .codex-name {
+    font-size: 13px;
+  }
+
+  .sound-list {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .sound-preset-bar {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 5px;
+  }
+
+  .preset-btn {
+    padding: 5px 4px;
+    font-size: 11px;
+  }
+
+  .sound-choices {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    flex-basis: 100%;
+  }
+
+  .summary-card {
+    padding: 12px 16px;
+  }
+
+  .summary-card h2 {
+    font-size: 19px;
+    margin: 4px 0 8px;
+  }
+
+  .summary-stats {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .stat-box {
+    padding: 13px 6px 8px;
+  }
+
+  .stat-box strong {
+    font-size: 18px;
+  }
+
+  .summary-bill {
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+  }
+
+  .reviews-box {
+    padding: 10px 10px 6px;
+    margin-bottom: 10px;
+  }
+
+  .review-item {
+    padding: 5px 9px;
+    font-size: 11.5px;
+    margin-bottom: 5px;
+  }
+
+  .summary-actions.three-col {
+    grid-template-columns: 1fr 1fr 1.2fr !important;
+  }
+}
+
+/* Narrow phone landscape (< 720px wide) decorate dock fallback: slim bottom bar with touch buttons above */
+@media (max-width: 720px) and (orientation: landscape) {
+  body.touch-mode.decorating #decor-dock {
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    bottom: calc(6px + var(--safe-bottom));
+  }
+  body.touch-mode.decorating #joy-pad {
+    bottom: calc(108px + var(--safe-bottom));
+    height: min(44dvh, 148px);
+  }
+  body.touch-mode.decorating #touch-actions {
+    bottom: calc(114px + var(--safe-bottom));
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE POLISH (Desktop Narrow Windows)
+   ============================================================================ */
+@media (max-width: 960px) and (min-height: 541px) {
   .plaque-body {
     min-width: 78px;
     padding: 13px 8px 6px;
@@ -3063,10 +4106,10 @@ body {
   #pc-tips { display: none !important; }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 680px) and (min-height: 541px) {
   #top-hud {
-    left: 8px;
-    right: 8px;
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
     flex-wrap: wrap;
   }
   .decor-deck {
