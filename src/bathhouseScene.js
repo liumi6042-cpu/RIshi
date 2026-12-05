@@ -3,6 +3,7 @@ import { buildSharedTextures, createBox, createContactShadow, createPixelTexture
 import { VoxelGrid } from './voxelEngine.js';
 import {
   buildAnimatedManekiNeko,
+  buildBambooCluster,
   buildDetailedApothecaryCabinet,
   buildDetailedBalcony,
   buildDetailedBridge,
@@ -14,8 +15,15 @@ import {
   buildDetailedVermilionPillar,
   buildEntranceArchBeam,
   buildFineSakuraTree,
+  buildGhostFireTemplates,
+  buildMossyBoulder,
+  buildNightPineTree,
   buildReceptionDeskProps,
+  buildRiversideReeds,
+  buildSecondFloorScenicWindow,
   buildSouvenirDisplayShelf,
+  buildStoneGardenLantern,
+  createColoredGlowHalo,
   createSoftGlowHalo,
 } from './voxelArchitecture.js';
 import {
@@ -178,6 +186,79 @@ function buildVoxelPagoda() {
   return g.compile({ voxelSize: 0.18, emissiveBoost: 1.4, castShadow: false, receiveShadow: false });
 }
 
+function buildSpiritTownhouse(floors = 2, halfW = 8, roofHex = 0x26243d) {
+  const g = new VoxelGrid();
+  const wallDark = 0x3b2214;
+  const wallWarm = 0x5c331c;
+  const verm = 0xb82c1c;
+  const roofEdge = 0x453d61;
+  const glowA = 0xffcf6b;
+  const glowB = 0xffe49e;
+  const gold = 0xf2bf38;
+  const halfD = 6;
+
+  // Stone foundation plinth
+  g.box(-halfW - 1, 0, -halfD - 1, halfW + 1, 3, halfD + 1, 0x3a3742);
+  for (let f = 0; f < floors; f++) {
+    const y0 = 4 + f * 12;
+    const w = Math.max(5, halfW - f);
+    const d = Math.max(4, halfD - Math.floor(f * 0.5));
+    g.box(-w, y0, -d, w, y0 + 9, d, f % 2 === 0 ? wallWarm : wallDark);
+    // Corner pillars + red balcony trim on upper floors
+    for (const sx of [-w, w]) {
+      for (const sz of [-d, d]) g.box(sx, y0, sz, sx, y0 + 9, sz, verm);
+    }
+    if (f > 0) g.box(-w - 1, y0, -d - 1, w + 1, y0 + 1, d + 1, verm);
+    // Warm illuminated shoji windows on all 4 facades!
+    for (let wx = -w + 2; wx <= w - 2; wx += 4) {
+      g.box(wx, y0 + 2, d, wx + 2, y0 + 7, d, (wx + f) % 2 === 0 ? glowA : glowB, true);
+      g.box(wx, y0 + 2, -d, wx + 2, y0 + 7, -d, (wx + f) % 2 === 0 ? glowB : glowA, true);
+    }
+    for (let wz = -d + 2; wz <= d - 2; wz += 4) {
+      g.box(w, y0 + 2, wz, w, y0 + 7, wz + 2, glowA, true);
+      g.box(-w, y0 + 2, wz, -w, y0 + 7, wz + 2, glowB, true);
+    }
+    // Upturned tiled eaves roof
+    const rw = w + 3;
+    const rd = d + 3;
+    g.box(-rw, y0 + 10, -rd, rw, y0 + 10, rd, roofHex);
+    g.box(-rw + 1, y0 + 11, -rd + 1, rw - 1, y0 + 11, rd - 1, roofEdge);
+    if (f === floors - 1) {
+      g.box(-rw + 3, y0 + 12, -rd + 2, rw - 3, y0 + 13, rd - 2, roofHex);
+      g.box(-rw + 4, y0 + 14, -1, rw - 4, y0 + 14, 1, gold, true);
+    }
+  }
+  return g.compile({ voxelSize: 0.16, emissiveBoost: 1.55, castShadow: false, receiveShadow: false });
+}
+
+function buildSacredTorii() {
+  const g = new VoxelGrid();
+  const red = 0xd12e1d;
+  const dark = 0x261a18;
+  const gold = 0xf2c144;
+  // Twin pillars + stone shoes
+  g.box(-9, 0, -1, -7, 3, 1, dark);
+  g.box(7, 0, -1, 9, 3, 1, dark);
+  g.box(-9, 4, -1, -7, 22, 1, red);
+  g.box(7, 4, -1, 9, 22, 1, red);
+  // Lower tie beam (Nuki) & upper curved lintel (Kasagi)
+  g.box(-12, 17, -1, 12, 18, 1, red);
+  g.box(-14, 21, -2, 14, 22, 2, red);
+  g.box(-15, 23, -2, 15, 23, 2, dark);
+  g.box(-16, 24, -2, -13, 24, 2, dark);
+  g.box(13, 24, -2, 16, 24, 2, dark);
+  // Central gold shrine plaque + twin mystical cyan ghost-fires hovering beneath beam!
+  g.box(-2, 18, -1, 2, 21, 1, dark);
+  g.box(-1, 19, -1, 1, 20, 1, gold, true);
+  g.box(-6, 13, -1, -5, 15, 1, 0x3cecff, true);
+  g.set(-5, 14, 0, 0xebffff, true);
+  g.set(-6, 16, 0, 0x1e78ff, true);
+  g.box(5, 13, -1, 6, 15, 1, 0x45ffaa, true);
+  g.set(5, 14, 0, 0xeffff6, true);
+  g.set(6, 16, 0, 0x16a86a, true);
+  return g.compile({ voxelSize: 0.14, emissiveBoost: 1.75, castShadow: false, receiveShadow: false });
+}
+
 function buildVoxelYuzuFloater() {
   const g = new VoxelGrid();
   g.ellipsoid(0, 4, 0, 4.4, 3.6, 4.4, 0xffbe0b, true);
@@ -285,6 +366,8 @@ export function buildBathhouseScene(scene) {
     bubbles: [],
     puddles: [],
     riverStrips: [],
+    ghostFires: [],
+    fireflies: [],
     extraPaws: [],
   };
   const stationVisuals = new Map();
@@ -329,8 +412,8 @@ export function buildBathhouseScene(scene) {
   }, 8, 9, false);
 
   // --- 100% ALL-WARM SOFT ATMOSPHERIC LIGHTING RIG ---
-  scene.background = new THREE.Color(0x16142e);
-  scene.fog = new THREE.FogExp2(0x28130a, 0.013);
+  scene.background = new THREE.Color(0x111536);
+  scene.fog = new THREE.FogExp2(0x1c142b, 0.0082);
 
   scene.add(new THREE.AmbientLight(0xff9234, 0.5));
   scene.add(new THREE.HemisphereLight(0xffb554, 0x732d0d, 1.05));
@@ -414,10 +497,10 @@ export function buildBathhouseScene(scene) {
     hallGroup.add(p);
   }
 
-  // Shoji perimeter walls (tracked so Wall Skins can tint their glowing paper live!)
+  // Shoji perimeter walls (height 3.62m so ZERO 1F framing ever pokes into the 2F floor at y=3.90!)
   const shojiWallGroups = [];
-  const shoji60 = buildDetailedShojiWall(6.2, 3.85);
-  const shoji64 = buildDetailedShojiWall(6.4, 3.85);
+  const shoji60 = buildDetailedShojiWall(6.2, 3.62);
+  const shoji64 = buildDetailedShojiWall(6.4, 3.62);
   const placeWall = (tpl, x, z, rotY = 0) => {
     const w = tpl.clone();
     w.position.set(x, 0, z);
@@ -428,7 +511,8 @@ export function buildBathhouseScene(scene) {
   placeWall(shoji60, -5.9, -10.75, 0);
   placeWall(shoji60, 5.9, -10.75, 0);
   const entryArch = buildEntranceArchBeam();
-  entryArch.position.set(0, 3.25, -10.62);
+  entryArch.scale.set(1, 0.86, 1);
+  entryArch.position.set(0, 2.66, -10.62); // Top = 3.51m — cleanly flush UNDER 2F floor slab!
   hallGroup.add(entryArch);
 
   placeWall(shoji64, 9.22, -7.5, -Math.PI / 2);
@@ -444,16 +528,23 @@ export function buildBathhouseScene(scene) {
   westColonnade.position.set(-9.18, 0, -1.0);
   hallGroup.add(westColonnade);
 
-  // Upper 2nd-Floor Shoji Windows (y = 3.90 -> 7.65)
-  const upperWall = buildDetailedShojiWall(6.4, 3.70);
-  for (const [ux, uz, rot] of [
-    [-6.0, -10.85, 0], [0, -10.85, 0], [6.0, -10.85, 0],
-    [-6.0, 8.7, Math.PI], [0, 8.7, Math.PI], [6.0, 8.7, Math.PI],
-    [9.3, -7.4, -Math.PI / 2], [9.3, -1.0, -Math.PI / 2], [9.3, 5.4, -Math.PI / 2],
-    [-9.3, -7.4, Math.PI / 2], [-9.3, -1.0, Math.PI / 2], [-9.3, 5.4, Math.PI / 2],
-  ]) {
-    const uw = upperWall.clone();
-    uw.position.set(ux, FLOOR2_Y + 0.02, uz);
+  // Upper 2nd-Floor Architecture (y = 3.90 -> 7.60):
+  // Open breezy Panoramic Japanese Balcony Windows on North, West & South-West + warm Shoji behind East Kitchen!
+  const upperSolidWall = buildDetailedShojiWall(6.4, 3.66);
+  const upperScenicWindow = buildSecondFloorScenicWindow(6.4, 3.66);
+  const upperLayout = [
+    // North panoramic view (Red Bridge, Moonlit River, Harvest Moon, Spirit Town & Sky Lanterns!)
+    [-6.0, -10.85, 0, true], [0, -10.85, 0, true], [6.0, -10.85, 0, true],
+    // West panoramic view (Starry Sakura Terrace, Koi River, Torii Gates & Pagodas!)
+    [-9.3, -7.4, Math.PI / 2, true], [-9.3, -1.0, Math.PI / 2, true], [-9.3, 5.4, Math.PI / 2, true],
+    // South: 2 wide scenic windows overlooking the South lantern hillside + warm shoji behind dish sink corner
+    [-6.0, 8.7, Math.PI, true], [0, 8.7, Math.PI, true], [6.0, 8.7, Math.PI, false],
+    // East: Warm glowing shoji backing the 2F Open Izakaya Kitchen & Dishwashing Sink
+    [9.3, -7.4, -Math.PI / 2, false], [9.3, -1.0, -Math.PI / 2, false], [9.3, 5.4, -Math.PI / 2, false],
+  ];
+  for (const [ux, uz, rot, isOpenWindow] of upperLayout) {
+    const uw = (isOpenWindow ? upperScenicWindow : upperSolidWall).clone();
+    uw.position.set(ux, FLOOR2_Y + 0.01, uz);
     uw.rotation.y = rot;
     hallGroup.add(uw);
     shojiWallGroups.push(uw);
@@ -603,15 +694,18 @@ export function buildBathhouseScene(scene) {
   terraceGroup.add(createBox(0.24, 0.78, 15.6, railMat, -16.1, 0.39, -0.6));
   terraceGroup.add(createBox(6.8, 0.78, 0.24, railMat, -12.8, 0.39, -8.3));
   terraceGroup.add(createBox(6.8, 0.78, 0.24, railMat, -12.8, 0.39, 7.1));
-  // Glowing veranda deck lanterns on corners (standing, no tall cord)
+  // Carved stone garden lanterns glowing with ghost-fire perched on outdoor terrace corners + sturdy support stilts!
+  const terraceStoneLantern = buildStoneGardenLantern(0);
   for (const [lx, lz] of [[-15.8, -8.0], [-15.8, 6.8], [-15.8, -0.6]]) {
-    const lpost = buildVoxelLantern(0.62, 11);
-    lpost.position.set(lx, 0.75, lz);
+    const lpost = terraceStoneLantern.clone();
+    lpost.scale.setScalar(0.58);
+    lpost.position.set(lx, 0.72, lz);
     terraceGroup.add(lpost);
-    const halo = createSoftGlowHalo(2.2, 0.4, 0xffaa44);
-    halo.position.set(lx, 1.05, lz);
-    terraceGroup.add(halo);
-    animated.glowHalos.push({ sprite: halo, baseOpacity: 0.4, phase: Math.random() * 6 });
+  }
+  for (const sx of [-15.8, -12.8]) {
+    for (const sz of [-7.8, -2.6, 2.6, 6.6]) {
+      terraceGroup.add(createBox(0.32, 1.35, 0.32, darkTimberMat, sx, -1.04, sz));
+    }
   }
   const terraceColliders = [];
 
@@ -743,43 +837,420 @@ export function buildBathhouseScene(scene) {
     animated.warmMotes.push({ mesh: mote, baseX: mote.position.x, baseZ: mote.position.z, speedY: 0.08 + Math.random() * 0.1, phase: Math.random() * 6.28 });
   }
 
-  // --- Outside World: River, Vermilion Arched Bridge, Fine Sakura Trees, Pagoda & Rain ---
+  // --- 360° Spirited-Away Twilight Spirit-Town Nightscape, Grounded Moss Courtyard & Yokai Ghost-Fires! ---
   const outsideGroup = new THREE.Group();
   scene.add(outsideGroup);
 
-  const riverMat = new THREE.MeshStandardMaterial({ color: 0x1b2447, emissive: 0x1a152e, emissiveIntensity: 0.45, roughness: 0.24, metalness: 0.22 });
-  outsideGroup.add(createBox(68, 0.3, 36, riverMat, -2, -1.25, -24));
+  // Procedural Pixel-Art Outdoor Ground Textures matching our Micro-Voxel Bathhouse!
+  const mossEarthMap = createPixelTexture('mossEarthMap', 192, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#1b2824';
+    ctx.fillRect(0, 0, w, h);
+    const tones = ['#20302a', '#182422', '#263a31', '#1f2630', '#2b4236', '#162022'];
+    const tile = 16;
+    for (let r = 0; r < h / tile; r++) {
+      for (let c = 0; c < w / tile; c++) {
+        const hsh = (r * 17 + c * 31 + r * c * 7) % tones.length;
+        ctx.fillStyle = tones[hsh];
+        ctx.fillRect(c * tile, r * tile, tile, tile);
+        if ((r * 13 + c * 29) % 5 === 0) {
+          ctx.fillStyle = '#334f40';
+          ctx.fillRect(c * tile + 3, r * tile + 4, 6, 4);
+        } else if ((r * 19 + c * 11) % 7 === 0) {
+          ctx.fillStyle = '#363b47';
+          ctx.fillRect(c * tile + 6, r * tile + 6, 5, 5);
+        }
+      }
+    }
+  }, 16, 16, true);
 
-  for (let i = 0; i < 20; i++) {
-    const strip = createBox(
-      0.9 + Math.random() * 1.6,
-      0.04,
-      0.24,
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.75, 1.0, 0.32), transparent: true, opacity: 0.52, toneMapped: false }),
-      (Math.random() - 0.5) * 20,
-      -1.08,
-      -12.5 - Math.random() * 16
-    );
+  const cobbleStreetMap = createPixelTexture('cobbleStreetMap', 192, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#1c2426';
+    ctx.fillRect(0, 0, w, h);
+    const cols = ['#4a4e5c', '#3e4250', '#545968', '#383c48', '#464b57'];
+    const rowH = 32;
+    for (let r = 0; r < 6; r++) {
+      const offset = (r % 2) * 24;
+      for (let c = -1; c < 5; c++) {
+        const x = c * 48 + offset;
+        const y = r * rowH;
+        ctx.fillStyle = cols[Math.abs(r * 5 + c * 3) % cols.length];
+        ctx.fillRect(x + 2, y + 2, 44, rowH - 4);
+        ctx.fillStyle = 'rgba(180,210,245,0.06)';
+        ctx.fillRect(x + 3, y + 3, 42, 4);
+        if ((r + c) % 4 === 0) {
+          ctx.fillStyle = 'rgba(46,84,64,0.45)';
+          ctx.fillRect(x + 2, y + rowH - 5, 16, 3);
+        }
+      }
+    }
+  }, 10, 10, true);
+
+  const stoneMasonryMap = createPixelTexture('stoneMasonryMap', 192, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#1b1f29';
+    ctx.fillRect(0, 0, w, h);
+    const cols = ['#4b4f5c', '#3f4350', '#585c6b', '#363a46'];
+    const rowH = 24;
+    for (let r = 0; r < 8; r++) {
+      const shift = (r % 2) * 18;
+      for (let c = -1; c < 6; c++) {
+        const x = c * 36 + shift;
+        const y = r * rowH;
+        ctx.fillStyle = cols[Math.abs(r * 7 + c * 11) % cols.length];
+        ctx.fillRect(x + 2, y + 2, 32, rowH - 3);
+        if (r >= 5 && (r + c) % 2 === 0) {
+          ctx.fillStyle = 'rgba(42,82,60,0.48)';
+          ctx.fillRect(x + 2, y + rowH - 6, 20, 4);
+        }
+      }
+    }
+  }, 8, 2, true);
+
+  const moonRiverMap = createPixelTexture('moonRiverMap', 192, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#132042';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 8) {
+      ctx.fillStyle = y % 16 === 0 ? '#17284f' : '#101b38';
+      ctx.fillRect(0, y, w, 6);
+      const sx = (y * 23) % (w - 32);
+      ctx.fillStyle = 'rgba(92, 185, 224, 0.14)';
+      ctx.fillRect(sx, y + 2, 26, 2);
+    }
+  }, 14, 14, true);
+
+  const zenGravelMap = createPixelTexture('zenGravelMap', 192, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#6c707d';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 12) {
+      ctx.fillStyle = '#7e8391';
+      ctx.fillRect(0, y, w, 5);
+      ctx.fillStyle = '#545866';
+      ctx.fillRect(0, y + 6, w, 4);
+    }
+  }, 4, 3, true);
+
+  const mossEarthMat = new THREE.MeshStandardMaterial({ map: mossEarthMap, roughness: 0.94, metalness: 0.02 });
+  const cobbleStreetMat = new THREE.MeshStandardMaterial({ map: cobbleStreetMap, roughness: 0.84, metalness: 0.04 });
+  const stoneMasonryMat = new THREE.MeshStandardMaterial({ map: stoneMasonryMap, roughness: 0.88, metalness: 0.03 });
+  const zenGravelMat = new THREE.MeshStandardMaterial({ map: zenGravelMap, roughness: 0.92, metalness: 0.02 });
+  const riverMat = new THREE.MeshStandardMaterial({
+    map: moonRiverMap,
+    color: 0x1b2d59,
+    emissive: 0x112442,
+    emissiveIntensity: 0.62,
+    roughness: 0.22,
+    metalness: 0.26,
+  });
+  const hillMat1 = getVoxelMaterial(0x1b262a, { roughness: 0.94 });
+  const hillMat2 = getVoxelMaterial(0x212338, { roughness: 0.92 });
+  const lilyMat = getVoxelMaterial(0x27573d, { roughness: 0.78 });
+  const lilyBloomMat = new THREE.MeshBasicMaterial({ color: 0xffc4dc });
+
+  // 1. Seamless Master Twilight Earth Floor (eliminates ALL void gaps in 360°!)
+  outsideGroup.add(createBox(150, 0.3, 150, mossEarthMat, -4, -1.70, -4));
+
+  // 2. Bathhouse Stone Masonry Foundation (石垣地基) & Perimeter Flagstone Apron (犬走り石阶)!
+  outsideGroup.add(createBox(20.1, 1.50, 20.7, stoneMasonryMat, 0, -0.80, -1.0));
+  // South & East outer flagstone eaves apron cleanly visible looking straight down from 2F windows
+  outsideGroup.add(createBox(22.6, 0.22, 1.85, cobbleStreetMat, 0.2, -0.32, 10.1));
+  outsideGroup.add(createBox(1.85, 0.22, 22.0, cobbleStreetMat, 10.7, -0.32, -0.2));
+  // North flanking stone quay ledges beside the Red Bridge entrance
+  outsideGroup.add(createBox(8.6, 1.24, 1.6, stoneMasonryMat, -6.9, -0.94, -11.75));
+  outsideGroup.add(createBox(8.8, 0.14, 1.8, cobbleStreetMat, -6.9, -0.28, -11.75));
+  outsideGroup.add(createBox(12.4, 1.24, 1.6, stoneMasonryMat, 8.8, -0.94, -11.75));
+  outsideGroup.add(createBox(12.6, 0.14, 1.8, cobbleStreetMat, 8.8, -0.28, -11.75));
+
+  // 3. Expansive Moonlit River Channel wrapping North (Bridge) AND West (Sakura Terrace)!
+  outsideGroup.add(createBox(96, 0.3, 20, riverMat, -4, -1.31, -18.0));
+  outsideGroup.add(createBox(26, 0.3, 56, riverMat, -18.5, -1.31, 0.0));
+
+  // 4. North Far Shore: Carved Stone Embankment + Cobblestone Spirit-Town Promenade (百鬼石板大街)!
+  outsideGroup.add(createBox(72, 1.52, 1.3, stoneMasonryMat, -2, -0.82, -24.4));
+  outsideGroup.add(createBox(72, 0.16, 1.6, cobbleStreetMat, -2, -0.06, -24.45));
+  outsideGroup.add(createBox(72, 1.48, 8.6, stoneMasonryMat, -2, -0.86, -29.2));
+  outsideGroup.add(createBox(72, 0.16, 8.8, cobbleStreetMat, -2, -0.06, -29.2));
+  // Stepped terraced North twilight hills framing the skyline
+  outsideGroup.add(createBox(78, 3.0, 14, mossEarthMat, -4, 0.3, -38.5));
+  outsideGroup.add(createBox(64, 5.8, 14, hillMat1, -8, 1.9, -46.0));
+  outsideGroup.add(createBox(46, 8.8, 14, hillMat2, -16, 3.6, -52.5));
+  outsideGroup.add(createBox(38, 6.4, 12, hillMat2, 16, 2.4, -48.5));
+
+  // 5. West Far Shore: Stone Riverbank Wall + Riverfront Stone Promenade & Layered West Hills!
+  outsideGroup.add(createBox(1.3, 1.62, 54, stoneMasonryMat, -24.5, -0.78, -1.0));
+  outsideGroup.add(createBox(3.8, 0.16, 54, cobbleStreetMat, -26.2, 0.06, -1.0));
+  outsideGroup.add(createBox(12, 1.62, 54, mossEarthMat, -32.2, -0.76, -1.0));
+  outsideGroup.add(createBox(14, 5.2, 58, hillMat1, -40.5, 1.6, -2.0));
+  outsideGroup.add(createBox(12, 8.4, 46, hillMat2, -47.5, 3.4, -5.0));
+
+  // 6. South & East Grounded Japanese Moss Courtyard + Zen Gravel Garden + Flagstone Paths!
+  // Main South mossy courtyard lawn (zero gap right under 2F South panoramic windows!)
+  outsideGroup.add(createBox(36, 1.24, 11.4, mossEarthMat, 6.2, -0.97, 14.9));
+  outsideGroup.add(createBox(1.2, 1.28, 11.6, stoneMasonryMat, -11.6, -0.96, 14.9));
+  outsideGroup.add(createBox(1.4, 0.14, 11.6, cobbleStreetMat, -11.6, -0.32, 14.9));
+  // East mossy lawn & terraced bamboo ridge
+  outsideGroup.add(createBox(22, 1.24, 34, mossEarthMat, 21.0, -0.97, 5.5));
+  outsideGroup.add(createBox(14, 3.2, 42, hillMat1, 31.0, 0.6, 4.0));
+  // South Spirit-Town elevated stone plaza + layered South hills
+  outsideGroup.add(createBox(64, 1.85, 10.5, mossEarthMat, -2, -0.58, 24.4));
+  outsideGroup.add(createBox(46, 0.16, 6.4, cobbleStreetMat, -1, 0.34, 21.8));
+  outsideGroup.add(createBox(64, 4.8, 16, hillMat1, -2, 1.4, 34.0));
+  outsideGroup.add(createBox(44, 7.6, 14, hillMat2, 8, 2.8, 41.0));
+
+  // Winding South Courtyard Flagstone Path & Stepping Stones (飞石) leading to the South Torii Gate!
+  outsideGroup.add(createBox(15.5, 0.12, 2.2, cobbleStreetMat, -3.5, -0.32, 11.8));
+  outsideGroup.add(createBox(2.4, 0.12, 7.2, cobbleStreetMat, -4.8, -0.32, 15.6));
+  // 3 stone garden steps climbing up to the South Torii terrace
+  outsideGroup.add(createBox(3.4, 0.24, 1.1, cobbleStreetMat, -4.8, -0.20, 17.6));
+  outsideGroup.add(createBox(3.4, 0.44, 1.1, cobbleStreetMat, -4.8, -0.04, 18.5));
+  outsideGroup.add(createBox(3.4, 0.64, 1.1, cobbleStreetMat, -4.8, 0.10, 19.4));
+  // Individual Japanese stepping stones (飞石) curving across East & South-West moss garden!
+  for (const [sx, sz, sw, sd] of [
+    [5.2, 11.6, 1.1, 0.85], [7.0, 12.1, 1.0, 0.9], [8.8, 11.8, 1.1, 0.85], [10.6, 11.2, 1.0, 0.9],
+    [12.2, 9.6, 0.95, 1.05], [12.6, 7.6, 0.95, 1.05], [12.8, 5.4, 0.95, 1.05],
+    [-8.8, 13.6, 1.1, 0.9], [-10.4, 14.5, 1.0, 0.9], [-12.6, 13.8, 1.15, 0.95], [-14.2, 13.0, 1.15, 1.0],
+  ]) {
+    outsideGroup.add(createBox(sw, 0.16, sd, cobbleStreetMat, sx, -0.30, sz));
+  }
+  // South-West mossy rock islet in the river bend + Twin North river sakura islets (clear of 2F walls!)
+  outsideGroup.add(createBox(5.2, 1.28, 4.8, stoneMasonryMat, -15.8, -0.98, 13.4));
+  outsideGroup.add(createBox(4.8, 0.18, 4.4, mossEarthMat, -15.8, -0.32, 13.4));
+  outsideGroup.add(createBox(4.2, 1.26, 3.8, stoneMasonryMat, -9.0, -0.99, -15.6));
+  outsideGroup.add(createBox(3.8, 0.16, 3.4, mossEarthMat, -9.0, -0.34, -15.6));
+  outsideGroup.add(createBox(4.2, 1.26, 3.8, stoneMasonryMat, 9.2, -0.99, -15.8));
+  outsideGroup.add(createBox(3.8, 0.16, 3.4, mossEarthMat, 9.2, -0.34, -15.8));
+
+  // Framed Raked White-Sand Zen Garden Bed (枯山水白砂庭) right beneath the 2F South windows!
+  outsideGroup.add(createBox(8.2, 0.18, 5.2, darkTimberMat, 3.6, -0.32, 14.6));
+  outsideGroup.add(createBox(7.7, 0.20, 4.7, zenGravelMat, 3.6, -0.30, 14.6));
+
+  // Floating Voxel Lily Pads (睡莲) clustered along the calm riverbanks!
+  for (const [lx, lz, sc, hasBloom] of [
+    [-8.5, -13.6, 0.65, true], [-9.4, -14.2, 0.52, false], [-7.8, -14.5, 0.48, false],
+    [7.2, -13.8, 0.62, false], [8.1, -14.6, 0.55, true], [9.0, -13.9, 0.45, false],
+    [-13.5, -18.5, 0.68, true], [-14.6, -19.2, 0.52, false], [-12.8, -19.8, 0.50, false],
+    [-19.5, -6.5, 0.64, true], [-20.4, -5.8, 0.52, false], [-19.8, -7.6, 0.48, false],
+    [-18.8, 3.4, 0.66, false], [-19.6, 4.3, 0.54, true], [-18.2, 4.6, 0.46, false],
+    [-13.8, 9.6, 0.62, true], [-14.8, 8.9, 0.50, false], [-12.9, 10.4, 0.46, false],
+  ]) {
+    outsideGroup.add(createBox(sc, 0.05, sc, lilyMat, lx, -1.14, lz));
+    if (hasBloom) outsideGroup.add(createBox(0.16, 0.12, 0.16, lilyBloomMat, lx, -1.07, lz));
+  }
+
+  // Sculpted Mossy Boulders (青苔庭石 / 溪石) grounding shorelines, courtyard & Zen garden!
+  const boulderA = buildMossyBoulder(0);
+  const boulderB = buildMossyBoulder(1);
+  for (const [bx, by, bz, sc, rotY, type] of [
+    [1.8, -0.26, 13.8, 0.85, 0.4, 0],
+    [5.2, -0.26, 15.2, 0.95, 1.9, 1],
+    [3.8, -0.26, 15.8, 0.62, 2.7, 0],
+    [-10.4, -0.45, 11.2, 1.05, 0.8, 1],
+    [-16.6, -0.35, 12.6, 0.92, 2.2, 0],
+    [-10.6, -1.15, -13.2, 1.15, 0.5, 0],
+    [9.8, -1.15, -13.0, 1.10, -0.9, 1],
+    [-22.8, -1.15, -12.5, 1.25, 1.4, 0],
+    [-22.6, -1.15, 5.8, 1.18, 2.6, 1],
+    [11.8, -0.42, 13.6, 1.0, 0.3, 0],
+  ]) {
+    const rock = (type === 0 ? boulderA : boulderB).clone();
+    rock.position.set(bx, by, bz);
+    rock.scale.setScalar(sc);
+    rock.rotation.y = rotY;
+    outsideGroup.add(rock);
+  }
+
+  // Shoreline Marsh Reeds & Cattails (河畔芦苇丛)
+  const reedTpl = buildRiversideReeds();
+  for (const [rx, rz, sc, rotY] of [
+    [-10.2, -13.6, 1.05, 0.2], [-6.8, -12.8, 0.95, 1.1], [6.2, -12.8, 1.0, -0.6], [11.2, -13.2, 1.1, 0.8],
+    [-15.2, -23.5, 1.15, 0.5], [10.4, -23.4, 1.08, 2.0], [-23.4, -14.8, 1.1, 1.5], [-23.4, -7.2, 1.0, 0.4],
+    [-23.4, 2.2, 1.12, 2.4], [-23.4, 9.8, 1.05, -0.8], [-12.4, 10.6, 0.96, 1.3], [-13.2, 15.8, 1.08, 0.2],
+  ]) {
+    const rd = reedTpl.clone();
+    rd.position.set(rx, -1.18, rz);
+    rd.scale.setScalar(sc);
+    rd.rotation.y = rotY;
+    outsideGroup.add(rd);
+  }
+
+  // Night Bamboo Clusters (夜竹林) framing the South & East moss courtyards!
+  const bambooTpl = buildBambooCluster();
+  for (const [bx, by, bz, sc, rotY] of [
+    [-9.4, -0.35, 16.4, 1.08, 0.3],
+    [9.4, -0.35, 14.8, 1.12, 1.4],
+    [12.4, -0.35, 11.4, 1.05, 2.1],
+    [13.4, -0.35, 2.2, 1.18, 0.7],
+    [13.0, -0.35, -5.8, 1.10, -0.9],
+    [-16.6, -0.32, 14.5, 0.95, 1.8],
+    [0.2, -0.35, 17.6, 1.02, 2.6],
+  ]) {
+    const bm = bambooTpl.clone();
+    bm.position.set(bx, by, bz);
+    bm.scale.setScalar(sc);
+    bm.rotation.y = rotY;
+    outsideGroup.add(bm);
+  }
+
+  // Gnarled Night Pine Trees (夜松) anchoring the mountains, courtyards & riverbanks!
+  const pineTpl = buildNightPineTree();
+  for (const [px, py, pz, sc, rotY] of [
+    [-14.2, -0.1, -29.2, 1.15, 0.4],
+    [13.8, -0.1, -29.5, 1.22, 1.8],
+    [-2.5, 1.6, -36.5, 1.35, 0.9],
+    [22.0, 0.8, -32.0, 1.28, 2.3],
+    [-28.8, 0.1, -17.5, 1.20, 1.1],
+    [-29.2, 0.1, 3.2, 1.18, -0.5],
+    [-12.8, 0.3, 21.8, 1.16, 0.6],
+    [13.8, 0.3, 20.5, 1.20, 2.0],
+    [16.5, -0.3, 8.2, 1.12, 1.3],
+    [17.2, -0.3, -9.2, 1.18, -0.8],
+  ]) {
+    const pn = pineTpl.clone();
+    pn.position.set(px, py, pz);
+    pn.scale.setScalar(sc);
+    pn.rotation.y = rotY;
+    outsideGroup.add(pn);
+  }
+
+  // Carved Mossy Stone Garden Lanterns (苔石鬼火灯笼) grounding walkways, embankments & courtyard!
+  const stoneLanternCyan = buildStoneGardenLantern(0);
+  const stoneLanternJade = buildStoneGardenLantern(1);
+  const stoneLanternViolet = buildStoneGardenLantern(2);
+  for (const [lx, ly, lz, sc, v] of [
+    // North Bridge Landing & Spirit-Town Cobblestone Promenade
+    [-3.6, -0.05, -24.7, 0.95, 0],
+    [3.6, -0.05, -24.7, 0.95, 1],
+    [-11.8, -0.05, -24.9, 0.92, 2],
+    [12.2, -0.05, -24.9, 0.92, 0],
+    // West Riverfront Stone Promenade
+    [-24.9, 0.06, -13.5, 0.92, 0],
+    [-24.9, 0.06, -4.2, 0.95, 1],
+    [-24.9, 0.06, 5.2, 0.92, 2],
+    // South Moss & Zen Courtyard (right below 2F South windows!)
+    [-7.8, -0.34, 12.2, 0.88, 0],
+    [-1.4, -0.34, 12.6, 0.88, 1],
+    [7.8, -0.34, 12.8, 0.88, 2],
+    [-14.6, -0.26, 13.0, 0.86, 0],
+  ]) {
+    const sl = (v === 1 ? stoneLanternJade : v === 2 ? stoneLanternViolet : stoneLanternCyan).clone();
+    sl.position.set(lx, ly, lz);
+    sl.scale.setScalar(sc);
+    outsideGroup.add(sl);
+  }
+
+  // 7. Luminous Full Harvest Moon + double golden halo in the North-West twilight sky!
+  const moonG = new VoxelGrid();
+  moonG.ellipsoid(0, 0, 0, 6.4, 6.4, 2.5, 0xfff3c4, true);
+  moonG.ellipsoid(2, 1, 1, 3.4, 3.4, 2.0, 0xffe08a, true);
+  moonG.ellipsoid(-2, -1, 1, 2.4, 2.2, 2.0, 0xf2cb6d, true);
+  const moonMesh = moonG.compile({ voxelSize: 0.42, emissiveBoost: 1.85, castShadow: false, receiveShadow: false });
+  moonMesh.position.set(-22, 15.8, -36);
+  outsideGroup.add(moonMesh);
+  const moonHaloInner = createSoftGlowHalo(13.5, 0.55, 0xffe49c);
+  moonHaloInner.position.set(-22, 15.8, -35.2);
+  outsideGroup.add(moonHaloInner);
+  const moonHaloOuter = createSoftGlowHalo(24.0, 0.24, 0xffb866);
+  moonHaloOuter.position.set(-22, 15.8, -35.5);
+  outsideGroup.add(moonHaloOuter);
+
+  // 8. Shimmering Ghost-Fire Cyan/Jade & Warm Inn River Reflections (North + West water surfaces)
+  const reflMatCyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.55, 1.85), transparent: true, opacity: 0.52, toneMapped: false });
+  const reflMatJade = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.75, 1.12), transparent: true, opacity: 0.46, toneMapped: false });
+  const reflMatWarm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.65, 0.96, 0.36), transparent: true, opacity: 0.42, toneMapped: false });
+  for (let i = 0; i < 46; i++) {
+    const isWest = i >= 28;
+    const rx = isWest ? -14.2 - Math.random() * 9.2 : (Math.random() - 0.5) * 34;
+    const rz = isWest ? -12 + Math.random() * 24 : -13.0 - Math.random() * 10.2;
+    const mat = i % 3 === 0 ? reflMatWarm : i % 3 === 1 ? reflMatCyan : reflMatJade;
+    const strip = createBox(0.85 + Math.random() * 1.8, 0.04, 0.24, mat, rx, -1.12, rz);
     outsideGroup.add(strip);
     animated.riverStrips.push({ mesh: strip, baseX: strip.position.x, phase: Math.random() * 6.28 });
   }
 
   outsideGroup.add(buildDetailedBridge(-10.8));
 
-  const bridgeLight = new THREE.PointLight(0xff8e2b, 8.0, 20, 1.3);
+  const bridgeLight = new THREE.PointLight(0xff8e2b, 7.2, 18, 1.3);
   bridgeLight.position.set(0, 2.5, -14.8);
   scene.add(bridgeLight);
 
-  // Fine-Voxel Cherry Blossom Trees positioned neatly framing bridge & the Stage 4 Outdoor Terrace!
+  // 9. Illuminated Multi-Story Spirit Townhouses & Ryokan Inns grounded on Stone Plazas!
+  const innTall = buildSpiritTownhouse(3, 8, 0x24203b);
+  const innWide = buildSpiritTownhouse(2, 10, 0x2c2238);
+  const innCozy = buildSpiritTownhouse(2, 7, 0x222940);
+  const townPlacements = [
+    // North Riverfront Cobblestone Promenade (direct view out 2F North panoramic windows!)
+    [innTall, -8.5, -0.05, -28.6, 0.08, 1.12],
+    [innWide, 0.2, -0.05, -30.4, -0.04, 1.16],
+    [innTall, 9.6, -0.05, -28.2, -0.14, 1.08],
+    [innCozy, 18.2, 0.4, -29.6, -0.32, 1.05],
+    [innWide, -19.8, 1.4, -34.5, 0.28, 1.15],
+    // West Riverfront Stone Terrace (direct view out 2F West panoramic windows!)
+    [innTall, -28.6, 0.05, -10.5, Math.PI / 2 - 0.12, 1.10],
+    [innWide, -29.0, 0.05, -1.2, Math.PI / 2 + 0.06, 1.14],
+    [innCozy, -28.2, 0.05, 7.6, Math.PI / 2 + 0.16, 1.08],
+    // South Elevated Plaza (direct view out 2F South panoramic windows!)
+    [innWide, -9.2, 0.34, 22.8, Math.PI - 0.10, 1.08],
+    [innTall, 1.2, 0.34, 23.6, Math.PI + 0.05, 1.14],
+    [innCozy, 10.6, 0.34, 22.4, Math.PI + 0.18, 1.05],
+  ];
+  for (const [tpl, bx, by, bz, rotY, sc] of townPlacements) {
+    const b = tpl.clone();
+    b.position.set(bx, by, bz);
+    b.rotation.y = rotY;
+    b.scale.setScalar(sc);
+    outsideGroup.add(b);
+    const townHalo = createSoftGlowHalo(7.6 * sc, 0.28, 0xffaa42);
+    townHalo.position.set(bx, by + 3.4 * sc, bz);
+    outsideGroup.add(townHalo);
+    animated.glowHalos.push({ sprite: townHalo, baseOpacity: 0.28, phase: Math.random() * 6.28 });
+  }
+
+  // 10. Three Grand Illuminated Multi-Tier Spirit Pagodas framing the skyline!
+  const pagodaTemplate = buildVoxelPagoda();
+  for (const [px, py, pz, sc, rotY] of [
+    [-16.8, -0.05, -27.2, 1.05, 0.2],
+    [16.2, -0.05, -27.4, 0.96, -0.25],
+    [-28.8, 0.05, 15.2, 1.0, 0.45],
+  ]) {
+    const pg = pagodaTemplate.clone();
+    pg.position.set(px, py, pz);
+    pg.scale.setScalar(sc);
+    pg.rotation.y = rotY;
+    outsideGroup.add(pg);
+    const pHalo = createSoftGlowHalo(9.2 * sc, 0.32, 0xffb347);
+    pHalo.position.set(px, py + 5.4 * sc, pz);
+    outsideGroup.add(pHalo);
+    animated.glowHalos.push({ sprite: pHalo, baseOpacity: 0.32, phase: Math.random() * 6.28 });
+  }
+
+  // 11. Sacred Vermilion Torii Gates grounded cleanly at the Bridge Head, West River & South Courtyard!
+  const toriiTemplate = buildSacredTorii();
+  for (const [tx, ty, tz, rotY, sc] of [
+    [0.0, -0.05, -24.5, 0, 1.18],
+    [-20.8, -1.16, -4.2, Math.PI / 2, 1.05],
+    [-4.8, 0.12, 19.3, Math.PI, 0.96],
+  ]) {
+    const tr = toriiTemplate.clone();
+    tr.position.set(tx, ty, tz);
+    tr.rotation.y = rotY;
+    tr.scale.setScalar(sc);
+    outsideGroup.add(tr);
+    const tHalo = createColoredGlowHalo(4.6 * sc, 0.36, 0x3cecff);
+    tHalo.position.set(tx, ty + 2.3 * sc, tz);
+    outsideGroup.add(tHalo);
+    animated.glowHalos.push({ sprite: tHalo, baseOpacity: 0.36, phase: Math.random() * 6.28, isGhostFire: true });
+  }
+
+  // 12. Fine-Voxel Cherry Blossom Trees grounded along River Islets, Embankments & Courtyards (all >= 4.5m clear of walls!)
   const fineSakuraTemplate = buildFineSakuraTree();
   const treePositions = [
-    [-6.6, -0.7, -14.8, 1.08, 0.2],
-    [6.6, -0.7, -15.2, 1.02, -0.7],
-    [-18.8, -0.5, -4.5, 1.25, 1.1],
-    [-18.5, -0.5, 4.4, 1.18, 2.3],
-    [-12.6, -0.5, -11.4, 1.1, 0.5],
-    [-6.4, -0.7, -23.8, 1.28, -1.4],
-    [7.4, -0.7, -23.2, 1.18, 0.8],
+    [-9.0, -0.32, -15.6, 1.08, 0.2],
+    [9.2, -0.32, -15.8, 1.06, -0.7],
+    [-25.4, 0.05, -7.8, 1.28, 1.1],
+    [-25.6, 0.05, 3.6, 1.24, 2.3],
+    [-15.8, -0.30, 13.4, 1.12, 0.5],
+    [-6.6, -0.05, -25.4, 1.24, -1.4],
+    [7.6, -0.05, -25.2, 1.20, 0.8],
+    [-8.6, -0.34, 14.4, 1.18, 1.7],
+    [8.2, -0.34, 16.4, 1.16, -0.9],
   ];
   for (const [tx, ty, tz, sc, rotY] of treePositions) {
     const tree = fineSakuraTemplate.clone();
@@ -789,16 +1260,137 @@ export function buildBathhouseScene(scene) {
     outsideGroup.add(tree);
   }
 
+  // 13. 64 Living Sculpted Yokai Ghost-Fires (百鬼鬼火 / 狐火) replacing ALL Exterior Floating Lanterns!
+  // 3 palettes: 0 = Ghost Cyan (幽蓝), 1 = Jade Fox-Fire (灵翠), 2 = Mystic Violet (妖紫)
+  const ghostFireTpls = buildGhostFireTemplates();
+  const spawnGhostFire = ({ x, y, z, scale = 1.0, variant = 0, mode = 'hover', driftR = 1.1, bobH = 0.42, riseSpeed = 0 }) => {
+    const tpl = ghostFireTpls[variant % ghostFireTpls.length];
+    const root = new THREE.Group();
+    root.position.set(x, y, z);
+
+    const flame = tpl.flameMesh.clone();
+    flame.scale.setScalar(scale);
+    root.add(flame);
+
+    const tail = tpl.tailMesh.clone();
+    tail.scale.setScalar(scale);
+    root.add(tail);
+
+    const innerHalo = createColoredGlowHalo(2.25 * scale, 0.54, tpl.haloColor);
+    innerHalo.position.set(0, 0.30 * scale, 0);
+    root.add(innerHalo);
+    const outerHalo = createColoredGlowHalo(4.4 * scale, 0.20, tpl.haloColor);
+    outerHalo.position.set(0, 0.36 * scale, 0);
+    root.add(outerHalo);
+
+    const phase = Math.random() * Math.PI * 2;
+    animated.glowHalos.push({ sprite: innerHalo, baseOpacity: 0.54, phase, isGhostFire: true });
+    animated.glowHalos.push({ sprite: outerHalo, baseOpacity: 0.20, phase: phase + 1.1, isGhostFire: true });
+
+    outsideGroup.add(root);
+    animated.ghostFires.push({
+      group: root,
+      flame,
+      tail,
+      baseX: x,
+      baseY: y,
+      baseZ: z,
+      baseScale: scale,
+      mode,
+      driftR,
+      bobH,
+      riseSpeed,
+      minY: y - 1.5,
+      maxY: 16.8,
+      speed: 0.45 + Math.random() * 0.45,
+      phase,
+    });
+  };
+
+  // Tier A (26 wisps): Scenic Window-Level Drifting Ghost-Fires framing North, West & South 2F panoramic windows!
+  const windowGhostSpots = [
+    // North Bridge, Sakura & River Vista (x in [-14..14], z in [-22..-13])
+    [-11.2, 4.9, -15.4, 1.05, 0], [-7.4, 5.8, -17.2, 0.92, 1], [-4.2, 4.4, -14.8, 0.88, 0],
+    [-1.6, 5.5, -18.5, 1.02, 2], [2.2, 4.8, -15.6, 0.96, 0], [5.8, 6.0, -17.8, 1.05, 1],
+    [9.6, 4.6, -15.2, 0.90, 0], [12.4, 5.6, -19.0, 0.95, 2], [-9.2, 3.5, -20.5, 0.96, 1],
+    [4.4, 3.6, -21.2, 0.92, 0],
+    // West Moonlit River & Sakura Terrace Vista (x in [-22..-12], z in [-11..10])
+    [-14.2, 4.8, -9.2, 0.98, 0], [-17.5, 5.8, -5.6, 1.05, 1], [-13.8, 4.3, -1.8, 0.88, 2],
+    [-18.8, 5.4, 2.4, 1.02, 0], [-14.6, 4.9, 6.4, 0.94, 1], [-20.5, 3.8, -8.4, 0.92, 0],
+    [-21.2, 4.2, 0.8, 0.98, 2], [-17.8, 3.6, 8.8, 0.90, 0],
+    // South Moss Courtyard & Zen Garden Vista (x in [-11..10], z in [11..19])
+    [-8.6, 4.6, 13.2, 0.96, 0], [-4.8, 5.5, 15.8, 1.04, 1], [-1.2, 4.3, 13.4, 0.90, 2],
+    [2.8, 5.2, 14.8, 0.98, 0], [6.8, 4.7, 13.8, 0.92, 1], [9.8, 5.6, 16.6, 0.88, 0],
+    [-6.2, 3.3, 17.5, 0.94, 2], [4.2, 3.4, 17.2, 0.92, 0],
+  ];
+  for (const [gx, gy, gz, sc, v] of windowGhostSpots) {
+    spawnGhostFire({ x: gx, y: gy, z: gz, scale: sc, variant: v, mode: 'hover', driftR: 0.95 + Math.random() * 0.65, bobH: 0.42 + Math.random() * 0.3 });
+  }
+
+  // Tier B (22 wisps): High Wandering Sky Ghost-Fires spiraling gently across the moonlit twilight sky!
+  for (let i = 0; i < 22; i++) {
+    const sector = i % 3;
+    let sx, sz;
+    if (sector === 0) {
+      sx = (Math.random() - 0.5) * 36;
+      sz = -15.5 - Math.random() * 19;
+    } else if (sector === 1) {
+      sx = -14.5 - Math.random() * 18;
+      sz = -12 + Math.random() * 25;
+    } else {
+      sx = -13 + Math.random() * 26;
+      sz = 12.5 + Math.random() * 13;
+    }
+    const sy = 4.6 + Math.random() * 10.5;
+    const variant = i % 5 === 0 ? 2 : i % 3 === 0 ? 1 : 0;
+    spawnGhostFire({
+      x: sx,
+      y: sy,
+      z: sz,
+      scale: 0.72 + Math.random() * 0.48,
+      variant,
+      mode: 'rise',
+      driftR: 1.15 + Math.random() * 0.85,
+      riseSpeed: 0.16 + Math.random() * 0.22,
+    });
+  }
+
+  // Tier C (16 wisps): Low River-Skimming & Courtyard Ghost-Fires dancing right above the water & moss!
+  const lowGhostSpots = [
+    [-8.5, 0.15, -15.8, 0.84, 0], [-4.8, 0.35, -19.2, 0.78, 1], [5.4, 0.20, -16.8, 0.86, 0],
+    [9.8, 0.30, -19.6, 0.80, 2], [-14.2, 0.15, -19.4, 0.82, 1], [13.5, 0.25, -15.2, 0.76, 0],
+    [-18.4, 0.15, -9.6, 0.85, 0], [-20.2, 0.28, -2.4, 0.82, 1], [-18.6, 0.18, 4.8, 0.84, 2],
+    [-14.4, 0.55, 11.2, 0.80, 0], [-8.8, 0.85, 12.8, 0.78, 1], [-3.2, 0.95, 14.6, 0.82, 0],
+    [2.6, 0.75, 13.8, 0.84, 2], [6.4, 0.85, 15.0, 0.78, 1], [12.6, 0.95, 10.4, 0.76, 0],
+    [12.4, 1.05, -2.8, 0.80, 1],
+  ];
+  for (const [gx, gy, gz, sc, v] of lowGhostSpots) {
+    spawnGhostFire({ x: gx, y: gy, z: gz, scale: sc, variant: v, mode: 'hover', driftR: 0.75 + Math.random() * 0.55, bobH: 0.28 + Math.random() * 0.22 });
+  }
+
+  // 14. Twinkling Spirit-Wisp Fireflies & High Sakura Petals drifting right outside 2F windows!
+  const fireflyMatA = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 1.85, 2.0), toneMapped: false });
+  const fireflyMatB = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.65, 2.0, 1.35), toneMapped: false });
+  for (let i = 0; i < 30; i++) {
+    const isWest = i % 3 === 1;
+    const isSouth = i % 3 === 2;
+    const fx = isWest ? -10.6 - Math.random() * 7.8 : (Math.random() - 0.5) * 19;
+    const fz = isWest ? -9 + Math.random() * 18 : isSouth ? 9.8 + Math.random() * 6.8 : -11.8 - Math.random() * 7.8;
+    const fy = 4.0 + Math.random() * 3.2;
+    const ff = createBox(0.075, 0.075, 0.075, i % 2 === 0 ? fireflyMatA : fireflyMatB, fx, fy, fz);
+    outsideGroup.add(ff);
+    animated.fireflies.push({ mesh: ff, baseX: fx, baseY: fy, baseZ: fz, phase: Math.random() * 6.28 });
+  }
+
   const petalMat = new THREE.MeshBasicMaterial({ color: 0xffb3d1, transparent: true, opacity: 0.85 });
-  for (let i = 0; i < 32; i++) {
-    const petal = createBox(0.09, 0.035, 0.09, petalMat, -4 + (Math.random() - 0.5) * 24, 1 + Math.random() * 5.8, -12.5 - Math.random() * 13);
+  for (let i = 0; i < 42; i++) {
+    const isWest = i >= 26;
+    const px = isWest ? -10.5 - Math.random() * 10 : -4 + (Math.random() - 0.5) * 24;
+    const pz = isWest ? -9 + Math.random() * 18 : -12.2 - Math.random() * 13;
+    const petal = createBox(0.09, 0.035, 0.09, petalMat, px, 1.5 + Math.random() * 6.4, pz);
     scene.add(petal);
     animated.petals.push({ mesh: petal, speedY: 0.24 + Math.random() * 0.2, driftX: 0.22 + Math.random() * 0.25, phase: Math.random() * 6.28 });
   }
-
-  const pagoda = buildVoxelPagoda();
-  pagoda.position.set(-14.5, -0.8, -26.0);
-  outsideGroup.add(pagoda);
 
   const rainGroup = new THREE.Group();
   rainGroup.visible = false;
@@ -1571,6 +2163,148 @@ export function buildBathhouseScene(scene) {
     iv.add(sk);
   });
 
+  // =========================================================================
+  // 2F DISHWASHING SINK STATION (二楼洗碗池 · 脏碗堆 + 净碗架 + 铜龙头 + 漂浮状态牌!)
+  // Seamlessly extends the East kitchen line at (x=7.65, z=5.45), wide clear floor in front!
+  // =========================================================================
+  const sinkGroup = new THREE.Group();
+  sinkGroup.position.set(7.65, FLOOR2_Y, 5.45);
+  secondFloorGroup.add(sinkGroup);
+  addCollider(6.88, 8.6, 4.55, 6.35, 'dishSink2', 2);
+
+  // Sculpted timber & granite dishwashing basin + curved brass faucet
+  const sinkGrid = new VoxelGrid();
+  const sDark = 0x452210, sWood = 0x7d4522, sStone = 0x807a74, sStoneIn = 0x5c5854;
+  const sBrass = 0xd9a134, sWater = 0x5ce6e6, sFoam = 0xe8fdff;
+  // Cabinet base (1.40m x 1.72m x 0.68m -> vs = 0.045)
+  sinkGrid.box(-15, 0, -19, 15, 13, 19, sWood);
+  sinkGrid.box(-16, 0, -20, 16, 2, 20, sDark);
+  sinkGrid.box(-16, 13, -20, 16, 15, 20, sDark);
+  for (let z = -17; z <= 17; z += 4) sinkGrid.box(-16, 3, z, -16, 12, z, sDark);
+  // Granite sink basin recessed in center-left (z = -15..4)
+  sinkGrid.box(-13, 14, -15, 11, 17, 4, sStone);
+  sinkGrid.clearBox(-10, 12, -12, 8, 18, 1);
+  sinkGrid.box(-10, 11, -12, 8, 12, 1, sStoneIn);
+  sinkGrid.box(-10, 13, -12, 8, 14, 1, sWater, true); // shimmering soapy water!
+  // Soapy foam bubbles floating on basin water
+  sinkGrid.box(-8, 15, -10, -5, 15, -7, sFoam, true);
+  sinkGrid.box(2, 15, -5, 5, 15, -2, sFoam, true);
+  sinkGrid.box(-4, 15, -3, -2, 15, -1, sFoam, true);
+  // Curved brass gooseneck faucet rising from the back of the basin!
+  sinkGrid.box(8, 17, -7, 10, 26, -5, sBrass);
+  sinkGrid.box(1, 25, -7, 10, 27, -5, sBrass);
+  sinkGrid.box(1, 22, -7, 3, 25, -5, sBrass);
+  // Wooden drying rack shelf on the right side (z = 6..18) for clean bowls!
+  sinkGrid.box(-12, 15, 6, 12, 16, 18, 0xa86a34);
+  sinkGrid.box(10, 16, 6, 12, 27, 8, sDark);
+  sinkGrid.box(10, 16, 16, 12, 27, 18, sDark);
+  sinkGrid.box(4, 24, 6, 12, 25, 18, 0xb8783e); // upper drying tier!
+  sinkGroup.add(sinkGrid.compile({ voxelSize: 0.045, roughness: 0.72, emissiveBoost: 1.25 }));
+
+  // Animated water trickle under brass faucet
+  const sinkWaterStream = createBox(
+    0.055,
+    0.42,
+    0.055,
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 1.45, 1.55), transparent: true, opacity: 0.78, toneMapped: false }),
+    0.08,
+    0.84,
+    -0.27
+  );
+  sinkWaterStream.visible = false;
+  sinkGroup.add(sinkWaterStream);
+
+  // Live Dirty Bowl Stack (grows visibly in the sink as dirty bowls accumulate!)
+  const dirtyBowlMeshes = [];
+  for (let i = 0; i < 8; i++) {
+    const bg = new VoxelGrid();
+    bg.roundBox(-3, 0, -3, 3, 2, 3, 0xd6cdb8);
+    bg.box(-2, 2, -2, 2, 2, 2, 0x877259);
+    const bm = bg.compile({ voxelSize: 0.036, roughness: 0.78 });
+    bm.position.set(-0.22 + (i % 2) * 0.28, 0.68 + Math.floor(i / 2) * 0.095, -0.34 + (i % 2) * 0.16);
+    bm.visible = false;
+    sinkGroup.add(bm);
+    dirtyBowlMeshes.push(bm);
+  }
+
+  // Live Clean Ceramic Bowl Stack on the wooden drying rack!
+  const cleanBowlMeshes = [];
+  for (let i = 0; i < 14; i++) {
+    const cg = new VoxelGrid();
+    cg.roundBox(-3, 0, -3, 3, 2, 3, 0xf7faff);
+    cg.box(-3, 1, -3, 3, 1, 3, 0x4ea8de);
+    const cm = cg.compile({ voxelSize: 0.036, roughness: 0.42 });
+    const tier = i >= 8 ? 1 : 0;
+    const idxInTier = tier ? i - 8 : i;
+    const col = idxInTier % 2;
+    const stackH = Math.floor(idxInTier / 2);
+    cm.position.set(
+      tier ? 0.34 : -0.14 + col * 0.30,
+      (tier ? 1.14 : 0.73) + stackH * 0.088,
+      0.44 + (tier ? col * 0.28 : 0.14)
+    );
+    sinkGroup.add(cm);
+    cleanBowlMeshes.push(cm);
+  }
+
+  // Floating 3D status badge right above the 2F Dishwashing Sink!
+  const dishSinkBadge = createCookStatusBadge();
+  dishSinkBadge.baseY = 1.62;
+  dishSinkBadge.sprite.position.set(-0.25, 1.62, 0.0);
+  dishSinkBadge.sprite.scale.set(1.36, 0.40, 1);
+  sinkGroup.add(dishSinkBadge.sprite);
+  animated.cookBadges.set('dishSink', dishSinkBadge);
+
+  const dishSinkWorldPos = new THREE.Vector3(7.45, FLOOR2_Y + 0.78, 5.45);
+  const sinkProxy = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.6, 1.95), new THREE.MeshBasicMaterial({ visible: false }));
+  sinkProxy.position.set(-0.1, 0.85, 0);
+  sinkGroup.add(sinkProxy);
+  interactables.push({
+    mesh: sinkProxy,
+    type: 'dishSink',
+    id: 'dishSink',
+    label: '在二楼洗碗池刷洗脏碗',
+    data: { worldPos: dishSinkWorldPos },
+  });
+
+  const setDishSinkVisual = (cleanBowls, maxBowls, dirtyBowls, washProgress = 0, isWashing = false) => {
+    for (let i = 0; i < cleanBowlMeshes.length; i++) {
+      cleanBowlMeshes[i].visible = i < cleanBowls;
+    }
+    for (let i = 0; i < dirtyBowlMeshes.length; i++) {
+      dirtyBowlMeshes[i].visible = i < dirtyBowls;
+    }
+    sinkWaterStream.visible = isWashing || dirtyBowls > 0;
+    if (cleanBowls <= 0) {
+      setCookBadge('dishSink', {
+        visible: true,
+        text: dirtyBowls > 0 ? `⚠️ 没碗啦！点我刷碗 (${dirtyBowls}脏)` : '⚠️ 没净碗！等收桌洗碗',
+        progress: Math.max(0.12, washProgress),
+        border: '#ff5247',
+        barColor: '#ff5247',
+        pulse: true,
+      });
+    } else if (dirtyBowls > 0) {
+      setCookBadge('dishSink', {
+        visible: true,
+        text: `🧼 洗碗池 · 净${cleanBowls}/${maxBowls} · 脏${dirtyBowls}`,
+        progress: washProgress > 0.02 ? washProgress : cleanBowls / Math.max(1, maxBowls),
+        border: '#5ce6e6',
+        barColor: '#5ce6e6',
+        pulse: cleanBowls <= 2 || isWashing,
+      });
+    } else {
+      setCookBadge('dishSink', {
+        visible: true,
+        text: `✨ 洗碗池 · 净碗 ${cleanBowls}/${maxBowls}`,
+        progress: cleanBowls / Math.max(1, maxBowls),
+        border: '#72e690',
+        barColor: '#72e690',
+        pulse: false,
+      });
+    }
+  };
+
   const setGrillVisual = (dishId, phase) => {
     const slot = animated.grillSlots.get(dishId);
     if (!slot) return;
@@ -2093,8 +2827,13 @@ export function buildBathhouseScene(scene) {
       l.light.color.copy(_curLanternColor);
     }
     for (const h of animated.glowHalos) {
-      const breathe = 1 + Math.sin(elapsed * 2.6 + h.phase) * 0.09;
-      h.sprite.material.opacity = h.baseOpacity * (0.72 + warmth * 0.32) * breathe;
+      if (h.isGhostFire) {
+        const ghostPulse = 0.84 + Math.sin(elapsed * 3.3 + h.phase) * 0.22;
+        h.sprite.material.opacity = h.baseOpacity * ghostPulse;
+      } else {
+        const breathe = 1 + Math.sin(elapsed * 2.6 + h.phase) * 0.09;
+        h.sprite.material.opacity = h.baseOpacity * (0.72 + warmth * 0.32) * breathe;
+      }
     }
     for (const lm of animated.lanternMeshes) {
       lm.group.rotation.z = Math.sin(elapsed * 1.15 + lm.phase) * 0.022;
@@ -2152,7 +2891,32 @@ export function buildBathhouseScene(scene) {
       p.mesh.position.x += Math.sin(elapsed * 1.4 + p.phase) * dt * p.driftX;
       p.mesh.rotation.x += dt * 1.4;
       p.mesh.rotation.y += dt * 1.1;
-      if (p.mesh.position.y < -0.5) p.mesh.position.y = 5.8;
+      if (p.mesh.position.y < -0.5) p.mesh.position.y = 7.6;
+    }
+    for (const gf of animated.ghostFires) {
+      const t = elapsed * gf.speed + gf.phase;
+      gf.group.position.x = gf.baseX + Math.sin(t) * gf.driftR;
+      gf.group.position.z = gf.baseZ + Math.sin(t * 0.72 + 1.1) * gf.driftR * 0.82;
+      if (gf.mode === 'rise') {
+        gf.group.position.y += dt * gf.riseSpeed;
+        if (gf.group.position.y > gf.maxY) gf.group.position.y = 3.2;
+      } else {
+        gf.group.position.y = gf.baseY + Math.sin(t * 1.45) * gf.bobH;
+      }
+      // Living flame tongue stretch + swirling detached spirit embers!
+      const flickerY = 0.90 + Math.sin(elapsed * 7.2 + gf.phase * 2.3) * 0.14;
+      const flickerXZ = 0.96 + Math.cos(elapsed * 5.8 + gf.phase) * 0.06;
+      gf.flame.scale.set(gf.baseScale * flickerXZ, gf.baseScale * flickerY, gf.baseScale * flickerXZ);
+      gf.flame.rotation.y = Math.sin(t * 0.9) * 0.5;
+      gf.tail.rotation.y += dt * 1.55;
+      gf.tail.position.y = Math.sin(elapsed * 4.8 + gf.phase) * 0.09 * gf.baseScale;
+    }
+    for (const ff of animated.fireflies) {
+      ff.mesh.position.x = ff.baseX + Math.sin(elapsed * 1.1 + ff.phase) * 0.55;
+      ff.mesh.position.y = ff.baseY + Math.sin(elapsed * 1.8 + ff.phase * 1.3) * 0.35;
+      ff.mesh.position.z = ff.baseZ + Math.cos(elapsed * 0.9 + ff.phase) * 0.55;
+      const pulse = 0.55 + Math.max(0, Math.sin(elapsed * 3.6 + ff.phase * 2.0)) * 0.9;
+      ff.mesh.scale.setScalar(pulse);
     }
     for (const rs of animated.riverStrips) {
       rs.mesh.position.x = rs.baseX + Math.sin(elapsed * 1.6 + rs.phase) * 0.28;
@@ -2343,8 +3107,13 @@ export function buildBathhouseScene(scene) {
     boilerPoint: new THREE.Vector3(6.1, 0, -3.2),
     stairBottomPoint: new THREE.Vector3(3.4, 0, 6.95),
     stairTopPoint: new THREE.Vector3(-4.6, FLOOR2_Y, 6.95),
-    kitchenChefPos: new THREE.Vector3(5.65, FLOOR2_Y, -0.1),
-    waiterIdlePos: new THREE.Vector3(-4.5, FLOOR2_Y, 3.8),
+    kitchenChefPos: new THREE.Vector3(5.65, FLOOR2_Y, -1.2),
+    kitchenChefPos2: new THREE.Vector3(5.65, FLOOR2_Y, 1.85),
+    waiterIdlePos: new THREE.Vector3(-4.2, FLOOR2_Y, 3.8),
+    waiterIdlePos2: new THREE.Vector3(5.2, FLOOR2_Y, 4.95),
+    dishSinkPos: new THREE.Vector3(6.1, FLOOR2_Y, 5.45),
+    dishSinkWorldPos,
+    setDishSinkVisual,
     getWalkableFloorY,
     applyTubVisual,
     setShopStage,

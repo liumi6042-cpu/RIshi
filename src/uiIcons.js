@@ -513,6 +513,99 @@ export const STAFF_PORTRAITS = {
     <rect x="4" y="11" width="8" height="4" fill="#d93b26"/>
     <rect x="6" y="12" width="4" height="3" fill="#fff4e0"/>
   `),
+  dishRack: svgWrap('0 0 16 16', `
+    <rect x="2" y="2" width="2" height="12" fill="#7d431e"/>
+    <rect x="12" y="2" width="2" height="12" fill="#7d431e"/>
+    <rect x="2" y="7" width="12" height="2" fill="#a86232"/>
+    <rect x="2" y="12" width="12" height="2" fill="#a86232"/>
+    <rect x="4" y="4" width="3" height="3" fill="#f5f8fc"/>
+    <rect x="9" y="4" width="3" height="3" fill="#f5f8fc"/>
+    <rect x="5" y="5" width="1" height="1" fill="#52b8e0"/>
+    <rect x="10" y="5" width="1" height="1" fill="#52b8e0"/>
+    <rect x="4" y="9" width="3" height="3" fill="#fff5e0"/>
+    <rect x="9" y="9" width="3" height="3" fill="#fff5e0"/>
+  `),
+  tanukiPorter: svgWrap('0 0 16 16', `
+    <rect x="3" y="2" width="3" height="2" fill="#7a4b26"/>
+    <rect x="10" y="2" width="3" height="2" fill="#7a4b26"/>
+    <rect x="3" y="4" width="10" height="7" fill="#c78b4e"/>
+    <rect x="4" y="6" width="3" height="2" fill="#422614"/>
+    <rect x="9" y="6" width="3" height="2" fill="#422614"/>
+    <rect x="5" y="6" width="1" height="1" fill="#fff"/>
+    <rect x="10" y="6" width="1" height="1" fill="#fff"/>
+    <rect x="7" y="8" width="2" height="2" fill="#2b180e"/>
+    <rect x="4" y="11" width="8" height="4" fill="#3a7d38"/>
+    <rect x="6" y="12" width="4" height="3" fill="#f5ecd8"/>
+  `),
+  yukiAttendant: svgWrap('0 0 16 16', `
+    <rect x="3" y="2" width="10" height="3" fill="#2a3b59"/>
+    <rect x="2" y="4" width="2" height="7" fill="#2a3b59"/>
+    <rect x="12" y="4" width="2" height="7" fill="#2a3b59"/>
+    <rect x="4" y="4" width="8" height="7" fill="#eef9ff"/>
+    <rect x="5" y="6" width="2" height="2" fill="#3a8ee6"/>
+    <rect x="9" y="6" width="2" height="2" fill="#3a8ee6"/>
+    <rect x="7" y="9" width="2" height="1" fill="#ff9eb8"/>
+    <rect x="4" y="11" width="8" height="4" fill="#8ad8ff"/>
+    <rect x="6" y="11" width="4" height="4" fill="#ffffff"/>
+  `),
+  darumaBouncer: svgWrap('0 0 16 16', `
+    <rect x="4" y="2" width="8" height="2" fill="#c9241b"/>
+    <rect x="2" y="4" width="12" height="9" fill="#d92b21"/>
+    <rect x="4" y="13" width="8" height="2" fill="#a81b14"/>
+    <rect x="4" y="5" width="8" height="5" fill="#fff0d4"/>
+    <rect x="4" y="5" width="3" height="1" fill="#1c120d"/>
+    <rect x="9" y="5" width="3" height="1" fill="#1c120d"/>
+    <rect x="5" y="7" width="2" height="2" fill="#1c120d"/>
+    <rect x="9" y="7" width="2" height="2" fill="#1c120d"/>
+    <rect x="5" y="11" width="6" height="2" fill="#ffd23f"/>
+  `),
+  shibaGrill: svgWrap('0 0 16 16', `
+    <rect x="3" y="2" width="2" height="3" fill="#d97524"/>
+    <rect x="11" y="2" width="2" height="3" fill="#d97524"/>
+    <rect x="3" y="4" width="10" height="7" fill="#eb8d36"/>
+    <rect x="3" y="4" width="10" height="2" fill="#d9291e"/>
+    <rect x="5" y="8" width="6" height="3" fill="#fff5e0"/>
+    <rect x="5" y="6" width="2" height="2" fill="#1f130c"/>
+    <rect x="9" y="6" width="2" height="2" fill="#1f130c"/>
+    <rect x="7" y="8" width="2" height="1" fill="#24150e"/>
+    <rect x="4" y="11" width="8" height="4" fill="#2e2422"/>
+    <rect x="7" y="12" width="2" height="3" fill="#d9291e"/>
+  `),
+  owlSushi: svgWrap('0 0 16 16', `
+    <rect x="3" y="2" width="2" height="2" fill="#3a4566"/>
+    <rect x="11" y="2" width="2" height="2" fill="#3a4566"/>
+    <rect x="3" y="3" width="10" height="8" fill="#4f5e85"/>
+    <rect x="3" y="4" width="10" height="1" fill="#ffffff"/>
+    <rect x="4" y="6" width="3" height="3" fill="#ffd659"/>
+    <rect x="9" y="6" width="3" height="3" fill="#ffd659"/>
+    <rect x="5" y="7" width="1" height="1" fill="#1c130e"/>
+    <rect x="10" y="7" width="1" height="1" fill="#1c130e"/>
+    <rect x="7" y="8" width="2" height="2" fill="#eb9b2d"/>
+    <rect x="4" y="11" width="8" height="4" fill="#222a40"/>
+    <rect x="6" y="11" width="4" height="4" fill="#e6e9f2"/>
+  `),
+  blackCatWasher: svgWrap('0 0 16 16', `
+    <rect x="3" y="2" width="2" height="3" fill="#242026"/>
+    <rect x="11" y="2" width="2" height="3" fill="#242026"/>
+    <rect x="3" y="4" width="10" height="7" fill="#2d2930"/>
+    <rect x="5" y="6" width="2" height="2" fill="#78f0d8"/>
+    <rect x="9" y="6" width="2" height="2" fill="#78f0d8"/>
+    <rect x="7" y="8" width="2" height="1" fill="#ff9eb5"/>
+    <rect x="4" y="11" width="8" height="4" fill="#2f7db8"/>
+    <rect x="6" y="12" width="4" height="3" fill="#9ee8ff"/>
+  `),
+  manekiHost: svgWrap('0 0 16 16', `
+    <rect x="3" y="2" width="2" height="3" fill="#f09536"/>
+    <rect x="11" y="2" width="2" height="3" fill="#f09536"/>
+    <rect x="3" y="4" width="10" height="7" fill="#ffb04f"/>
+    <rect x="5" y="8" width="6" height="3" fill="#fff7e6"/>
+    <rect x="5" y="6" width="2" height="2" fill="#24150e"/>
+    <rect x="9" y="6" width="2" height="2" fill="#24150e"/>
+    <rect x="7" y="8" width="2" height="1" fill="#ff8ca8"/>
+    <rect x="4" y="11" width="8" height="2" fill="#d92b21"/>
+    <rect x="7" y="11" width="2" height="2" fill="#ffd94a"/>
+    <rect x="4" y="13" width="8" height="2" fill="#ffe29e"/>
+  `),
 };
 
 // --- Held Item Pixel Icons (for Bottom-Left Vermilion Tray) ---

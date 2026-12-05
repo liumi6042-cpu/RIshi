@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VoxelGrid } from './voxelEngine.js';
 
 let softGlowTexCache = null;
+let neutralGlowTexCache = null;
 
 /**
  * Generates a silky smooth radial-gradient glow texture for soft radiating lantern/fire auras
@@ -30,9 +31,50 @@ export function getSoftGlowTexture() {
   return tex;
 }
 
+/**
+ * Pure neutral-white radial glow texture so cool tints (ghost cyan, jade fox-fire, mystic violet)
+ * stay jewel-bright instead of getting muddied by orange channel multiplication.
+ */
+export function getNeutralGlowTexture() {
+  if (neutralGlowTexCache) return neutralGlowTexCache;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const grad = ctx.createRadialGradient(cx, cx, 2, cx, cx, cx);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.96)');
+  grad.addColorStop(0.20, 'rgba(245, 252, 255, 0.62)');
+  grad.addColorStop(0.48, 'rgba(220, 240, 255, 0.24)');
+  grad.addColorStop(0.78, 'rgba(200, 230, 255, 0.05)');
+  grad.addColorStop(1.0, 'rgba(180, 220, 255, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  neutralGlowTexCache = tex;
+  return tex;
+}
+
 export function createSoftGlowHalo(scale = 2.6, opacity = 0.55, tint = 0xffa644) {
   const mat = new THREE.SpriteMaterial({
     map: getSoftGlowTexture(),
+    color: tint,
+    transparent: true,
+    opacity,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(scale, scale, 1);
+  return sprite;
+}
+
+export function createColoredGlowHalo(scale = 2.6, opacity = 0.55, tint = 0x3cecff) {
+  const mat = new THREE.SpriteMaterial({
+    map: getNeutralGlowTexture(),
     color: tint,
     transparent: true,
     opacity,
@@ -196,22 +238,112 @@ export function buildDetailedOpenColonnade(lengthMeters = 12.6) {
     }
   }
   g.box(-1, 8, -halfL, 2, 9, halfL, darkWood);
-  // Top lintel & carved transom slats (栏间格栅)
-  g.box(-1, 35, -halfL, 2, 38, halfL, darkWood);
+  // Top lintel & carved transom slats (栏间格栅) — cleanly capped at 3.55m UNDER 2F floor!
+  g.box(-1, 32, -halfL, 2, 34, halfL, darkWood);
   for (let z = -halfL; z <= halfL; z += 2) {
-    g.box(0, 32, z, 1, 35, z, cedar);
+    g.box(0, 29, z, 1, 32, z, cedar);
   }
-  g.box(0, 31, -halfL, 1, 32, halfL, darkWood);
+  g.box(0, 28, -halfL, 1, 29, halfL, darkWood);
 
   // Rhythmic sculpted window mullions leaving clear scenic openings!
   for (let z = -halfL; z <= halfL; z += 14) {
-    g.box(-1, 9, z, 2, 35, z + 1, darkWood);
+    g.box(-1, 9, z, 2, 32, z + 1, darkWood);
     // Decorative top & bottom lattice framing near each post
     g.box(0, 10, z - 2, 1, 12, z + 3, cedar);
-    g.box(0, 29, z - 2, 1, 31, z + 3, cedar);
+    g.box(0, 26, z - 2, 1, 28, z + 3, cedar);
   }
 
   return g.compile({ voxelSize: vs, roughness: 0.74, jitter: 0.035 });
+}
+
+/**
+ * Breezy 2nd-Floor Panoramic Japanese Izakaya Balcony Window (二楼敞轩观景大窗):
+ * - Low carved timber dado & vermilion viewing rail (0 -> 0.92m)
+ * - Huge wide-open scenic window bay (0.92 -> 2.95m) framing the twilight spirit town outside!
+ * - Flanking half-open warm glowing shoji sliding shutters (with tag `isShojiPaper` for wall skins!)
+ * - Ornate carved wooden transom lattice (栏间格栅) & outer eaves bracket along the top!
+ */
+export function buildSecondFloorScenicWindow(widthMeters = 6.2, heightMeters = 3.65) {
+  const root = new THREE.Group();
+  const vs = 0.068;
+  const halfW = Math.round(widthMeters / vs / 2);
+  const maxY = Math.round(heightMeters / vs);
+  const railTop = Math.round(0.92 / vs);    // ~14
+  const winTop = Math.round(2.96 / vs);     // ~44
+  const shutterW = Math.max(8, Math.round(halfW * 0.24)); // cozy half-open side shoji shutters!
+
+  const frameGrid = new VoxelGrid();
+  const darkWood = 0x452210;
+  const cedar = 0x703b1d;
+  const warmWood = 0x945328;
+  const vermilion = 0xc4301c;
+  const gold = 0xe3a834;
+
+  // 1. Low wainscoted dado wall & sill shelf (0 -> 0.68m)
+  const dadoTop = Math.round(0.66 / vs);
+  for (let x = -halfW; x <= halfW; x++) {
+    const seam = Math.abs(x) % 5 === 0;
+    frameGrid.box(x, 0, -1, x, dadoTop, 1, seam ? darkWood : cedar);
+  }
+  frameGrid.box(-halfW, 0, -2, halfW, 1, 2, darkWood);
+  frameGrid.box(-halfW, dadoTop, -2, halfW, dadoTop + 1, 2, darkWood);
+
+  // 2. Open scenic vermilion viewing balustrade above dado (0.66 -> 0.94m)
+  frameGrid.box(-halfW, railTop, -1, halfW, railTop + 1, 2, vermilion);
+  for (let x = -halfW + 4; x <= halfW - 4; x += 6) {
+    const isPost = Math.abs(x) % 18 === 0;
+    frameGrid.box(x, dadoTop + 1, 0, x + (isPost ? 1 : 0), railTop, 1, isPost ? darkWood : warmWood);
+    if (isPost) frameGrid.set(x, railTop + 2, 0, gold, true);
+  }
+
+  // 3. Outer side posts & upper transom lattice (栏间格栅, 2.96 -> 3.65m)
+  frameGrid.box(-halfW, 0, -2, -halfW + 2, maxY, 2, darkWood);
+  frameGrid.box(halfW - 2, 0, -2, halfW, maxY, 2, darkWood);
+  frameGrid.box(-halfW, winTop, -2, halfW, winTop + 2, 2, darkWood);
+  frameGrid.box(-halfW, maxY - 2, -2, halfW, maxY, 2, darkWood);
+  for (let x = -halfW + 3; x <= halfW - 3; x += 3) {
+    frameGrid.box(x, winTop + 2, 0, x, maxY - 2, 0, cedar);
+  }
+  // Subtle decorative center diamond crest in the upper transom
+  frameGrid.box(-4, winTop + 4, 0, 4, winTop + 5, 1, gold);
+  // Slanted exterior eave awning beam projecting outward (-Z) outside window top!
+  frameGrid.box(-halfW - 1, maxY - 3, -6, halfW + 1, maxY - 1, -2, darkWood);
+  frameGrid.box(-halfW, maxY - 4, -8, halfW, maxY - 3, -5, cedar);
+
+  // 4. Flanking half-open shoji sliding-door wood frames (left & right 12% edges)
+  const shutterSides = [
+    [-halfW + 3, -halfW + 3 + shutterW],
+    [halfW - 3 - shutterW, halfW - 3],
+  ];
+  for (const [x0, x1] of shutterSides) {
+    frameGrid.box(x0, dadoTop + 2, -1, x0, winTop, 0, darkWood);
+    frameGrid.box(x1, dadoTop + 2, -1, x1, winTop, 0, darkWood);
+    const midX = Math.round((x0 + x1) / 2);
+    frameGrid.box(midX, dadoTop + 2, 0, midX, winTop, 0, cedar);
+    for (let y = dadoTop + 7; y < winTop; y += 6) {
+      frameGrid.box(x0, y, 0, x1, y, 0, cedar);
+    }
+  }
+  root.add(frameGrid.compile({ voxelSize: vs, roughness: 0.72, jitter: 0.024, emissiveBoost: 1.25 }));
+
+  // 5. Warm glowing washi paper panes inside the two half-open side shutters (supports Wall Skins!)
+  const paperW = shutterW * vs;
+  const paperH = (winTop - dadoTop - 2) * vs;
+  const paperY = (dadoTop + 2) * vs + paperH / 2;
+  const paperMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.08, 0.84, 0.50),
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  for (const [x0, x1] of shutterSides) {
+    const cx = ((x0 + x1) / 2) * vs;
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(paperW, paperH), paperMat.clone());
+    pane.position.set(cx, paperY, -0.02);
+    pane.userData.isShojiPaper = true;
+    root.add(pane);
+  }
+
+  return root;
 }
 
 /**
@@ -393,8 +525,9 @@ export function buildDetailedBridge(startZ = -10.8) {
   const redBright = 0xdb3d24;
   const darkWood = 0x42200e;
   const gold = 0xebaf38;
-  const stone = 0x857d75;
-  const paper = 0xffe49e;
+  const stone = 0x737078;
+  const spiritOuter = 0x3cecff;
+  const spiritCore = 0xe8ffff;
 
   const totalZ = 172; // ~13.4m long
   const halfW = 27;   // ~4.2m wide
@@ -428,9 +561,18 @@ export function buildDetailedBridge(startZ = -10.8) {
       if (zi % 40 === 0 && zi > 0 && zi < totalZ - 10) {
         for (const sx of [-halfW, halfW]) {
           g.box(sx - 2, archY + 1, z - 2, sx + 2, archY + 6, z + 2, stone);
-          g.box(sx - 2, archY + 16, z - 2, sx + 2, archY + 21, z + 2, paper, true);
-          g.box(sx - 3, archY + 22, z - 3, sx + 3, archY + 22, z + 3, darkWood);
-          g.box(sx - 1, archY + 23, z - 1, sx + 1, archY + 24, z + 1, darkWood);
+          // Carved stone lantern cradle holding an eerie Yokai ghost-fire wisp!
+          g.box(sx - 2, archY + 15, z - 2, sx + 2, archY + 15, z + 2, stone);
+          g.box(sx - 2, archY + 16, z - 2, sx - 2, archY + 21, z - 2, stone);
+          g.box(sx + 2, archY + 16, z - 2, sx + 2, archY + 21, z - 2, stone);
+          g.box(sx - 2, archY + 16, z + 2, sx - 2, archY + 21, z + 2, stone);
+          g.box(sx + 2, archY + 16, z + 2, sx + 2, archY + 21, z + 2, stone);
+          g.box(sx - 1, archY + 16, z - 1, sx + 1, archY + 19, z + 1, spiritOuter, true);
+          g.set(sx, archY + 18, z, spiritCore, true);
+          g.set(sx, archY + 20, z, spiritOuter, true);
+          g.box(sx - 3, archY + 22, z - 3, sx + 3, archY + 22, z + 3, stone);
+          g.box(sx - 2, archY + 23, z - 2, sx + 2, archY + 23, z + 2, darkWood);
+          g.box(sx - 1, archY + 24, z - 1, sx + 1, archY + 24, z + 1, stone);
         }
       }
     }
@@ -453,7 +595,7 @@ export function buildDetailedBridge(startZ = -10.8) {
     const ay = Math.sin(t * Math.PI) * 9.0 * vs + 18.5 * vs;
     const az = startZ - zi * vs;
     for (const sx of [-halfW * vs, halfW * vs]) {
-      const halo = createSoftGlowHalo(1.9, 0.42, 0xff9b38);
+      const halo = createColoredGlowHalo(2.15, 0.50, zi % 80 === 0 ? 0x42ffa8 : 0x3cecff);
       halo.position.set(sx, ay, az);
       group.add(halo);
     }
@@ -1028,6 +1170,236 @@ export function buildSouvenirDisplayShelf() {
   });
 
   return { group: root, trophies };
+}
+
+/**
+ * Compiles 3 authentic Yokai Ghost-Fire (鬼火 / 狐火) voxel templates:
+ * 0 = Ghost Cyan (幽蓝鬼火), 1 = Jade Fox-Fire (灵翠狐火), 2 = Mystic Violet (妖紫魂火).
+ * Each template provides a sculpted teardrop flame mesh + detached rising wisp-spark tail mesh
+ * so dozens of drifting spirit-fires render at 60 FPS with shared geometry!
+ */
+export function buildGhostFireTemplates() {
+  const palettes = [
+    { core: 0xebffff, mid: 0x42efff, outer: 0x1688ff, tip: 0x1f49d6, halo: 0x38ecff },
+    { core: 0xf0fff6, mid: 0x4dffae, outer: 0x12c976, tip: 0x0e7855, halo: 0x44ffa8 },
+    { core: 0xf7ecff, mid: 0xb778ff, outer: 0x733af5, tip: 0x431ba8, halo: 0xa66bff },
+  ];
+
+  return palettes.map((pal) => {
+    const fg = new VoxelGrid();
+    // Plump luminous teardrop base orb (y = 0..7)
+    fg.ellipsoid(0, 3.6, 0, 3.8, 3.6, 3.8, pal.outer, true);
+    fg.ellipsoid(0, 3.5, 0, 2.9, 2.9, 2.9, pal.mid, true);
+    fg.ellipsoid(0, 3.3, 0, 1.9, 2.0, 1.9, pal.core, true);
+
+    // Sculpted S-curved flickering flame tongue tapering upward (y = 6..15)
+    for (let y = 6; y <= 15; y++) {
+      const t = (y - 6) / 9;
+      const rad = Math.max(0.55, (1 - t) * 3.1);
+      const cx = Math.sin(t * Math.PI * 1.35) * 1.45;
+      const cz = Math.cos(t * Math.PI * 1.1) * 0.75;
+      const rInt = Math.ceil(rad);
+      for (let dx = -rInt; dx <= rInt; dx++) {
+        for (let dz = -rInt; dz <= rInt; dz++) {
+          const d = Math.hypot(dx, dz);
+          if (d <= rad) {
+            const col = t > 0.72 ? pal.tip : d < rad * 0.42 && t < 0.45 ? pal.core : d < rad * 0.78 ? pal.mid : pal.outer;
+            fg.set(Math.round(cx + dx), y, Math.round(cz + dz), col, true);
+          }
+        }
+      }
+    }
+
+    // Detached rising spirit spark droplets hovering above the flame tip!
+    const tg = new VoxelGrid();
+    tg.box(1, 17, 0, 2, 18, 1, pal.mid, true);
+    tg.set(-1, 19, 1, pal.core, true);
+    tg.set(1, 21, -1, pal.outer, true);
+    tg.set(-2, 11, 2, pal.mid, true);
+    tg.set(3, 8, -2, pal.mid, true);
+
+    return {
+      flameMesh: fg.compile({ voxelSize: 0.046, emissiveBoost: 1.95, castShadow: false, receiveShadow: false }),
+      tailMesh: tg.compile({ voxelSize: 0.046, emissiveBoost: 1.85, castShadow: false, receiveShadow: false }),
+      haloColor: pal.halo,
+    };
+  });
+}
+
+/**
+ * Moss-Dusted Japanese Stone Garden Lantern (苔石灯笼 / 雪见灯笼) housing a glowing Ghost-Fire flame!
+ */
+export function buildStoneGardenLantern(variant = 0) {
+  const root = new THREE.Group();
+  const g = new VoxelGrid();
+  const vs = 0.056;
+  const stone = 0x5c5e69;
+  const stoneDark = 0x41444f;
+  const stoneLight = 0x767885;
+  const moss = 0x2c4f3d;
+  const flameOuter = variant === 1 ? 0x45ffaa : variant === 2 ? 0xa86eff : 0x3cecff;
+  const flameCore = variant === 1 ? 0xeffff6 : variant === 2 ? 0xf6ebff : 0xebffff;
+
+  // Stepped mossy granite pedestal & slender carved shaft
+  g.roundBox(-6, 0, -6, 6, 2, 6, stoneDark);
+  g.roundBox(-5, 3, -5, 5, 4, 5, stone);
+  g.box(-4, 3, 4, -1, 4, 5, moss);
+  g.box(2, 1, -6, 5, 2, -4, moss);
+  g.cylinder(0, 5, 16, 0, 2.4, 2.4, stone);
+  g.roundBox(-5, 17, -5, 5, 18, 5, stoneLight);
+
+  // Open 4-corner stone firebox (火袋) with luminous Ghost-Fire nestled inside!
+  for (const sx of [-4, 4]) {
+    for (const sz of [-4, 4]) {
+      g.box(sx, 19, sz, sx, 26, sz, stoneDark);
+    }
+  }
+  g.ellipsoid(0, 22, 0, 2.4, 2.6, 2.4, flameOuter, true);
+  g.ellipsoid(0, 22, 0, 1.3, 1.5, 1.3, flameCore, true);
+  g.set(0, 25, 0, flameOuter, true);
+
+  // Broad curved stone umbrella roof (笠) + moss accents + lotus finial (宝珠)
+  g.roundBox(-8, 27, -8, 8, 28, 8, stone);
+  g.roundBox(-6, 29, -6, 6, 30, 6, stoneLight);
+  g.roundBox(-3, 31, -3, 3, 31, 3, stoneDark);
+  g.box(-1, 32, -1, 1, 34, 1, stoneLight);
+  g.box(-7, 29, 3, -4, 29, 6, moss);
+  g.box(3, 29, -7, 6, 29, -4, moss);
+
+  root.add(g.compile({ voxelSize: vs, roughness: 0.88, emissiveBoost: 1.85, castShadow: false, receiveShadow: false }));
+  const halo = createColoredGlowHalo(2.3, 0.48, flameOuter);
+  halo.position.set(0, 22.5 * vs, 0);
+  root.add(halo);
+  return root;
+}
+
+/**
+ * Gnarled Japanese Night Pine Tree (夜松) with cloud-pruned deep evergreen pads!
+ */
+export function buildNightPineTree() {
+  const g = new VoxelGrid();
+  const vs = 0.095;
+  const bark = 0x3b261b;
+  const barkDark = 0x261812;
+  const pine1 = 0x1a3b34;
+  const pine2 = 0x234f42;
+  const pine3 = 0x2f6351;
+
+  // Root flare & curving gnarled trunk
+  g.roundBox(-4, 0, -4, 4, 2, 4, barkDark);
+  for (let y = 0; y <= 30; y++) {
+    const cx = Math.round(Math.sin(y * 0.14) * 2.4);
+    const cz = Math.round(Math.cos(y * 0.11) * 1.4);
+    const r = y < 8 ? 2.4 : y < 20 ? 1.8 : 1.3;
+    g.cylinder(cx, y, y, cz, r, r, y % 4 === 0 ? barkDark : bark);
+  }
+  // Reaching side boughs
+  g.box(-11, 15, -1, 1, 17, 1, bark);
+  g.box(0, 21, -2, 12, 23, 0, bark);
+  g.box(-8, 25, -7, 0, 27, 1, bark);
+
+  // Cloud-pruned layered pine needle pads
+  const pads = [
+    [-11, 18, 0, 8.2, 3.0, 6.8],
+    [11, 24, -1, 8.6, 3.2, 7.2],
+    [-6, 28, -6, 7.5, 2.8, 6.6],
+    [2, 32, 2, 9.4, 3.6, 8.4],
+    [0, 36, 0, 6.8, 2.8, 6.2],
+  ];
+  for (const [px, py, pz, rx, ry, rz] of pads) {
+    g.ellipsoid(px, py, pz, rx, ry, rz, pine1);
+    g.ellipsoid(px, py + 1.2, pz, rx * 0.82, ry * 0.65, rz * 0.82, pine2);
+    g.ellipsoid(px - 0.5, py + 1.9, pz + 0.5, rx * 0.52, ry * 0.45, rz * 0.52, pine3);
+  }
+  return g.compile({ voxelSize: vs, roughness: 0.86, jitter: 0.03, castShadow: false, receiveShadow: false });
+}
+
+/**
+ * Slender Japanese Night Bamboo Cluster (夜竹林) for South & East moss courtyards!
+ */
+export function buildBambooCluster() {
+  const g = new VoxelGrid();
+  const vs = 0.072;
+  const stalk = 0x2c5c3e;
+  const node = 0x1c3d28;
+  const leaf1 = 0x234d36;
+  const leaf2 = 0x356e4b;
+
+  const stalks = [
+    [-5, -4, 48, 0.05],
+    [4, -3, 56, -0.04],
+    [-1, 4, 42, 0.06],
+    [6, 5, 52, -0.05],
+    [-6, 3, 38, 0.03],
+  ];
+  for (const [bx, bz, h, lean] of stalks) {
+    for (let y = 0; y <= h; y++) {
+      const sx = Math.round(bx + y * lean);
+      const col = y % 7 === 0 ? node : stalk;
+      g.box(sx, y, bz, sx + 1, y, bz + 1, col);
+      if (y > h * 0.52 && y % 6 === 0) {
+        g.box(sx - 4, y + 1, bz - 1, sx + 5, y + 1, bz + 2, leaf1);
+        g.box(sx - 2, y + 2, bz - 3, sx + 3, y + 2, bz + 4, leaf2);
+      }
+    }
+    const topX = Math.round(bx + h * lean);
+    g.ellipsoid(topX, h + 1, bz, 5.2, 2.2, 4.8, leaf1);
+    g.ellipsoid(topX, h + 2, bz, 3.6, 1.6, 3.4, leaf2);
+  }
+  return g.compile({ voxelSize: vs, roughness: 0.82, castShadow: false, receiveShadow: false });
+}
+
+/**
+ * Sculpted Moss-Capped River & Garden Boulder (青苔庭石 / 溪石).
+ */
+export function buildMossyBoulder(variant = 0) {
+  const g = new VoxelGrid();
+  const vs = 0.082;
+  const rock1 = 0x454954;
+  const rock2 = 0x575b66;
+  const rockDark = 0x31343e;
+  const moss1 = 0x264a38;
+  const moss2 = 0x35664b;
+
+  if (variant === 0) {
+    g.ellipsoid(0, 3, 0, 8.4, 4.8, 6.8, rock1);
+    g.ellipsoid(4, 2, 2, 5.4, 3.6, 5.2, rockDark);
+    g.ellipsoid(-2, 5.8, -1, 6.4, 2.2, 5.0, moss1);
+    g.ellipsoid(-1, 6.6, 0, 4.2, 1.4, 3.4, moss2);
+  } else {
+    g.ellipsoid(0, 4, 0, 6.2, 6.4, 5.6, rock2);
+    g.ellipsoid(-4, 2, 3, 4.6, 3.2, 4.2, rock1);
+    g.ellipsoid(0, 8.2, 0, 4.6, 2.2, 4.2, moss1);
+    g.ellipsoid(1, 9.2, -1, 2.8, 1.2, 2.6, moss2);
+  }
+  return g.compile({ voxelSize: vs, roughness: 0.9, jitter: 0.035, castShadow: false, receiveShadow: false });
+}
+
+/**
+ * Shoreline Marsh Reeds & Cattails (河畔芦苇丛) grounding the stone river embankments.
+ */
+export function buildRiversideReeds() {
+  const g = new VoxelGrid();
+  const vs = 0.068;
+  const stem = 0x284d37;
+  const stemBright = 0x366949;
+  const cattail = 0x593422;
+
+  const blades = [
+    [-4, -2, 16, true], [-2, 3, 21, false], [0, -3, 24, true],
+    [2, 2, 19, false], [4, -1, 22, true], [-3, 1, 14, false], [3, 4, 17, false],
+  ];
+  for (const [rx, rz, h, hasHead] of blades) {
+    for (let y = 0; y <= h; y++) {
+      const lean = y > h * 0.6 ? Math.sign(rx || 1) : 0;
+      g.set(rx + lean, y, rz, y % 3 === 0 ? stemBright : stem);
+    }
+    if (hasHead) {
+      const tipX = rx + Math.sign(rx || 1);
+      g.box(tipX, h - 3, rz, tipX, h, rz, cattail);
+    }
+  }
+  return g.compile({ voxelSize: vs, roughness: 0.85, castShadow: false, receiveShadow: false });
 }
 
 

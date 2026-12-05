@@ -433,32 +433,128 @@ function sculptKappaChef(g) {
 /**
  * 2F Agile Server: Calico Cat-Girl Waitress in red kimono apron with tray! (二楼三花猫娘传菜员)
  */
-function sculptCatWaiter(g) {
-  const cream = 0xfff5e4;
-  const orange = 0xe8832c;
-  const dark = 0x2c201b;
-  const kimono = 0xc9342b;
-  const apron = 0xfffaf0;
+function sculptCatWaiter(g, opts = {}) {
+  const cream = opts.cream ?? 0xfff5e4;
+  const patch1 = opts.patch1 ?? 0xe8832c;
+  const patch2 = opts.patch2 ?? 0x2c201b;
+  const kimono = opts.kimono ?? 0xc9342b;
+  const apron = opts.apron ?? 0xfffaf0;
+  const eye = opts.eye ?? 0x2c201b;
+  const eyeEmissive = Boolean(opts.eyeEmissive);
   const pink = 0xff9eb5;
 
-  // Red kimono + crisp white waitress apron
+  // Kimono + crisp waitress/washer apron
   g.box(-4, 0, -3, 4, 10, 3, kimono);
   g.box(-3, 1, 3, 3, 9, 4, apron);
-  g.box(-5, 6, -4, 5, 7, 4, apron); // waist ribbon bow
+  g.box(-5, 6, -4, 5, 7, 4, apron);
   g.box(-7, 4, -1, -5, 9, 2, kimono);
   g.box(5, 4, -1, 7, 9, 2, kimono);
-  // Cute round calico cat head + pointy ears + twitching tail
+  // Cute round cat head + pointy ears + twitching tail
   g.box(-5, 11, -4, 5, 18, 4, cream);
-  g.box(-5, 15, -4, -1, 18, 4, orange); // orange calico patch
-  g.box(2, 15, -3, 5, 18, 2, dark); // dark calico patch
-  g.box(-5, 19, -1, -2, 22, 1, orange);
-  g.box(2, 19, -1, 5, 22, 1, dark);
+  g.box(-5, 15, -4, -1, 18, 4, patch1);
+  g.box(2, 15, -3, 5, 18, 2, patch2);
+  g.box(-5, 19, -1, -2, 22, 1, patch1);
+  g.box(2, 19, -1, 5, 22, 1, patch2);
   g.set(-4, 20, 2, pink); g.set(4, 20, 2, pink);
-  g.set(-3, 14, 5, dark); g.set(3, 14, 5, dark);
+  g.set(-3, 14, 5, eye, eyeEmissive); g.set(3, 14, 5, eye, eyeEmissive);
   g.set(0, 13, 5, pink);
   g.set(-4, 13, 5, pink); g.set(4, 13, 5, pink);
-  g.box(-1, 4, -6, 1, 10, -4, orange); // raised cheerful cat tail!
+  g.box(-1, 4, -6, 1, 10, -4, patch1);
   g.box(-1, 10, -7, 1, 12, -5, cream);
+}
+
+function sculptTanukiPorter(g) {
+  const fur = 0xb87a3d;
+  const dark = 0x452815;
+  const belly = 0xf0deb8;
+  const apron = 0x3b7d38;
+  const white = 0xfff8eb;
+  g.box(-5, 0, -4, 5, 10, 4, apron);
+  g.box(-3, 1, 4, 3, 8, 4, white);
+  g.box(-7, 4, -1, -5, 9, 2, fur);
+  g.box(5, 4, -1, 7, 9, 2, fur);
+  g.box(-5, 11, -4, 5, 18, 4, fur);
+  g.box(-4, 14, 4, -1, 16, 4, dark);
+  g.box(1, 14, 4, 4, 16, 4, dark);
+  g.set(-2, 15, 5, 0xffffff, true); g.set(2, 15, 5, 0xffffff, true);
+  g.box(-1, 12, 4, 1, 13, 5, belly);
+  g.set(0, 13, 5, 0x1e130c);
+  g.box(-5, 19, -1, -3, 21, 1, dark);
+  g.box(3, 19, -1, 5, 21, 1, dark);
+  g.box(-2, 2, -8, 2, 7, -4, fur);
+  g.box(-2, 4, -8, 2, 5, -5, dark);
+}
+
+function sculptYukiAttendant(g) {
+  const skin = 0xf2faff;
+  const hair = 0x263554;
+  const kimono = 0x82d0ff;
+  const sash = 0xffffff;
+  g.box(-4, 0, -3, 4, 11, 3, kimono);
+  g.box(-4, 5, -4, 4, 7, 4, sash);
+  g.box(-7, 4, -1, -5, 9, 2, kimono);
+  g.box(5, 4, -1, 7, 9, 2, kimono);
+  g.box(-5, 11, -4, 5, 18, 4, skin);
+  g.box(-6, 10, -5, 6, 19, -2, hair);
+  g.box(-6, 17, -4, 6, 20, 4, hair);
+  g.set(-2, 15, 5, 0x2e82e0, true); g.set(2, 15, 5, 0x2e82e0, true);
+  g.set(-4, 13, 5, 0xff9ec2); g.set(4, 13, 5, 0xff9ec2);
+  g.set(0, 21, 1, 0xa8f5ff, true);
+}
+
+function sculptDarumaBouncer(g) {
+  const red = 0xd62920;
+  const gold = 0xf5c23b;
+  const face = 0xfff0d4;
+  const ink = 0x1e130c;
+  g.ellipsoid(0, 9, 0, 6.4, 8.6, 5.8, red);
+  g.box(-4, 10, 3, 4, 15, 6, face);
+  g.box(-4, 14, 6, -1, 14, 6, ink);
+  g.box(1, 14, 6, 4, 14, 6, ink);
+  g.set(-2, 12, 6, ink); g.set(2, 12, 6, ink);
+  g.box(-3, 4, 5, 3, 6, 6, gold, true);
+  g.box(-1, 2, 5, 1, 3, 6, gold, true);
+  g.box(-3, 18, -2, 3, 19, 2, gold, true);
+}
+
+function sculptShibaGrill(g) {
+  const fur = 0xe88a35;
+  const cream = 0xfff5de;
+  const coat = 0x2c2220;
+  const red = 0xd92b1e;
+  const dark = 0x1e130c;
+  g.box(-5, 0, -3, 5, 11, 3, coat);
+  g.box(-1, 2, 3, 1, 10, 4, red);
+  g.box(-7, 5, -1, -5, 10, 2, coat);
+  g.box(5, 5, -1, 7, 10, 2, coat);
+  g.box(-5, 12, -4, 5, 19, 4, fur);
+  g.box(-3, 12, 4, 3, 15, 5, cream);
+  g.box(-5, 17, -5, 5, 18, 5, red); // chef hachimaki headband!
+  g.box(-5, 19, -1, -2, 22, 1, fur);
+  g.box(2, 19, -1, 5, 22, 1, fur);
+  g.set(-3, 16, 5, dark); g.set(3, 16, 5, dark);
+  g.set(0, 14, 6, dark);
+  g.box(-1, 5, -6, 1, 10, -4, fur);
+}
+
+function sculptOwlSushi(g) {
+  const feather = 0x4e5c82;
+  const coat = 0x22293d;
+  const white = 0xf5f5f5;
+  const gold = 0xffcf45;
+  const beak = 0xe69524;
+  g.box(-5, 0, -3, 5, 11, 3, coat);
+  g.box(-3, 2, 3, 3, 10, 4, white);
+  g.box(-7, 5, -1, -5, 10, 2, coat);
+  g.box(5, 5, -1, 7, 10, 2, coat);
+  g.box(-5, 12, -4, 5, 19, 4, feather);
+  g.box(-5, 17, -5, 5, 18, 5, white); // white sushi master headband
+  g.box(-5, 20, -1, -3, 22, 1, feather);
+  g.box(3, 20, -1, 5, 22, 1, feather);
+  g.box(-4, 14, 4, -2, 16, 5, gold, true);
+  g.box(2, 14, 4, 4, 16, 5, gold, true);
+  g.set(-3, 15, 5, 0x1a120d); g.set(3, 15, 5, 0x1a120d);
+  g.box(-1, 12, 4, 1, 14, 6, beak);
 }
 
 export function buildYokaiMesh(kind) {
@@ -567,27 +663,86 @@ export function buildWorkerMesh(role) {
     extras.rightArm = armGroup;
   } else if (role === 'foxClerk') {
     body.add(compileVoxelCharacter(sculptFoxClerk, 0.064));
-  } else if (role === 'chef') {
-    body.add(compileVoxelCharacter(sculptKappaChef, 0.064));
-    // Golden cooking ladle in right hand!
+  } else if (role === 'tanukiPorter') {
+    body.add(compileVoxelCharacter(sculptTanukiPorter, 0.064));
+    const tg = new VoxelGrid();
+    tg.box(-4, 0, -3, 4, 1, 3, 0x7d431e);
+    tg.box(-2, 2, -1, 0, 4, 1, 0x73bf43, true);
+    tg.box(1, 2, -1, 3, 4, 1, 0xfff5e4);
+    const tray = tg.compile({ voxelSize: 0.055, emissiveBoost: 1.2 });
+    tray.position.set(0, 0.56, 0.42);
+    body.add(tray);
+    extras.tray = tray;
+  } else if (role === 'yukiAttendant') {
+    body.add(compileVoxelCharacter(sculptYukiAttendant, 0.062, { emissiveBoost: 1.45 }));
+  } else if (role === 'darumaBouncer') {
+    body.add(compileVoxelCharacter(sculptDarumaBouncer, 0.064, { emissiveBoost: 1.2 }));
+  } else if (role === 'chef' || role === 'shibaGrill' || role === 'owlSushi') {
+    if (role === 'chef') body.add(compileVoxelCharacter(sculptKappaChef, 0.064));
+    else if (role === 'shibaGrill') body.add(compileVoxelCharacter(sculptShibaGrill, 0.064));
+    else body.add(compileVoxelCharacter(sculptOwlSushi, 0.064, { emissiveBoost: 1.25 }));
     const armGroup = new THREE.Group();
     armGroup.position.set(0.45, 0.56, 0.08);
     const lg = new VoxelGrid();
     lg.box(0, 0, 0, 1, 1, 6, 0x8f5324);
-    lg.box(-1, -1, 6, 2, 1, 8, 0xd4a438);
+    lg.box(-1, -1, 6, 2, 1, 8, role === 'owlSushi' ? 0xe0ecf5 : 0xd4a438);
     armGroup.add(lg.compile({ voxelSize: 0.062, centerX: false, centerZ: false, minYToZero: false }));
     body.add(armGroup);
     extras.rightArm = armGroup;
-  } else if (role === 'waiter') {
-    body.add(compileVoxelCharacter(sculptCatWaiter, 0.064));
+  } else if (role === 'waiter' || role === 'blackCatWasher' || role === 'manekiHost') {
+    if (role === 'waiter') {
+      body.add(compileVoxelCharacter((g) => sculptCatWaiter(g), 0.064));
+    } else if (role === 'blackCatWasher') {
+      body.add(
+        compileVoxelCharacter(
+          (g) => sculptCatWaiter(g, {
+            cream: 0x2d2830,
+            patch1: 0x1e1a21,
+            patch2: 0x3b3540,
+            kimono: 0x29699e,
+            apron: 0xb8f0ff,
+            eye: 0x70f5d8,
+            eyeEmissive: true,
+          }),
+          0.064,
+          { emissiveBoost: 1.4 }
+        )
+      );
+    } else {
+      body.add(
+        compileVoxelCharacter(
+          (g) => sculptCatWaiter(g, {
+            cream: 0xffb859,
+            patch1: 0xe68422,
+            patch2: 0xffcf78,
+            kimono: 0xd93025,
+            apron: 0xffe27a,
+            eye: 0x24150e,
+          }),
+          0.064
+        )
+      );
+    }
     // Red lacquer wooden serving tray held in front!
     const tg = new VoxelGrid();
-    tg.box(-5, 0, -4, 5, 1, 4, 0x991e1a);
-    tg.box(-4, 1, -3, 4, 1, 3, 0xb82e22);
+    tg.box(-5, 0, -4, 5, 1, 4, role === 'blackCatWasher' ? 0x26547c : 0x991e1a);
+    tg.box(-4, 1, -3, 4, 1, 3, role === 'blackCatWasher' ? 0x3c7ab0 : 0xb82e22);
     const tray = tg.compile({ voxelSize: 0.056 });
     tray.position.set(0, 0.56, 0.42);
     body.add(tray);
     extras.tray = tray;
+
+    // Visible dirty bowl stack on tray when cat is carrying dirty dishes to the 2F Dishwashing Sink!
+    const dbg = new VoxelGrid();
+    dbg.box(-3, 0, -3, 3, 2, 3, 0xd4ccb8);
+    dbg.box(-2, 2, -2, 2, 3, 2, 0x8f7c66);
+    dbg.box(-2, 3, -2, 2, 5, 2, 0xe3dcc8);
+    dbg.box(-1, 5, -1, 1, 6, 1, 0x7d6b56);
+    const dirtyBowlsOnTray = dbg.compile({ voxelSize: 0.048 });
+    dirtyBowlsOnTray.position.set(0, 0.12, 0);
+    dirtyBowlsOnTray.visible = false;
+    tray.add(dirtyBowlsOnTray);
+    extras.dirtyBowlsOnTray = dirtyBowlsOnTray;
   }
 
   return { root, body, extras };

@@ -1,6 +1,17 @@
-// Studio Audio Engine powered by sound-skills (15 categories x 3 variants = 45 handcrafted MP3 clips)
-const CHOICE_STORAGE_KEY = 'yokai_bathhouse_sound_choices_v1';
+// Studio Audio Engine powered by sound-skills (18 categories x 5 variants = 90 handcrafted MP3 clips)
+const CHOICE_STORAGE_KEY = 'yokai_bathhouse_sound_choices_v2';
+const LEGACY_CHOICE_STORAGE_KEY = 'yokai_bathhouse_sound_choices_v1';
 const VOLUME_STORAGE_KEY = 'yokai_bathhouse_volume_v1';
+
+export const SOUND_VARIANTS = ['a', 'b', 'c', 'd', 'e'];
+
+export const SOUND_PRESETS = {
+  a: '方案 A · 温润和风',
+  b: '方案 B · 清脆灵动',
+  c: '方案 C · 梦幻治愈',
+  d: '方案 D · 复古像素',
+  e: '方案 E · 奇幻空灵',
+};
 
 export const SOUND_CATEGORIES = [
   {
@@ -14,6 +25,8 @@ export const SOUND_CATEGORIES = [
       a: '古筝笛韵',
       b: '灵动卡林巴',
       c: '星空钢琴',
+      d: '像素町屋',
+      e: '百鬼夜游',
     },
   },
   {
@@ -26,6 +39,8 @@ export const SOUND_CATEGORIES = [
       a: '温润木屐',
       b: '清脆竹屐',
       c: '柔和榻榻米',
+      d: '像素轻步',
+      e: '轻盈木箱',
     },
   },
   {
@@ -38,6 +53,8 @@ export const SOUND_CATEGORIES = [
       a: '木牌脆敲',
       b: '卡林巴轻拨',
       c: '古筝丝弦',
+      d: '像素叮咚',
+      e: '姆比拉玉响',
     },
   },
   {
@@ -50,6 +67,8 @@ export const SOUND_CATEGORIES = [
       a: '温润清泉',
       b: '气泡噗咚',
       c: '灵泉涌动',
+      d: '像素波纹',
+      e: '秘境仙泉',
     },
   },
   {
@@ -62,18 +81,22 @@ export const SOUND_CATEGORIES = [
       a: '竹刷沙沙',
       b: '泡泡啵啵',
       c: '厚巾揉搓',
+      d: '砂锤刷擦',
+      e: '木刮哗啦',
     },
   },
   {
     id: 'clean',
     icon: '✨',
     name: '刷净与摆好家具',
-    desc: '刷干净汤池、放好新家具',
+    desc: '刷干净汤池、放好新家具、收碗',
     fileBase: 'sfx_clean',
     variants: {
       a: '编钟清辉',
       b: '木琴闪星',
       c: '琴瑟和鸣',
+      d: '像素过关',
+      e: '仙境回响',
     },
   },
   {
@@ -86,11 +109,55 @@ export const SOUND_CATEGORIES = [
       a: '炭火轰鸣',
       b: '柴火爆裂',
       c: '熔炉重燃',
+      d: '鼓风燃火',
+      e: '太鼓烈焰',
+    },
+  },
+  {
+    id: 'sizzle',
+    icon: '🍢',
+    name: '二楼烤炉滋滋',
+    desc: '炭火烤鳗鱼/盐烤香鱼与翻面刷酱',
+    fileBase: 'sfx_sizzle',
+    variants: {
+      a: '炭火滋啦',
+      b: '铁夹翻烤',
+      c: '酱汁微沸',
+      d: '像素煎烤',
+      e: '炭炉爆香',
+    },
+  },
+  {
+    id: 'chop',
+    icon: '🔪',
+    name: '案板切寿司',
+    desc: '二楼桧木案板切黄瓜卷寿司',
+    fileBase: 'sfx_chop',
+    variants: {
+      a: '桧木剁切',
+      b: '快刀连斩',
+      c: '软竹卷帘',
+      d: '像素切菜',
+      e: '厨师利刃',
+    },
+  },
+  {
+    id: 'wok',
+    icon: '🍲',
+    name: '猛火颠勺翻炒',
+    desc: '二楼拉面与关东煮汤锅翻炒锅气',
+    fileBase: 'sfx_wok',
+    variants: {
+      a: '铁勺咕嘟',
+      b: '猛火锅气',
+      c: '暖汤轻舀',
+      d: '像素爆炒',
+      e: '大厨甩锅',
     },
   },
   {
     id: 'coin',
-    icon: '🪙',
+    icon: '💰',
     name: '结账收妖币',
     desc: '收银结账与普通小费',
     fileBase: 'sfx_coin',
@@ -98,11 +165,13 @@ export const SOUND_CATEGORIES = [
       a: '尼泊尔铜铃',
       b: '银币叮当',
       c: '算盘落钱',
+      d: '像素吃币',
+      e: '灵玉清鸣',
     },
   },
   {
     id: 'coinBig',
-    icon: '💰',
+    icon: '💎',
     name: '高额大奖赏金',
     desc: '大额结账、极品小费暴击',
     fileBase: 'sfx_coin_big',
@@ -110,6 +179,8 @@ export const SOUND_CATEGORIES = [
       a: '竖琴金雨',
       b: '欢快掉宝',
       c: '古筝招财',
+      d: '像素爆金',
+      e: '招财铃雨',
     },
   },
   {
@@ -122,6 +193,8 @@ export const SOUND_CATEGORIES = [
       a: '拍子木捉贼',
       b: '俏皮拨弦',
       c: '惊堂木重拍',
+      d: '侦探指认',
+      e: '神乐断案',
     },
   },
   {
@@ -134,6 +207,8 @@ export const SOUND_CATEGORIES = [
       a: '古寺大锣',
       b: '神乐急鼓',
       c: '深渊重锣',
+      d: '合成神威',
+      e: '神社太鼓',
     },
   },
   {
@@ -146,30 +221,36 @@ export const SOUND_CATEGORIES = [
       a: '迎客竖琴',
       b: '暖帘风铃',
       c: '华丽古筝',
+      d: '像素开店',
+      e: '神社祝祷',
     },
   },
   {
     id: 'teaPerfect',
     icon: '🍵',
-    name: '抹茶控温完美',
-    desc: '冲泡抹茶/神明汤停在金色区',
+    name: '控温与出餐极品',
+    desc: '冲泡极品抹茶、神明汤或极品菜',
     fileBase: 'sfx_tea_perfect',
     variants: {
       a: '金钟清茗',
       b: '灵动叮咚',
       c: '仙露琼浆',
+      d: '像素完美',
+      e: '空灵玉露',
     },
   },
   {
     id: 'teaMiss',
     icon: '💨',
     name: '失误与卡壳提示',
-    desc: '控温偏离、锅炉冒黑烟、钱不够',
+    desc: '控温偏离、烤焦冒烟、钱不够',
     fileBase: 'sfx_tea_miss',
     variants: {
       a: '闷鼓轻叹',
       b: '俏皮噗嗤',
       c: '沉闷木鱼',
+      d: '像素失手',
+      e: '咕咚叹气',
     },
   },
   {
@@ -182,17 +263,18 @@ export const SOUND_CATEGORIES = [
       a: '破泥金钟',
       b: '盛典狂欢',
       c: '神明飞升',
+      d: '像素大胜',
+      e: '龙神苏醒',
     },
   },
 ];
 
 const CATEGORY_MAP = Object.fromEntries(SOUND_CATEGORIES.map((c) => [c.id, c]));
-const VALID_VARIANTS = ['a', 'b', 'c'];
 
 function clipUrl(categoryId, variant) {
   const cat = CATEGORY_MAP[categoryId];
   if (!cat) return null;
-  const v = VALID_VARIANTS.includes(variant) ? variant : 'a';
+  const v = SOUND_VARIANTS.includes(variant) ? variant : 'a';
   return `./audio/${cat.fileBase}_${v}.mp3`;
 }
 
@@ -209,6 +291,7 @@ class BathhouseAudio {
     this.buffers = new Map();
     this.inflight = new Map();
     this.bgmSource = null;
+    this.lastAuditionSource = null;
     this.activeBgmVariant = null;
     this.muted = false;
     this.volumes = this._loadVolumes();
@@ -286,11 +369,11 @@ class BathhouseAudio {
     const defaults = {};
     for (const c of SOUND_CATEGORIES) defaults[c.id] = 'a';
     try {
-      const raw = localStorage.getItem(CHOICE_STORAGE_KEY);
+      const raw = localStorage.getItem(CHOICE_STORAGE_KEY) || localStorage.getItem(LEGACY_CHOICE_STORAGE_KEY);
       if (!raw) return defaults;
       const parsed = JSON.parse(raw);
       for (const c of SOUND_CATEGORIES) {
-        if (VALID_VARIANTS.includes(parsed[c.id])) {
+        if (SOUND_VARIANTS.includes(parsed[c.id])) {
           defaults[c.id] = parsed[c.id];
         }
       }
@@ -313,7 +396,7 @@ class BathhouseAudio {
   }
 
   setChoice(categoryId, variant) {
-    if (!CATEGORY_MAP[categoryId] || !VALID_VARIANTS.includes(variant)) return;
+    if (!CATEGORY_MAP[categoryId] || !SOUND_VARIANTS.includes(variant)) return;
     this.choices[categoryId] = variant;
     this._saveChoices();
     if (categoryId === 'bgm' && this._wantsBgm) {
@@ -324,7 +407,7 @@ class BathhouseAudio {
   }
 
   applyStylePreset(variant) {
-    if (!VALID_VARIANTS.includes(variant)) return;
+    if (!SOUND_VARIANTS.includes(variant)) return;
     for (const c of SOUND_CATEGORIES) {
       this.choices[c.id] = variant;
     }
@@ -400,12 +483,9 @@ class BathhouseAudio {
   }
 
   preloadAllVariants() {
+    // Only warm up active clips immediately; other variants preload lazily on hover/click so opening the studio is instant!
     this.ensureContext();
-    for (const c of SOUND_CATEGORIES) {
-      for (const v of VALID_VARIANTS) {
-        this.loadClip(c.id, v);
-      }
-    }
+    this.preloadSelected();
   }
 
   setMuted(muted) {
@@ -433,6 +513,15 @@ class BathhouseAudio {
 
   shutdown() {
     this._wantsBgm = false;
+    if (this.lastAuditionSource) {
+      try {
+        this.lastAuditionSource.stop();
+        this.lastAuditionSource.disconnect();
+      } catch {
+        // Ignore already-stopped source
+      }
+      this.lastAuditionSource = null;
+    }
     if (this.bgmSource) {
       try {
         this.bgmSource.stop();
@@ -464,8 +553,17 @@ class BathhouseAudio {
     this.sfxGain = null;
   }
 
-  _playDecodedBuffer(buf, { volume = 1.0, rate = 1.0, jitter = 0.0 } = {}) {
+  _playDecodedBuffer(buf, { volume = 1.0, rate = 1.0, jitter = 0.0, isAudition = false } = {}) {
     if (!this.ctx || !buf || this.muted) return;
+    if (isAudition && this.lastAuditionSource) {
+      try {
+        this.lastAuditionSource.stop();
+        this.lastAuditionSource.disconnect();
+      } catch {
+        // Ignore already-finished audition clip
+      }
+      this.lastAuditionSource = null;
+    }
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const finalRate = jitter > 0 ? rate * (1 + (Math.random() - 0.5) * 2 * jitter) : rate;
@@ -475,6 +573,12 @@ class BathhouseAudio {
     g.gain.value = volume;
     src.connect(g);
     g.connect(this.sfxGain);
+    if (isAudition) {
+      this.lastAuditionSource = src;
+      src.onended = () => {
+        if (this.lastAuditionSource === src) this.lastAuditionSource = null;
+      };
+    }
     src.start(0);
   }
 
@@ -488,7 +592,6 @@ class BathhouseAudio {
     if (buf) {
       this._playDecodedBuffer(buf, opts);
     } else {
-      // Load on demand so a newly switched clip still plays cleanly
       this.loadClip(categoryId, variant).then((loaded) => {
         if (loaded) this._playDecodedBuffer(loaded, opts);
       });
@@ -500,7 +603,6 @@ class BathhouseAudio {
     if (!ctx) return;
     this.activeBgmVariant = variant;
     const buf = await this.loadClip('bgm', variant);
-    // Abort if user already switched to another BGM while decoding
     if (!buf || this.activeBgmVariant !== variant) return;
 
     if (this.bgmSource) {
@@ -522,9 +624,8 @@ class BathhouseAudio {
   }
 
   async audition(categoryId, variant) {
-    if (!CATEGORY_MAP[categoryId] || !VALID_VARIANTS.includes(variant)) return;
+    if (!CATEGORY_MAP[categoryId] || !SOUND_VARIANTS.includes(variant)) return;
     this.ensureContext();
-    // Auto-unmute if the user explicitly clicks an audition button
     if (this.muted) {
       this.setMuted(false);
     }
@@ -539,7 +640,7 @@ class BathhouseAudio {
 
     const buf = await this.loadClip(categoryId, variant);
     if (buf) {
-      this._playDecodedBuffer(buf, { volume: 0.9, rate: 1.0, jitter: 0.0 });
+      this._playDecodedBuffer(buf, { volume: 0.9, rate: 1.0, jitter: 0.0, isAudition: true });
     }
   }
 
@@ -582,6 +683,18 @@ class BathhouseAudio {
 
   coalFire() {
     this.playCategory('coal', { volume: 0.74, jitter: 0.05 });
+  }
+
+  sizzle() {
+    this.playCategory('sizzle', { volume: 0.80, jitter: 0.06 });
+  }
+
+  chop() {
+    this.playCategory('chop', { volume: 0.76, jitter: 0.07 });
+  }
+
+  wok() {
+    this.playCategory('wok', { volume: 0.78, jitter: 0.06 });
   }
 
   coin(big = false) {
