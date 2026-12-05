@@ -1010,9 +1010,13 @@ export function buildBathhouseScene(scene) {
   ]) {
     outsideGroup.add(createBox(sw, 0.16, sd, cobbleStreetMat, sx, -0.30, sz));
   }
-  // South-West mossy rock islet in the river bend!
-  outsideGroup.add(createBox(5.2, 1.28, 4.8, stoneMasonryMat, -15.6, -0.98, 12.6));
-  outsideGroup.add(createBox(4.8, 0.18, 4.4, mossEarthMat, -15.6, -0.32, 12.6));
+  // South-West mossy rock islet in the river bend + Twin North river sakura islets (clear of 2F walls!)
+  outsideGroup.add(createBox(5.2, 1.28, 4.8, stoneMasonryMat, -15.8, -0.98, 13.4));
+  outsideGroup.add(createBox(4.8, 0.18, 4.4, mossEarthMat, -15.8, -0.32, 13.4));
+  outsideGroup.add(createBox(4.2, 1.26, 3.8, stoneMasonryMat, -9.0, -0.99, -15.6));
+  outsideGroup.add(createBox(3.8, 0.16, 3.4, mossEarthMat, -9.0, -0.34, -15.6));
+  outsideGroup.add(createBox(4.2, 1.26, 3.8, stoneMasonryMat, 9.2, -0.99, -15.8));
+  outsideGroup.add(createBox(3.8, 0.16, 3.4, mossEarthMat, 9.2, -0.34, -15.8));
 
   // Framed Raked White-Sand Zen Garden Bed (枯山水白砂庭) right beneath the 2F South windows!
   outsideGroup.add(createBox(8.2, 0.18, 5.2, darkTimberMat, 3.6, -0.32, 14.6));
@@ -1039,7 +1043,7 @@ export function buildBathhouseScene(scene) {
     [5.2, -0.26, 15.2, 0.95, 1.9, 1],
     [3.8, -0.26, 15.8, 0.62, 2.7, 0],
     [-10.4, -0.45, 11.2, 1.05, 0.8, 1],
-    [-16.4, -0.35, 11.8, 0.92, 2.2, 0],
+    [-16.6, -0.35, 12.6, 0.92, 2.2, 0],
     [-10.6, -1.15, -13.2, 1.15, 0.5, 0],
     [9.8, -1.15, -13.0, 1.10, -0.9, 1],
     [-22.8, -1.15, -12.5, 1.25, 1.4, 0],
@@ -1075,7 +1079,7 @@ export function buildBathhouseScene(scene) {
     [12.4, -0.35, 11.4, 1.05, 2.1],
     [13.4, -0.35, 2.2, 1.18, 0.7],
     [13.0, -0.35, -5.8, 1.10, -0.9],
-    [-16.2, -0.32, 13.8, 0.95, 1.8],
+    [-16.6, -0.32, 14.5, 0.95, 1.8],
     [0.2, -0.35, 17.6, 1.02, 2.6],
   ]) {
     const bm = bambooTpl.clone();
@@ -1124,7 +1128,7 @@ export function buildBathhouseScene(scene) {
     [-7.8, -0.34, 12.2, 0.88, 0],
     [-1.4, -0.34, 12.6, 0.88, 1],
     [7.8, -0.34, 12.8, 0.88, 2],
-    [-14.6, -0.26, 12.2, 0.86, 0],
+    [-14.6, -0.26, 13.0, 0.86, 0],
   ]) {
     const sl = (v === 1 ? stoneLanternJade : v === 2 ? stoneLanternViolet : stoneLanternCyan).clone();
     sl.position.set(lx, ly, lz);
@@ -1235,14 +1239,14 @@ export function buildBathhouseScene(scene) {
     animated.glowHalos.push({ sprite: tHalo, baseOpacity: 0.36, phase: Math.random() * 6.28, isGhostFire: true });
   }
 
-  // 12. Fine-Voxel Cherry Blossom Trees grounded along Embankments, Islet & Courtyards!
+  // 12. Fine-Voxel Cherry Blossom Trees grounded along River Islets, Embankments & Courtyards (all >= 4.5m clear of walls!)
   const fineSakuraTemplate = buildFineSakuraTree();
   const treePositions = [
-    [-7.2, -0.35, -12.0, 1.08, 0.2],
-    [7.4, -0.35, -12.2, 1.06, -0.7],
+    [-9.0, -0.32, -15.6, 1.08, 0.2],
+    [9.2, -0.32, -15.8, 1.06, -0.7],
     [-25.4, 0.05, -7.8, 1.28, 1.1],
     [-25.6, 0.05, 3.6, 1.24, 2.3],
-    [-15.6, -0.30, 12.6, 1.12, 0.5],
+    [-15.8, -0.30, 13.4, 1.12, 0.5],
     [-6.6, -0.05, -25.4, 1.24, -1.4],
     [7.6, -0.05, -25.2, 1.20, 0.8],
     [-8.6, -0.34, 14.4, 1.18, 1.7],
@@ -1357,7 +1361,7 @@ export function buildBathhouseScene(scene) {
     [9.8, 0.30, -19.6, 0.80, 2], [-14.2, 0.15, -19.4, 0.82, 1], [13.5, 0.25, -15.2, 0.76, 0],
     [-18.4, 0.15, -9.6, 0.85, 0], [-20.2, 0.28, -2.4, 0.82, 1], [-18.6, 0.18, 4.8, 0.84, 2],
     [-14.4, 0.55, 11.2, 0.80, 0], [-8.8, 0.85, 12.8, 0.78, 1], [-3.2, 0.95, 14.6, 0.82, 0],
-    [2.6, 0.75, 13.8, 0.84, 2], [6.4, 0.85, 15.0, 0.78, 1], [11.6, 0.95, 9.4, 0.76, 0],
+    [2.6, 0.75, 13.8, 0.84, 2], [6.4, 0.85, 15.0, 0.78, 1], [12.6, 0.95, 10.4, 0.76, 0],
     [12.4, 1.05, -2.8, 0.80, 1],
   ];
   for (const [gx, gy, gz, sc, v] of lowGhostSpots) {
