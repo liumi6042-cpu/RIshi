@@ -15,6 +15,7 @@ import {
   buildEntranceArchBeam,
   buildFineSakuraTree,
   buildReceptionDeskProps,
+  buildSecondFloorScenicWindow,
   buildSouvenirDisplayShelf,
   createSoftGlowHalo,
 } from './voxelArchitecture.js';
@@ -178,6 +179,84 @@ function buildVoxelPagoda() {
   return g.compile({ voxelSize: 0.18, emissiveBoost: 1.4, castShadow: false, receiveShadow: false });
 }
 
+function buildSpiritTownhouse(floors = 2, halfW = 8, roofHex = 0x26243d) {
+  const g = new VoxelGrid();
+  const wallDark = 0x3b2214;
+  const wallWarm = 0x5c331c;
+  const verm = 0xb82c1c;
+  const roofEdge = 0x453d61;
+  const glowA = 0xffcf6b;
+  const glowB = 0xffe49e;
+  const gold = 0xf2bf38;
+  const halfD = 6;
+
+  // Stone foundation plinth
+  g.box(-halfW - 1, 0, -halfD - 1, halfW + 1, 3, halfD + 1, 0x3a3742);
+  for (let f = 0; f < floors; f++) {
+    const y0 = 4 + f * 12;
+    const w = Math.max(5, halfW - f);
+    const d = Math.max(4, halfD - Math.floor(f * 0.5));
+    g.box(-w, y0, -d, w, y0 + 9, d, f % 2 === 0 ? wallWarm : wallDark);
+    // Corner pillars + red balcony trim on upper floors
+    for (const sx of [-w, w]) {
+      for (const sz of [-d, d]) g.box(sx, y0, sz, sx, y0 + 9, sz, verm);
+    }
+    if (f > 0) g.box(-w - 1, y0, -d - 1, w + 1, y0 + 1, d + 1, verm);
+    // Warm illuminated shoji windows on all 4 facades!
+    for (let wx = -w + 2; wx <= w - 2; wx += 4) {
+      g.box(wx, y0 + 2, d, wx + 2, y0 + 7, d, (wx + f) % 2 === 0 ? glowA : glowB, true);
+      g.box(wx, y0 + 2, -d, wx + 2, y0 + 7, -d, (wx + f) % 2 === 0 ? glowB : glowA, true);
+    }
+    for (let wz = -d + 2; wz <= d - 2; wz += 4) {
+      g.box(w, y0 + 2, wz, w, y0 + 7, wz + 2, glowA, true);
+      g.box(-w, y0 + 2, wz, -w, y0 + 7, wz + 2, glowB, true);
+    }
+    // Upturned tiled eaves roof
+    const rw = w + 3;
+    const rd = d + 3;
+    g.box(-rw, y0 + 10, -rd, rw, y0 + 10, rd, roofHex);
+    g.box(-rw + 1, y0 + 11, -rd + 1, rw - 1, y0 + 11, rd - 1, roofEdge);
+    if (f === floors - 1) {
+      g.box(-rw + 3, y0 + 12, -rd + 2, rw - 3, y0 + 13, rd - 2, roofHex);
+      g.box(-rw + 4, y0 + 14, -1, rw - 4, y0 + 14, 1, gold, true);
+    }
+  }
+  return g.compile({ voxelSize: 0.16, emissiveBoost: 1.55, castShadow: false, receiveShadow: false });
+}
+
+function buildSacredTorii() {
+  const g = new VoxelGrid();
+  const red = 0xd12e1d;
+  const dark = 0x261a18;
+  const gold = 0xf2c144;
+  // Twin pillars + stone shoes
+  g.box(-9, 0, -1, -7, 3, 1, dark);
+  g.box(7, 0, -1, 9, 3, 1, dark);
+  g.box(-9, 4, -1, -7, 22, 1, red);
+  g.box(7, 4, -1, 9, 22, 1, red);
+  // Lower tie beam (Nuki) & upper curved lintel (Kasagi)
+  g.box(-12, 17, -1, 12, 18, 1, red);
+  g.box(-14, 21, -2, 14, 22, 2, red);
+  g.box(-15, 23, -2, 15, 23, 2, dark);
+  g.box(-16, 24, -2, -13, 24, 2, dark);
+  g.box(13, 24, -2, 16, 24, 2, dark);
+  // Central gold shrine plaque + twin glowing lanterns hanging beneath beam!
+  g.box(-2, 18, -1, 2, 21, 1, dark);
+  g.box(-1, 19, -1, 1, 20, 1, gold, true);
+  g.box(-6, 14, -1, -5, 16, 1, 0xffd266, true);
+  g.box(5, 14, -1, 6, 16, 1, 0xffd266, true);
+  return g.compile({ voxelSize: 0.14, emissiveBoost: 1.55, castShadow: false, receiveShadow: false });
+}
+
+function buildSkyLantern() {
+  const g = new VoxelGrid();
+  g.roundBox(-3, 1, -3, 3, 7, 3, 0xffa838, true);
+  g.box(-2, 2, -2, 2, 5, 2, 0xfff0a6, true);
+  g.box(-2, 0, -2, 2, 0, 2, 0x5c2612);
+  g.set(0, 1, 0, 0xffe46b, true);
+  return g.compile({ voxelSize: 0.055, emissiveBoost: 1.75, castShadow: false, receiveShadow: false });
+}
+
 function buildVoxelYuzuFloater() {
   const g = new VoxelGrid();
   g.ellipsoid(0, 4, 0, 4.4, 3.6, 4.4, 0xffbe0b, true);
@@ -285,6 +364,8 @@ export function buildBathhouseScene(scene) {
     bubbles: [],
     puddles: [],
     riverStrips: [],
+    skyLanterns: [],
+    fireflies: [],
     extraPaws: [],
   };
   const stationVisuals = new Map();
@@ -329,8 +410,8 @@ export function buildBathhouseScene(scene) {
   }, 8, 9, false);
 
   // --- 100% ALL-WARM SOFT ATMOSPHERIC LIGHTING RIG ---
-  scene.background = new THREE.Color(0x16142e);
-  scene.fog = new THREE.FogExp2(0x28130a, 0.013);
+  scene.background = new THREE.Color(0x111536);
+  scene.fog = new THREE.FogExp2(0x1c142b, 0.0082);
 
   scene.add(new THREE.AmbientLight(0xff9234, 0.5));
   scene.add(new THREE.HemisphereLight(0xffb554, 0x732d0d, 1.05));
@@ -414,10 +495,10 @@ export function buildBathhouseScene(scene) {
     hallGroup.add(p);
   }
 
-  // Shoji perimeter walls (tracked so Wall Skins can tint their glowing paper live!)
+  // Shoji perimeter walls (height 3.62m so ZERO 1F framing ever pokes into the 2F floor at y=3.90!)
   const shojiWallGroups = [];
-  const shoji60 = buildDetailedShojiWall(6.2, 3.85);
-  const shoji64 = buildDetailedShojiWall(6.4, 3.85);
+  const shoji60 = buildDetailedShojiWall(6.2, 3.62);
+  const shoji64 = buildDetailedShojiWall(6.4, 3.62);
   const placeWall = (tpl, x, z, rotY = 0) => {
     const w = tpl.clone();
     w.position.set(x, 0, z);
@@ -428,7 +509,8 @@ export function buildBathhouseScene(scene) {
   placeWall(shoji60, -5.9, -10.75, 0);
   placeWall(shoji60, 5.9, -10.75, 0);
   const entryArch = buildEntranceArchBeam();
-  entryArch.position.set(0, 3.25, -10.62);
+  entryArch.scale.set(1, 0.86, 1);
+  entryArch.position.set(0, 2.66, -10.62); // Top = 3.51m — cleanly flush UNDER 2F floor slab!
   hallGroup.add(entryArch);
 
   placeWall(shoji64, 9.22, -7.5, -Math.PI / 2);
@@ -444,19 +526,40 @@ export function buildBathhouseScene(scene) {
   westColonnade.position.set(-9.18, 0, -1.0);
   hallGroup.add(westColonnade);
 
-  // Upper 2nd-Floor Shoji Windows (y = 3.90 -> 7.65)
-  const upperWall = buildDetailedShojiWall(6.4, 3.70);
-  for (const [ux, uz, rot] of [
-    [-6.0, -10.85, 0], [0, -10.85, 0], [6.0, -10.85, 0],
-    [-6.0, 8.7, Math.PI], [0, 8.7, Math.PI], [6.0, 8.7, Math.PI],
-    [9.3, -7.4, -Math.PI / 2], [9.3, -1.0, -Math.PI / 2], [9.3, 5.4, -Math.PI / 2],
-    [-9.3, -7.4, Math.PI / 2], [-9.3, -1.0, Math.PI / 2], [-9.3, 5.4, Math.PI / 2],
-  ]) {
-    const uw = upperWall.clone();
-    uw.position.set(ux, FLOOR2_Y + 0.02, uz);
+  // Upper 2nd-Floor Architecture (y = 3.90 -> 7.60):
+  // Open breezy Panoramic Japanese Balcony Windows on North, West & South-West + warm Shoji behind East Kitchen!
+  const upperSolidWall = buildDetailedShojiWall(6.4, 3.66);
+  const upperScenicWindow = buildSecondFloorScenicWindow(6.4, 3.66);
+  const upperLayout = [
+    // North panoramic view (Red Bridge, Moonlit River, Harvest Moon, Spirit Town & Sky Lanterns!)
+    [-6.0, -10.85, 0, true], [0, -10.85, 0, true], [6.0, -10.85, 0, true],
+    // West panoramic view (Starry Sakura Terrace, Koi River, Torii Gates & Pagodas!)
+    [-9.3, -7.4, Math.PI / 2, true], [-9.3, -1.0, Math.PI / 2, true], [-9.3, 5.4, Math.PI / 2, true],
+    // South: 2 wide scenic windows overlooking the South lantern hillside + warm shoji behind dish sink corner
+    [-6.0, 8.7, Math.PI, true], [0, 8.7, Math.PI, true], [6.0, 8.7, Math.PI, false],
+    // East: Warm glowing shoji backing the 2F Open Izakaya Kitchen & Dishwashing Sink
+    [9.3, -7.4, -Math.PI / 2, false], [9.3, -1.0, -Math.PI / 2, false], [9.3, 5.4, -Math.PI / 2, false],
+  ];
+  for (const [ux, uz, rot, isOpenWindow] of upperLayout) {
+    const uw = (isOpenWindow ? upperScenicWindow : upperSolidWall).clone();
+    uw.position.set(ux, FLOOR2_Y + 0.01, uz);
     uw.rotation.y = rot;
     hallGroup.add(uw);
     shojiWallGroups.push(uw);
+
+    // Hang a cozy glowing Chōchin lantern right outside every 2F panoramic window eave!
+    if (isOpenWindow) {
+      const outX = -Math.sin(rot) * 0.65;
+      const outZ = -Math.cos(rot) * 0.65;
+      const eaveLantern = buildVoxelLantern(0.68, 12);
+      eaveLantern.position.set(ux + outX, FLOOR2_Y + 2.48, uz + outZ);
+      hallGroup.add(eaveLantern);
+      animated.lanternMeshes.push({ group: eaveLantern, phase: Math.random() * 6.28 });
+      const eHalo = createSoftGlowHalo(2.3, 0.44, 0xffaa44);
+      eHalo.position.set(ux + outX, FLOOR2_Y + 2.74, uz + outZ);
+      hallGroup.add(eHalo);
+      animated.glowHalos.push({ sprite: eHalo, baseOpacity: 0.44, phase: Math.random() * 6.28 });
+    }
   }
 
   // Grand Timber Ceiling & Roof Rafters above 2nd Floor (y = 7.85)
@@ -743,23 +846,53 @@ export function buildBathhouseScene(scene) {
     animated.warmMotes.push({ mesh: mote, baseX: mote.position.x, baseZ: mote.position.z, speedY: 0.08 + Math.random() * 0.1, phase: Math.random() * 6.28 });
   }
 
-  // --- Outside World: River, Vermilion Arched Bridge, Fine Sakura Trees, Pagoda & Rain ---
+  // --- 360° Spirited-Away Twilight Spirit-Town Nightscape (Visible through 1F & 2F Panoramic Windows!) ---
   const outsideGroup = new THREE.Group();
   scene.add(outsideGroup);
 
-  const riverMat = new THREE.MeshStandardMaterial({ color: 0x1b2447, emissive: 0x1a152e, emissiveIntensity: 0.45, roughness: 0.24, metalness: 0.22 });
-  outsideGroup.add(createBox(68, 0.3, 36, riverMat, -2, -1.25, -24));
+  // 1. Expansive Moonlit River wrapping both North (Bridge) AND West (Sakura Terrace) vistas!
+  const riverMat = new THREE.MeshStandardMaterial({ color: 0x162147, emissive: 0x151433, emissiveIntensity: 0.52, roughness: 0.22, metalness: 0.25 });
+  outsideGroup.add(createBox(86, 0.3, 44, riverMat, -6, -1.25, -28));
+  outsideGroup.add(createBox(34, 0.3, 52, riverMat, -27, -1.25, 2));
 
-  for (let i = 0; i < 20; i++) {
-    const strip = createBox(
-      0.9 + Math.random() * 1.6,
-      0.04,
-      0.24,
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.75, 1.0, 0.32), transparent: true, opacity: 0.52, toneMapped: false }),
-      (Math.random() - 0.5) * 20,
-      -1.08,
-      -12.5 - Math.random() * 16
-    );
+  // Layered dark indigo-moss hills & distant riverbanks grounding the Spirit Town
+  const hillMat1 = getVoxelMaterial(0x1f2136, { roughness: 0.92 });
+  const hillMat2 = getVoxelMaterial(0x28253b, { roughness: 0.90 });
+  const bankMat = getVoxelMaterial(0x3a3442, { roughness: 0.88 });
+  // North opposite riverbank + stepped terraces
+  outsideGroup.add(createBox(84, 2.4, 18, bankMat, -4, -0.4, -33));
+  outsideGroup.add(createBox(74, 5.2, 16, hillMat1, -4, 1.4, -42));
+  outsideGroup.add(createBox(54, 8.5, 14, hillMat2, -14, 3.2, -49));
+  // West riverbank & hillside beyond the outdoor sakura terrace
+  outsideGroup.add(createBox(18, 2.2, 54, bankMat, -31, -0.3, -2));
+  outsideGroup.add(createBox(16, 6.2, 56, hillMat1, -40, 2.0, -2));
+  // South scenic lantern hillside visible out the 2F South windows!
+  outsideGroup.add(createBox(64, 2.2, 18, bankMat, -4, -0.2, 22));
+  outsideGroup.add(createBox(64, 5.4, 16, hillMat1, -4, 1.6, 30));
+
+  // 2. Luminous Full Harvest Moon + double golden halo in the North-West twilight sky!
+  const moonG = new VoxelGrid();
+  moonG.ellipsoid(0, 0, 0, 6.4, 6.4, 2.5, 0xfff3c4, true);
+  moonG.ellipsoid(2, 1, 1, 3.4, 3.4, 2.0, 0xffe08a, true);
+  moonG.ellipsoid(-2, -1, 1, 2.4, 2.2, 2.0, 0xf2cb6d, true);
+  const moonMesh = moonG.compile({ voxelSize: 0.42, emissiveBoost: 1.85, castShadow: false, receiveShadow: false });
+  moonMesh.position.set(-22, 15.8, -36);
+  outsideGroup.add(moonMesh);
+  const moonHaloInner = createSoftGlowHalo(13.5, 0.55, 0xffe49c);
+  moonHaloInner.position.set(-22, 15.8, -35.2);
+  outsideGroup.add(moonHaloInner);
+  const moonHaloOuter = createSoftGlowHalo(24.0, 0.24, 0xffb866);
+  moonHaloOuter.position.set(-22, 15.8, -35.5);
+  outsideGroup.add(moonHaloOuter);
+
+  // 3. Shimmering Golden River Lantern Reflections (North + West water surfaces)
+  const reflMatA = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.75, 1.0, 0.34), transparent: true, opacity: 0.54, toneMapped: false });
+  const reflMatB = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.72, 0.42), transparent: true, opacity: 0.44, toneMapped: false });
+  for (let i = 0; i < 42; i++) {
+    const isWest = i >= 26;
+    const rx = isWest ? -14.5 - Math.random() * 14 : (Math.random() - 0.5) * 34;
+    const rz = isWest ? -12 + Math.random() * 24 : -12.5 - Math.random() * 17;
+    const strip = createBox(0.9 + Math.random() * 1.9, 0.04, 0.26, i % 3 === 0 ? reflMatB : reflMatA, rx, -1.07, rz);
     outsideGroup.add(strip);
     animated.riverStrips.push({ mesh: strip, baseX: strip.position.x, phase: Math.random() * 6.28 });
   }
@@ -770,16 +903,108 @@ export function buildBathhouseScene(scene) {
   bridgeLight.position.set(0, 2.5, -14.8);
   scene.add(bridgeLight);
 
-  // Fine-Voxel Cherry Blossom Trees positioned neatly framing bridge & the Stage 4 Outdoor Terrace!
+  // 4. Illuminated Multi-Story Spirit Townhouses & Ryokan Inns (百鬼夜城灯火街景!)
+  const innTall = buildSpiritTownhouse(3, 8, 0x24203b);
+  const innWide = buildSpiritTownhouse(2, 10, 0x2c2238);
+  const innCozy = buildSpiritTownhouse(2, 7, 0x222940);
+  const townPlacements = [
+    // North Riverfront (direct view out 2F North panoramic windows!)
+    [innTall, -8.5, 0.5, -27.5, 0.08, 1.12],
+    [innWide, 0.2, 0.4, -29.2, -0.04, 1.16],
+    [innTall, 9.6, 0.6, -27.0, -0.14, 1.08],
+    [innCozy, 18.2, 1.6, -28.5, -0.32, 1.05],
+    [innWide, -19.8, 2.6, -34.5, 0.28, 1.15],
+    // West Riverfront (direct view out 2F West panoramic windows!)
+    [innTall, -25.8, 0.6, -10.5, Math.PI / 2 - 0.12, 1.10],
+    [innWide, -26.5, 0.5, -1.2, Math.PI / 2 + 0.06, 1.14],
+    [innCozy, -25.4, 0.7, 7.6, Math.PI / 2 + 0.16, 1.08],
+    // South Lantern Hillside (direct view out 2F South panoramic windows!)
+    [innWide, -8.8, 0.8, 20.5, Math.PI - 0.12, 1.08],
+    [innTall, 1.2, 0.8, 22.0, Math.PI + 0.06, 1.14],
+    [innCozy, 10.6, 1.2, 20.2, Math.PI + 0.22, 1.05],
+  ];
+  for (const [tpl, bx, by, bz, rotY, sc] of townPlacements) {
+    const b = tpl.clone();
+    b.position.set(bx, by, bz);
+    b.rotation.y = rotY;
+    b.scale.setScalar(sc);
+    outsideGroup.add(b);
+    const townHalo = createSoftGlowHalo(7.8 * sc, 0.30, 0xffaa42);
+    townHalo.position.set(bx, by + 3.4 * sc, bz);
+    outsideGroup.add(townHalo);
+    animated.glowHalos.push({ sprite: townHalo, baseOpacity: 0.30, phase: Math.random() * 6.28 });
+  }
+
+  // 5. Three Grand Illuminated Multi-Tier Spirit Pagodas framing the skyline!
+  const pagodaTemplate = buildVoxelPagoda();
+  for (const [px, py, pz, sc, rotY] of [
+    [-16.2, -0.3, -25.8, 1.05, 0.2],
+    [15.8, 0.8, -26.4, 0.96, -0.25],
+    [-27.8, 1.0, 14.8, 1.0, 0.45],
+  ]) {
+    const pg = pagodaTemplate.clone();
+    pg.position.set(px, py, pz);
+    pg.scale.setScalar(sc);
+    pg.rotation.y = rotY;
+    outsideGroup.add(pg);
+    const pHalo = createSoftGlowHalo(9.5 * sc, 0.34, 0xffb347);
+    pHalo.position.set(px, py + 5.4 * sc, pz);
+    outsideGroup.add(pHalo);
+    animated.glowHalos.push({ sprite: pHalo, baseOpacity: 0.34, phase: Math.random() * 6.28 });
+  }
+
+  // 6. Sacred Vermilion Torii Gates standing in the moonlit water & riverbank!
+  const toriiTemplate = buildSacredTorii();
+  for (const [tx, ty, tz, rotY, sc] of [
+    [0.0, -1.1, -21.8, 0, 1.15],
+    [-18.8, -1.1, -4.2, Math.PI / 2, 1.05],
+    [-4.8, 0.5, 16.5, Math.PI, 0.95],
+  ]) {
+    const tr = toriiTemplate.clone();
+    tr.position.set(tx, ty, tz);
+    tr.rotation.y = rotY;
+    tr.scale.setScalar(sc);
+    outsideGroup.add(tr);
+    const tHalo = createSoftGlowHalo(4.5 * sc, 0.36, 0xff9b3d);
+    tHalo.position.set(tx, ty + 2.4 * sc, tz);
+    outsideGroup.add(tHalo);
+    animated.glowHalos.push({ sprite: tHalo, baseOpacity: 0.36, phase: Math.random() * 6.28 });
+  }
+
+  // 7. Festive Exterior Lantern Garland Strings draped outside North & West 2F windows!
+  const miniGarlandLantern = buildVoxelLantern(0.62, 11);
+  const addLanternGarland = (x0, y0, z0, x1, y1, z1, count = 7, sag = 1.1) => {
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const lx = x0 + (x1 - x0) * t;
+      const lz = z0 + (z1 - z0) * t;
+      const ly = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * sag;
+      const ln = miniGarlandLantern.clone();
+      ln.position.set(lx, ly, lz);
+      outsideGroup.add(ln);
+      animated.lanternMeshes.push({ group: ln, phase: i * 0.9 });
+      const gh = createSoftGlowHalo(2.6, 0.42, i % 2 === 0 ? 0xff9e38 : 0xff6230);
+      gh.position.set(lx, ly + 0.28, lz);
+      outsideGroup.add(gh);
+      animated.glowHalos.push({ sprite: gh, baseOpacity: 0.42, phase: i * 1.1 });
+    }
+  };
+  addLanternGarland(-13.5, 6.8, -15.8, 13.5, 6.8, -15.8, 9, 1.15);
+  addLanternGarland(-15.5, 6.6, -11.5, -15.5, 6.6, 10.5, 7, 1.05);
+  addLanternGarland(-11.0, 6.5, 14.5, 8.0, 6.5, 14.5, 6, 0.95);
+
+  // 8. Fine-Voxel Cherry Blossom Trees framing Bridge, Terrace & 2F Panoramic Windows!
   const fineSakuraTemplate = buildFineSakuraTree();
   const treePositions = [
-    [-6.6, -0.7, -14.8, 1.08, 0.2],
-    [6.6, -0.7, -15.2, 1.02, -0.7],
-    [-18.8, -0.5, -4.5, 1.25, 1.1],
-    [-18.5, -0.5, 4.4, 1.18, 2.3],
-    [-12.6, -0.5, -11.4, 1.1, 0.5],
-    [-6.4, -0.7, -23.8, 1.28, -1.4],
-    [7.4, -0.7, -23.2, 1.18, 0.8],
+    [-6.6, -0.7, -14.8, 1.12, 0.2],
+    [6.6, -0.7, -15.2, 1.08, -0.7],
+    [-16.8, -0.4, -7.8, 1.32, 1.1],
+    [-17.2, -0.4, 3.8, 1.28, 2.3],
+    [-12.6, -0.4, -12.4, 1.18, 0.5],
+    [-6.4, -0.6, -23.8, 1.32, -1.4],
+    [7.4, -0.6, -23.2, 1.24, 0.8],
+    [-9.5, -0.2, 13.8, 1.26, 1.7],
+    [5.2, -0.2, 14.2, 1.22, -0.9],
   ];
   for (const [tx, ty, tz, sc, rotY] of treePositions) {
     const tree = fineSakuraTemplate.clone();
@@ -789,16 +1014,63 @@ export function buildBathhouseScene(scene) {
     outsideGroup.add(tree);
   }
 
+  // 9. Animated Floating Sky Lanterns (孔明灯) drifting gently outside the 2F panoramic windows!
+  const skyLanternTemplate = buildSkyLantern();
+  for (let i = 0; i < 26; i++) {
+    const sector = i % 3;
+    let sx, sz;
+    if (sector === 0) {
+      sx = (Math.random() - 0.5) * 36;
+      sz = -14.5 - Math.random() * 20;
+    } else if (sector === 1) {
+      sx = -13.5 - Math.random() * 20;
+      sz = -12 + Math.random() * 26;
+    } else {
+      sx = -14 + Math.random() * 28;
+      sz = 12.5 + Math.random() * 14;
+    }
+    const sy = 3.2 + Math.random() * 13.5;
+    const slGroup = new THREE.Group();
+    slGroup.position.set(sx, sy, sz);
+    const sc = 0.78 + Math.random() * 0.55;
+    const slMesh = skyLanternTemplate.clone();
+    slMesh.scale.setScalar(sc);
+    slGroup.add(slMesh);
+    const slHalo = createSoftGlowHalo(2.2 * sc, 0.44, 0xffaa3b);
+    slHalo.position.set(0, 0.22 * sc, 0);
+    slGroup.add(slHalo);
+    outsideGroup.add(slGroup);
+    animated.skyLanterns.push({
+      group: slGroup,
+      baseX: sx,
+      baseZ: sz,
+      speedY: 0.22 + Math.random() * 0.24,
+      phase: Math.random() * 6.28,
+    });
+  }
+
+  // 10. Twinkling Golden Fireflies & High Sakura Petals drifting right outside 2F windows!
+  const fireflyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.65, 0.65), toneMapped: false });
+  for (let i = 0; i < 28; i++) {
+    const isWest = i % 3 === 1;
+    const isSouth = i % 3 === 2;
+    const fx = isWest ? -10.4 - Math.random() * 7.5 : (Math.random() - 0.5) * 19;
+    const fz = isWest ? -9 + Math.random() * 18 : isSouth ? 9.8 + Math.random() * 6.5 : -11.8 - Math.random() * 7.5;
+    const fy = 4.2 + Math.random() * 3.0;
+    const ff = createBox(0.08, 0.08, 0.08, fireflyMat, fx, fy, fz);
+    outsideGroup.add(ff);
+    animated.fireflies.push({ mesh: ff, baseX: fx, baseY: fy, baseZ: fz, phase: Math.random() * 6.28 });
+  }
+
   const petalMat = new THREE.MeshBasicMaterial({ color: 0xffb3d1, transparent: true, opacity: 0.85 });
-  for (let i = 0; i < 32; i++) {
-    const petal = createBox(0.09, 0.035, 0.09, petalMat, -4 + (Math.random() - 0.5) * 24, 1 + Math.random() * 5.8, -12.5 - Math.random() * 13);
+  for (let i = 0; i < 42; i++) {
+    const isWest = i >= 26;
+    const px = isWest ? -10.5 - Math.random() * 10 : -4 + (Math.random() - 0.5) * 24;
+    const pz = isWest ? -9 + Math.random() * 18 : -12.2 - Math.random() * 13;
+    const petal = createBox(0.09, 0.035, 0.09, petalMat, px, 1.5 + Math.random() * 6.4, pz);
     scene.add(petal);
     animated.petals.push({ mesh: petal, speedY: 0.24 + Math.random() * 0.2, driftX: 0.22 + Math.random() * 0.25, phase: Math.random() * 6.28 });
   }
-
-  const pagoda = buildVoxelPagoda();
-  pagoda.position.set(-14.5, -0.8, -26.0);
-  outsideGroup.add(pagoda);
 
   const rainGroup = new THREE.Group();
   rainGroup.visible = false;
@@ -2294,7 +2566,21 @@ export function buildBathhouseScene(scene) {
       p.mesh.position.x += Math.sin(elapsed * 1.4 + p.phase) * dt * p.driftX;
       p.mesh.rotation.x += dt * 1.4;
       p.mesh.rotation.y += dt * 1.1;
-      if (p.mesh.position.y < -0.5) p.mesh.position.y = 5.8;
+      if (p.mesh.position.y < -0.5) p.mesh.position.y = 7.6;
+    }
+    for (const sl of animated.skyLanterns) {
+      sl.group.position.y += dt * sl.speedY;
+      sl.group.position.x = sl.baseX + Math.sin(elapsed * 0.55 + sl.phase) * 0.85;
+      sl.group.position.z = sl.baseZ + Math.cos(elapsed * 0.45 + sl.phase) * 0.65;
+      sl.group.rotation.y += dt * 0.25;
+      if (sl.group.position.y > 18.2) sl.group.position.y = 3.0;
+    }
+    for (const ff of animated.fireflies) {
+      ff.mesh.position.x = ff.baseX + Math.sin(elapsed * 1.1 + ff.phase) * 0.55;
+      ff.mesh.position.y = ff.baseY + Math.sin(elapsed * 1.8 + ff.phase * 1.3) * 0.35;
+      ff.mesh.position.z = ff.baseZ + Math.cos(elapsed * 0.9 + ff.phase) * 0.55;
+      const pulse = 0.55 + Math.max(0, Math.sin(elapsed * 3.6 + ff.phase * 2.0)) * 0.9;
+      ff.mesh.scale.setScalar(pulse);
     }
     for (const rs of animated.riverStrips) {
       rs.mesh.position.x = rs.baseX + Math.sin(elapsed * 1.6 + rs.phase) * 0.28;

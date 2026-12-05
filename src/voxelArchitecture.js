@@ -196,22 +196,112 @@ export function buildDetailedOpenColonnade(lengthMeters = 12.6) {
     }
   }
   g.box(-1, 8, -halfL, 2, 9, halfL, darkWood);
-  // Top lintel & carved transom slats (栏间格栅)
-  g.box(-1, 35, -halfL, 2, 38, halfL, darkWood);
+  // Top lintel & carved transom slats (栏间格栅) — cleanly capped at 3.55m UNDER 2F floor!
+  g.box(-1, 32, -halfL, 2, 34, halfL, darkWood);
   for (let z = -halfL; z <= halfL; z += 2) {
-    g.box(0, 32, z, 1, 35, z, cedar);
+    g.box(0, 29, z, 1, 32, z, cedar);
   }
-  g.box(0, 31, -halfL, 1, 32, halfL, darkWood);
+  g.box(0, 28, -halfL, 1, 29, halfL, darkWood);
 
   // Rhythmic sculpted window mullions leaving clear scenic openings!
   for (let z = -halfL; z <= halfL; z += 14) {
-    g.box(-1, 9, z, 2, 35, z + 1, darkWood);
+    g.box(-1, 9, z, 2, 32, z + 1, darkWood);
     // Decorative top & bottom lattice framing near each post
     g.box(0, 10, z - 2, 1, 12, z + 3, cedar);
-    g.box(0, 29, z - 2, 1, 31, z + 3, cedar);
+    g.box(0, 26, z - 2, 1, 28, z + 3, cedar);
   }
 
   return g.compile({ voxelSize: vs, roughness: 0.74, jitter: 0.035 });
+}
+
+/**
+ * Breezy 2nd-Floor Panoramic Japanese Izakaya Balcony Window (二楼敞轩观景大窗):
+ * - Low carved timber dado & vermilion viewing rail (0 -> 0.92m)
+ * - Huge wide-open scenic window bay (0.92 -> 2.95m) framing the twilight spirit town outside!
+ * - Flanking half-open warm glowing shoji sliding shutters (with tag `isShojiPaper` for wall skins!)
+ * - Ornate carved wooden transom lattice (栏间格栅) & outer eaves bracket along the top!
+ */
+export function buildSecondFloorScenicWindow(widthMeters = 6.2, heightMeters = 3.65) {
+  const root = new THREE.Group();
+  const vs = 0.068;
+  const halfW = Math.round(widthMeters / vs / 2);
+  const maxY = Math.round(heightMeters / vs);
+  const railTop = Math.round(0.92 / vs);    // ~14
+  const winTop = Math.round(2.96 / vs);     // ~44
+  const shutterW = Math.max(8, Math.round(halfW * 0.24)); // cozy half-open side shoji shutters!
+
+  const frameGrid = new VoxelGrid();
+  const darkWood = 0x452210;
+  const cedar = 0x703b1d;
+  const warmWood = 0x945328;
+  const vermilion = 0xc4301c;
+  const gold = 0xe3a834;
+
+  // 1. Low wainscoted dado wall & sill shelf (0 -> 0.68m)
+  const dadoTop = Math.round(0.66 / vs);
+  for (let x = -halfW; x <= halfW; x++) {
+    const seam = Math.abs(x) % 5 === 0;
+    frameGrid.box(x, 0, -1, x, dadoTop, 1, seam ? darkWood : cedar);
+  }
+  frameGrid.box(-halfW, 0, -2, halfW, 1, 2, darkWood);
+  frameGrid.box(-halfW, dadoTop, -2, halfW, dadoTop + 1, 2, darkWood);
+
+  // 2. Open scenic vermilion viewing balustrade above dado (0.66 -> 0.94m)
+  frameGrid.box(-halfW, railTop, -1, halfW, railTop + 1, 2, vermilion);
+  for (let x = -halfW + 4; x <= halfW - 4; x += 6) {
+    const isPost = Math.abs(x) % 18 === 0;
+    frameGrid.box(x, dadoTop + 1, 0, x + (isPost ? 1 : 0), railTop, 1, isPost ? darkWood : warmWood);
+    if (isPost) frameGrid.set(x, railTop + 2, 0, gold, true);
+  }
+
+  // 3. Outer side posts & upper transom lattice (栏间格栅, 2.96 -> 3.65m)
+  frameGrid.box(-halfW, 0, -2, -halfW + 2, maxY, 2, darkWood);
+  frameGrid.box(halfW - 2, 0, -2, halfW, maxY, 2, darkWood);
+  frameGrid.box(-halfW, winTop, -2, halfW, winTop + 2, 2, darkWood);
+  frameGrid.box(-halfW, maxY - 2, -2, halfW, maxY, 2, darkWood);
+  for (let x = -halfW + 3; x <= halfW - 3; x += 3) {
+    frameGrid.box(x, winTop + 2, 0, x, maxY - 2, 0, cedar);
+  }
+  // Subtle decorative center diamond crest in the upper transom
+  frameGrid.box(-4, winTop + 4, 0, 4, winTop + 5, 1, gold);
+  // Slanted exterior eave awning beam projecting outward (-Z) outside window top!
+  frameGrid.box(-halfW - 1, maxY - 3, -6, halfW + 1, maxY - 1, -2, darkWood);
+  frameGrid.box(-halfW, maxY - 4, -8, halfW, maxY - 3, -5, cedar);
+
+  // 4. Flanking half-open shoji sliding-door wood frames (left & right 12% edges)
+  const shutterSides = [
+    [-halfW + 3, -halfW + 3 + shutterW],
+    [halfW - 3 - shutterW, halfW - 3],
+  ];
+  for (const [x0, x1] of shutterSides) {
+    frameGrid.box(x0, dadoTop + 2, -1, x0, winTop, 0, darkWood);
+    frameGrid.box(x1, dadoTop + 2, -1, x1, winTop, 0, darkWood);
+    const midX = Math.round((x0 + x1) / 2);
+    frameGrid.box(midX, dadoTop + 2, 0, midX, winTop, 0, cedar);
+    for (let y = dadoTop + 7; y < winTop; y += 6) {
+      frameGrid.box(x0, y, 0, x1, y, 0, cedar);
+    }
+  }
+  root.add(frameGrid.compile({ voxelSize: vs, roughness: 0.72, jitter: 0.024, emissiveBoost: 1.25 }));
+
+  // 5. Warm glowing washi paper panes inside the two half-open side shutters (supports Wall Skins!)
+  const paperW = shutterW * vs;
+  const paperH = (winTop - dadoTop - 2) * vs;
+  const paperY = (dadoTop + 2) * vs + paperH / 2;
+  const paperMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.08, 0.84, 0.50),
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  for (const [x0, x1] of shutterSides) {
+    const cx = ((x0 + x1) / 2) * vs;
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(paperW, paperH), paperMat.clone());
+    pane.position.set(cx, paperY, -0.02);
+    pane.userData.isShojiPaper = true;
+    root.add(pane);
+  }
+
+  return root;
 }
 
 /**
