@@ -37,6 +37,7 @@
               </div>
 
               <div class="lacquer-pill pill-floor hidden" id="pill-floor">📍 1F 汤屋</div>
+              <div class="lacquer-pill pill-bowls hidden" id="pill-bowls">🍽️ 净碗 8/8</div>
               <div class="lacquer-pill pill-grill hidden" id="pill-grill">🔥 二楼烤炉焦香可起锅！</div>
               <div class="lacquer-pill pill-combo hidden" id="pill-combo">🔥 连击 x2 (+6%)</div>
               <div class="lacquer-pill pill-blessing hidden" id="pill-blessing">
@@ -87,12 +88,12 @@
           </span>
         </button>
 
-        <button id="btn-hire" class="hanging-plaque plaque-vermilion" title="雇佣妖怪帮手与升级设备 (H)">
+        <button id="btn-hire" class="hanging-plaque plaque-vermilion" title="独立员工管理台：招募 12 位妖怪员工、满 10 级解锁双技能与自由上岗搭配 (H)">
           <span class="plaque-cords" aria-hidden="true"></span>
           <span class="plaque-shell">
             <span class="plaque-body">
               <span class="plaque-icon" id="icon-btn-hire"></span>
-              <span class="plaque-label">员工设施</span>
+              <span class="plaque-label">员工管理</span>
             </span>
           </span>
         </button>
@@ -210,6 +211,7 @@
           <button class="decor-tab" data-tab="tub">一楼汤池</button>
           <button class="decor-tab" data-tab="dining">二楼餐桌</button>
           <button class="decor-tab" data-tab="skins">墙地换肤</button>
+          <button class="decor-tab" data-tab="equip">基础设备</button>
           <button class="decor-tab" data-tab="expand">店铺扩建</button>
         </div>
         <div class="decor-quota" id="decor-quota">阶段1 · 家具 0/10 · 汤池 2/2</div>
@@ -288,7 +290,7 @@
       </div>
     </div>
 
-    <!-- Staff Lv.1-3 & Utility Upgrades Modal -->
+    <!-- Dedicated Dave-the-Diver Style Yokai Staff Roster, Lv.1-10 Dual-Skill & Slot Assignment Modal -->
     <div id="hire-modal" class="modal-backdrop hidden">
       <div class="wood-card hire-card gold-corners">
         <div class="modal-cords" aria-hidden="true">
@@ -297,7 +299,7 @@
         </div>
         <div class="modal-top-bar">
           <div class="carved-title-plaque gold-corners">
-            <h2>员工养成 &amp; 基础设备</h2>
+            <h2>妖怪员工管理台（12 位 · 满 10 级觉醒双技能）</h2>
           </div>
           <div class="modal-top-right">
             <div class="modal-coins">
@@ -307,13 +309,23 @@
             <button id="btn-x-hire" class="modal-close-x" title="关闭 (Esc)" aria-label="关闭"></button>
           </div>
         </div>
-        <div id="hire-list" class="hire-grid"></div>
+        <div class="staff-top-tip">
+          按岗位槽位自由搭配上岗阵容（休假待命不扣夜薪）；每位员工自带 <b>1 个初始技能</b>，培养至 <b>Lv.10 满级</b>解锁强力 <b>第 2 觉醒技能</b>！
+        </div>
+        <div id="staff-slots-bar" class="staff-slots-bar"></div>
+        <div id="staff-dept-tabs" class="staff-dept-tabs">
+          <button type="button" class="staff-tab active" data-dept="all">全部员工 (12)</button>
+          <button type="button" class="staff-tab" data-dept="bath">♨️ 一楼汤屋岗 (6)</button>
+          <button type="button" class="staff-tab" data-dept="kitchen">🍳 二楼厨房岗 (3)</button>
+          <button type="button" class="staff-tab" data-dept="hall">🍽️ 二楼洗碗大厅 (3)</button>
+        </div>
+        <div id="hire-list" class="hire-grid staff-grid"></div>
         <div class="modal-footer two-col">
           <button id="btn-goto-decor" class="big-btn gold-cta">
             <span class="btn-ic" data-chair-slot></span>
-            <span>去装修扩建</span>
+            <span>去买基础设备 / 装修扩建</span>
           </button>
-          <button id="btn-close-hire" class="big-btn secondary">返回大堂</button>
+          <button id="btn-close-hire" class="big-btn secondary">返回汤屋</button>
         </div>
       </div>
     </div>

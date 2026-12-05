@@ -12,6 +12,17 @@ import { DECOR_CATALOG, FLOOR_SKINS, getDecorDef, SHOP_STAGES, WALL_SKINS } from
 import { updateBubbleSprite } from './voxelBuilder.js';
 import { sound, SOUND_CATEGORIES, SOUND_VARIANTS, SOUND_PRESETS } from './audio.js';
 import {
+  STAFF_DEPTS,
+  STAFF_ROSTER,
+  STAFF_MAP,
+  STAFF_MAX_LEVEL,
+  UTILITY_UPGRADES,
+  getDeptSlotCap,
+  getStaffUpgradeCost,
+  getStaffNightWage,
+  getStaffStatSummary,
+} from './staffCatalog.js';
+import {
   DECOR_ICONS,
   getDecorIcon,
   getHeldItemIcon,
@@ -121,85 +132,7 @@ const NIGHT_POLICIES = [
   },
 ];
 
-// Staff & Utility Upgrades (Long-Term 30h Balanced Pricing + Nightly Wages!)
-const SHOP_CATALOG = [
-  {
-    id: 'shoes',
-    kind: 'upgrade',
-    title: '👟 轻便木屐草鞋',
-    desc: '跑腿速度 +28%，冲刺体力恢复快一倍！',
-    cost: 260,
-  },
-  {
-    id: 'bigBoiler',
-    kind: 'upgrade',
-    title: '🔥 紫铜保温大锅炉',
-    desc: '全店水温掉温速度减半，单次添煤保温更持久！',
-    cost: 580,
-  },
-  {
-    id: 'soot',
-    kind: 'worker',
-    role: 'soot',
-    title: '⚫ 小煤球（烧水帮手 · 夜薪12/级）',
-    costs: [420, 880, 1650],
-    levelDescs: [
-      'Lv.1：两只小煤球自动往砖炉添煤保持水温。',
-      'Lv.2（需阶段2）：奔跑更快，单次添煤升温大幅提升。',
-      'Lv.3（需阶段3）：绝技「烟道神修」——自动疏通卡壳冒黑烟的锅炉！',
-    ],
-  },
-  {
-    id: 'frog',
-    kind: 'worker',
-    role: 'frog',
-    title: '🐸 青蛙伙计（刷池保洁 · 夜薪12/级）',
-    costs: [680, 1280, 2200],
-    levelDescs: [
-      'Lv.1：扛大木刷自动刷净脏池、擦干河童水渍。',
-      'Lv.2（需阶段2）：绝技「合力洗神」——主动冲去帮刷淤泥河神 BOSS！',
-      'Lv.3（需阶段3）：极速刷洗，每次刷净汤池额外送 +5 妖币洁净好评！',
-    ],
-  },
-  {
-    id: 'foxClerk',
-    kind: 'worker',
-    role: 'foxClerk',
-    title: '🦊 狐狸账房（迎客收银 · 夜薪12/级）',
-    costs: [1100, 1850, 3000],
-    levelDescs: [
-      'Lv.1：守在玄关收银台自动结账、一眼拆穿狸猫树叶假钱！',
-      'Lv.2（需阶段2）：口才极佳，全店客人结账小费永久 +15%！',
-      'Lv.3（需阶段3）：绝技「顺手送饮」——自动帮泡澡客人递冰牛奶/毛巾！',
-    ],
-  },
-  {
-    id: 'chef',
-    kind: 'worker',
-    role: 'chef',
-    requiresSecondFloor: true,
-    title: '👨‍🍳 河童大厨（二楼掌勺 · 夜薪12/级）',
-    costs: [950, 1700, 2850],
-    levelDescs: [
-      'Lv.1（需开启二楼）：驻守二楼食堂，看护炭火烤炉绝不烤焦，并自动给等菜客人做菜送餐！',
-      'Lv.2（需阶段2）：掌勺飞快，二楼全食堂菜品收入额外 +15%！',
-      'Lv.3（需阶段3）：绝技「火候大师」——自动做菜 50% 出极品，还会顺手把脏桌擦净！',
-    ],
-  },
-  {
-    id: 'waiter',
-    kind: 'worker',
-    role: 'waiter',
-    requiresSecondFloor: true,
-    title: '🐱 三花猫娘（二楼传菜 · 夜薪12/级）',
-    costs: [820, 1480, 2500],
-    levelDescs: [
-      'Lv.1（需开启二楼）：在二楼餐桌间穿梭，自动收拾脏碗筷擦桌，保持食堂干净！',
-      'Lv.2（需阶段2）：笑容治愈，二楼客人等菜耐心掉速减缓 30%，每擦净一桌奖 +6 妖币！',
-      'Lv.3（需阶段3）：绝技「干饭吆喝」——吸引更多路过干饭妖怪直奔二楼点高价大菜！',
-    ],
-  },
-];
+// Legacy SHOP_CATALOG replaced by dedicated ./staffCatalog.js (12 Yokai Staff Lv.1-10 + Utility Equipment)!
 
 // --- Three.js Renderer, Shadows, EnvMap, Smart Fullscreen Scaling & First-Person Camera ---
 const QUALITY_STORAGE_KEY = 'yokai_bathhouse_quality_v1';
@@ -271,6 +204,7 @@ const elPolicyPill = document.getElementById('pill-policy');
 const elPolicyTagIcon = document.getElementById('policy-tag-icon');
 const elPolicyTagText = document.getElementById('policy-tag-text');
 const elFloorPill = document.getElementById('pill-floor');
+const elBowlsPill = document.getElementById('pill-bowls');
 const elGrillPill = document.getElementById('pill-grill');
 const elCoins = document.getElementById('hud-coins');
 const elElegance = document.getElementById('hud-elegance');
@@ -306,6 +240,8 @@ const elPolicyBadge = document.getElementById('policy-night-badge');
 const elHireModal = document.getElementById('hire-modal');
 const elHireCoins = document.getElementById('hire-coins');
 const elHireList = document.getElementById('hire-list');
+const elStaffSlotsBar = document.getElementById('staff-slots-bar');
+const elStaffDeptTabs = document.getElementById('staff-dept-tabs');
 const elCodexModal = document.getElementById('codex-modal');
 const elCodexList = document.getElementById('codex-list');
 const elCodexCount = document.getElementById('codex-count');
@@ -356,7 +292,16 @@ const state = {
   heldQuality: 'normal',
   stamina: 100,
   owned: new Set(),
-  workerLevels: { soot: 0, frog: 0, foxClerk: 0, chef: 0, waiter: 0 },
+  staffLevels: Object.fromEntries(STAFF_ROSTER.map((s) => [s.id, 0])),
+  activeStaff: { bath: [], kitchen: [], hall: [] },
+  staffDeptFilter: 'all',
+  cleanBowls: 8,
+  dirtySinkBowls: 0,
+  sinkWashProgress: 0,
+  cookGuardUntil: 0,
+  lastStirAt: 0,
+  lastChopAt: 0,
+  lastNoBowlAlertAt: 0,
   servedStats: { kappa: 0, tanuki: 0, lantern: 0, yukionna: 0, inari: 0, rivergod: 0 },
   souvenirs: new Set(),
   // --- DIY Decoration & 4-Stage Expansion State ---
@@ -516,7 +461,8 @@ function saveProgress() {
       night: state.night,
       coins: state.coins,
       owned: Array.from(state.owned),
-      workerLevels: state.workerLevels,
+      staffLevels: state.staffLevels,
+      activeStaff: state.activeStaff,
       servedStats: state.servedStats,
       souvenirs: Array.from(state.souvenirs),
       shopStage: state.shopStage,
@@ -552,7 +498,34 @@ function loadProgress() {
     state.night = Math.max(1, data.night);
     state.coins = Math.max(0, data.coins ?? 60);
     state.owned = new Set(data.owned || []);
-    state.workerLevels = { soot: 0, frog: 0, foxClerk: 0, chef: 0, waiter: 0, ...(data.workerLevels || {}) };
+    const freshLevels = Object.fromEntries(STAFF_ROSTER.map((s) => [s.id, 0]));
+    const freshActive = { bath: [], kitchen: [], hall: [] };
+    if (data.staffLevels && typeof data.staffLevels === 'object') {
+      for (const s of STAFF_ROSTER) {
+        freshLevels[s.id] = Math.max(0, Math.min(STAFF_MAX_LEVEL, Number(data.staffLevels[s.id]) || 0));
+      }
+      if (data.activeStaff && typeof data.activeStaff === 'object') {
+        for (const d of STAFF_DEPTS) {
+          const cap = getDeptSlotCap(d.id, Math.max(1, Math.min(4, data.shopStage || 1)));
+          const arr = Array.isArray(data.activeStaff[d.id]) ? data.activeStaff[d.id] : [];
+          freshActive[d.id] = arr.filter((id) => STAFF_MAP[id]?.dept === d.id && freshLevels[id] > 0).slice(0, cap);
+        }
+      }
+    } else if (data.workerLevels && typeof data.workerLevels === 'object') {
+      // Generously migrate legacy Lv.1-3 staff saves into new Lv.1-10 system (1->1, 2->5, 3->10!)
+      const stageForCap = Math.max(1, Math.min(4, data.shopStage || 1));
+      for (const [role, oldLv] of Object.entries(data.workerLevels)) {
+        if (!STAFF_MAP[role] || !oldLv) continue;
+        const newLv = oldLv >= 3 ? 10 : oldLv === 2 ? 5 : 1;
+        freshLevels[role] = newLv;
+        const deptId = STAFF_MAP[role].dept;
+        if (freshActive[deptId].length < getDeptSlotCap(deptId, stageForCap)) {
+          freshActive[deptId].push(role);
+        }
+      }
+    }
+    state.staffLevels = freshLevels;
+    state.activeStaff = freshActive;
     state.servedStats = { kappa: 0, tanuki: 0, lantern: 0, yukionna: 0, inari: 0, rivergod: 0, ...(data.servedStats || {}) };
     state.souvenirs = new Set(data.souvenirs || []);
 
@@ -579,9 +552,10 @@ function loadProgress() {
     for (const item of data.placedLayout || []) {
       world.placeDecorItem(item);
     }
-    for (const [role, lv] of Object.entries(state.workerLevels)) {
-      if (lv > 0) spawnWorker(role);
-    }
+    syncAllWorkers();
+    state.cleanBowls = getMaxBowls();
+    state.dirtySinkBowls = 0;
+    syncDishSinkUI(false);
     for (const sid of state.souvenirs) {
       world.unlockSouvenirVisual(sid, false);
     }
@@ -776,7 +750,9 @@ function addCoins(amount, burstPos = null) {
   bonus += Math.min(0.30, Math.floor(state.elegance / 10) * 0.02); // +2% per 10 elegance, capped +30%
   bonus += Math.min(0.12, countPlacedType('screen') * 0.03); // max +12%
   if (state.blessingTimer > 0) bonus += 0.35;
-  if (state.workerLevels.foxClerk >= 2) bonus += 0.15;
+  if (hasMastery('foxClerk')) bonus += 0.22;
+  const darumaLv = getDeployedLevel('darumaBouncer');
+  if (darumaLv > 0) bonus += 0.04 + darumaLv * 0.02; // Lv.1 +6% -> Lv.10 +24%
   if (state.souvenirs.has('inari')) bonus += 0.08;
 
   const mult = Math.max(0.5, Math.min(2.25, 1.0 + bonus));
@@ -801,11 +777,91 @@ function setHeldItem(itemId, quality = 'normal') {
     elHeldIcon.innerHTML = getHeldItemIcon(itemId);
   }
   if (!itemId) {
-    elHeldName.textContent = '空手（对准脏池左右晃动即可刷）';
+    elHeldName.textContent = '空手（对准脏池/洗碗池晃动即可刷）';
   } else {
     const qPrefix = quality === 'perfect' ? '极品 · ' : '';
-    elHeldName.textContent = `${qPrefix}${ITEM_LABELS[itemId]}`;
+    const isCookedDish = DISH_IDS.includes(itemId);
+    elHeldName.textContent = isCookedDish
+      ? `✅ ${qPrefix}${ITEM_LABELS[itemId]}（端给二楼客人 · Q放下）`
+      : `${qPrefix}${ITEM_LABELS[itemId]}`;
   }
+}
+
+function dropHeldItemSafely() {
+  if (!state.heldItem) return;
+  const oldId = state.heldItem;
+  if (DISH_IDS.includes(oldId)) {
+    state.cleanBowls = Math.min(getMaxBowls(), state.cleanBowls + 1);
+    if (SUPPLY_CATALOG[oldId]) {
+      state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
+      syncStationStock(oldId);
+    }
+    syncDishSinkUI(false);
+    showBanner(`↩️ 已放下「${ITEM_LABELS[oldId]}」，干净碗盘和食材已自动归位！`, 1.8);
+  } else if (SUPPLY_CATALOG[oldId]) {
+    state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
+    syncStationStock(oldId);
+  }
+  setHeldItem(null);
+  sound.pickup();
+}
+
+// --- Dave-the-Diver Staff Helpers & 2F Dish Bowl Inventory Helpers ---
+function isStaffDeployed(staffId) {
+  const emp = STAFF_MAP[staffId];
+  if (!emp) return false;
+  return (state.activeStaff[emp.dept] || []).includes(staffId);
+}
+
+function getDeployedLevel(staffId) {
+  if (!isStaffDeployed(staffId)) return 0;
+  return state.staffLevels[staffId] || 0;
+}
+
+function hasMastery(staffId) {
+  return getDeployedLevel(staffId) >= STAFF_MAX_LEVEL;
+}
+
+function getMaxBowls() {
+  return 8 + (state.owned.has('dishRack') ? 4 : 0) + (hasMastery('blackCatWasher') ? 6 : 0);
+}
+
+function syncDishSinkUI(isWashing = false) {
+  const maxB = getMaxBowls();
+  state.cleanBowls = Math.max(0, Math.min(maxB, state.cleanBowls));
+  state.dirtySinkBowls = Math.max(0, state.dirtySinkBowls);
+  world.setDishSinkVisual(state.cleanBowls, maxB, state.dirtySinkBowls, state.sinkWashProgress, isWashing);
+  if (!elBowlsPill) return;
+  const on2F = player.pos.y >= world.FLOOR2_Y * 0.5 + 1.0;
+  const shouldShow = state.shopStage >= 2 && (on2F || state.cleanBowls <= 2 || state.dirtySinkBowls > 0);
+  elBowlsPill.classList.toggle('hidden', !shouldShow);
+  elBowlsPill.classList.remove('warn', 'empty');
+  if (state.cleanBowls <= 0) {
+    elBowlsPill.classList.add('empty');
+    elBowlsPill.textContent = state.dirtySinkBowls > 0 ? `⚠️ 没碗了！待洗 ${state.dirtySinkBowls}` : '⚠️ 没净碗！去收桌洗碗';
+  } else if (state.cleanBowls <= 2 || state.dirtySinkBowls >= 3) {
+    elBowlsPill.classList.add('warn');
+    elBowlsPill.textContent = `🍽️ 净碗 ${state.cleanBowls}/${maxB}${state.dirtySinkBowls > 0 ? ` · 待洗 ${state.dirtySinkBowls}` : ''}`;
+  } else {
+    elBowlsPill.textContent = `🍽️ 净碗 ${state.cleanBowls}/${maxB}${state.dirtySinkBowls > 0 ? ` · 待洗 ${state.dirtySinkBowls}` : ''}`;
+  }
+}
+
+function tryConsumeCleanBowl(silent = false) {
+  // Owl Master Lv.10 Mastery: 50% chance to plate in bespoke lacquer box without using a clean bowl!
+  if (hasMastery('owlSushi') && Math.random() < 0.5) {
+    if (!silent) showBanner('🦉 枭老师傅「漆盒免碗」触发！本道菜不消耗干净碗盘！', 2.0);
+    return true;
+  }
+  if (state.cleanBowls <= 0) return false;
+  state.cleanBowls = Math.max(0, state.cleanBowls - 1);
+  syncDishSinkUI(false);
+  return true;
+}
+
+function addDirtyBowlToSink(count = 1) {
+  state.dirtySinkBowls += count;
+  syncDishSinkUI(false);
 }
 
 function recordGuestServed(kind) {
@@ -928,6 +984,56 @@ function renderDecorDock() {
     };
     appendSkinGroup(FLOOR_SKINS, true);
     appendSkinGroup(WALL_SKINS, false);
+  } else if (state.decorTab === 'equip') {
+    for (const eq of UTILITY_UPGRADES) {
+      const owned = state.owned.has(eq.id);
+      const locked = Boolean(eq.requiresSecondFloor && state.shopStage < 2);
+      const canBuy = !owned && !locked && state.coins >= eq.cost;
+      const card = document.createElement('button');
+      card.className = `decor-card wide ${owned ? 'unlocked' : canBuy ? 'selected' : ''}`;
+      card.innerHTML = `
+        <div class="decor-card-mid" style="margin-bottom:4px;">
+          <div class="decor-thumb">${STAFF_PORTRAITS[eq.id] || UI_ICONS.coin}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="decor-card-title" style="text-align:left;">${eq.title}</div>
+            <div class="decor-card-meta">${eq.desc}</div>
+          </div>
+        </div>
+        <div class="decor-card-price ${owned ? 'free' : ''}">
+          ${owned ? '已装备生效' : locked ? '需先开启二楼' : `<span class="btn-ic">${UI_ICONS.coin}</span><span>${eq.cost} 妖币</span>`}
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        if (owned) return;
+        if (locked) {
+          showBanner('🏗️ 先在「店铺扩建」开启二楼百鬼食堂，才能装双层碗盘架哦！', 2.8);
+          return;
+        }
+        if (state.coins < eq.cost) {
+          sound.teaMiss();
+          showBanner(`🪙 妖币不够！还差 ${eq.cost - state.coins} 妖币`, 2.2);
+          return;
+        }
+        state.coins -= eq.cost;
+        state.owned.add(eq.id);
+        elCoins.textContent = String(state.coins);
+        elHireCoins.textContent = String(state.coins);
+        sound.bellStart();
+        if (eq.id === 'bigBoiler') {
+          state.boilerTemp = 100;
+          showBanner('🔥 紫铜保温大锅炉升级完成，水温更稳更暖啦！', 3.0);
+        } else if (eq.id === 'dishRack') {
+          state.cleanBowls = Math.min(getMaxBowls(), state.cleanBowls + 4);
+          syncDishSinkUI(false);
+          showBanner('🍽️ 双层桧木碗盘架装好啦！二楼干净碗盘上限 +4 只！', 3.0);
+        } else {
+          showBanner('👟 换上轻便草鞋，跑腿速度飞起！', 2.6);
+        }
+        saveProgress();
+        renderDecorDock();
+      });
+      elDecorRow.appendChild(card);
+    }
   } else if (state.decorTab === 'expand') {
     for (const st of SHOP_STAGES) {
       const reached = state.shopStage >= st.stage;
@@ -972,6 +1078,8 @@ function renderDecorDock() {
         state.shopStage = st.stage;
         elCoins.textContent = String(state.coins);
         world.setShopStage(state.shopStage);
+        syncAllWorkers();
+        syncDishSinkUI(false);
         sound.bossPurify();
         world.spawnScrubBubbles(player.pos.x, 1.5, player.pos.z - 2.0, 0xffe066, 22);
         saveProgress();
@@ -1352,9 +1460,10 @@ function serveDishToGuest(guest, dishId, quality = 'normal', byChef = false) {
   sound.coin(quality === 'perfect');
   if (!byChef) bumpCombo(1);
   const dishDef = SUPPLY_CATALOG[dishId];
+  const chefTitle = typeof byChef === 'string' ? byChef : '二楼大厨';
   showBanner(
     byChef
-      ? `👨‍🍳 河童大厨给二楼「${guest.def.name}」端上了「${quality === 'perfect' ? '极品·' : ''}${dishDef.name}」！`
+      ? `👨‍🍳 ${chefTitle}给二楼「${guest.def.name}」端上了「${quality === 'perfect' ? '极品·' : ''}${dishDef.name}」！`
       : `🍽️ 给「${guest.def.name}」端上「${quality === 'perfect' ? '极品·' : ''}${dishDef.name}」！香味四溢！`,
     2.4
   );
@@ -1508,7 +1617,11 @@ function completeGuestCheckout(guest, actionMode = 'accept') {
   // Case 3: Honest real coin accepted cleanly!
   if (!guest.chilled && !guest.ignoredPenalty) bumpCombo(1);
   const isFoxGod = guest.def.vip && !guest.def.boss;
-  const earned = addCoins(pay, isFoxGod ? null : guest.root.position);
+  let earned = addCoins(pay, isFoxGod ? null : guest.root.position);
+  if (hasMastery('darumaBouncer') && Math.random() < 0.45) {
+    earned += addCoins(28, guest.root.position);
+    showBanner(`🎎 达摩大管家「黄金雨招福」触发！额外爆出 +28 金元宝！`, 2.2);
+  }
   if (isFoxGod) {
     state.servedInariCount++;
     state.blessingTimer = 20;
@@ -1560,7 +1673,7 @@ function updateGuests(dt, elapsed) {
           world.spawnPuddle((Math.random() - 0.5) * 2.4, -7.2);
         }
         const freeTable = !g.def.boss ? findAvailableDiningTable(g) : null;
-        const foodieRate = state.workerLevels.waiter >= 3 ? 0.42 : 0.24;
+        const foodieRate = getDeployedLevel('manekiHost') > 0 ? 0.46 : 0.24;
         if (freeTable && !g.def.boss && Math.random() < foodieRate) {
           sendGuestToSecondFloor(g, freeTable);
           showBanner(`🍜 干饭妖怪「${g.def.name}」专程上二楼吃宵夜啦！`, 2.6);
@@ -1574,6 +1687,8 @@ function updateGuests(dt, elapsed) {
         } else {
           let drain = (state.souvenirs.has('yukionna') ? 0.024 : 0.044) * diff.patienceDrainMult;
           if (benchCount > 0) drain *= Math.max(0.35, 1 - benchCount * 0.24);
+          if (hasMastery('tanukiPorter')) drain *= 0.80;
+          if (hasMastery('yukiAttendant')) drain *= 0.65;
           g.patience = Math.max(0, g.patience - dt * drain);
           updateBubbleSprite(g.bubble, {
             icon: g.patience < 0.3 ? '😤' : '⏳',
@@ -1801,7 +1916,7 @@ function updateGuests(dt, elapsed) {
         g.body.rotation.z = 0;
       }
     } else if (g.state === 'diningWait') {
-      const waiterCalm = state.workerLevels.waiter >= 2 ? 0.7 : 1.0;
+      const waiterCalm = getDeployedLevel('manekiHost') > 0 ? 0.70 : 1.0;
       const diningDrainRate = (0.95 + Math.max(0, diff.patienceDrainMult - 1) * 0.65) * waiterCalm;
       g.diningWaitTimer -= dt * diningDrainRate;
       const pct = Math.max(0, g.diningWaitTimer / Math.max(1, g.diningMaxWait));
@@ -1842,7 +1957,9 @@ function updateGuests(dt, elapsed) {
         let mealPay = dishDef.price || 24;
         if (g.servedDishQuality === 'perfect') mealPay = Math.round(mealPay * 1.5);
         if (tbl?.isVip) mealPay = Math.round(mealPay * 1.35);
-        if (state.workerLevels.chef >= 2) mealPay = Math.round(mealPay * 1.15);
+        if (hasMastery('chef')) mealPay = Math.round(mealPay * 1.20);
+        if (hasMastery('manekiHost')) mealPay = Math.round(mealPay * 1.28);
+        if (hasMastery('shibaGrill')) mealPay += 18;
 
         const isFoxGod = g.def.vip && !g.def.boss;
         const earned = addCoins(mealPay, isFoxGod ? null : g.root.position);
@@ -1898,49 +2015,117 @@ function updateGuests(dt, elapsed) {
   }
 }
 
-// --- Multi-Level Workers ---
-function spawnWorker(role) {
-  if (workers.some((w) => w.role === role)) return;
-  if (role === 'soot') {
-    for (let k = 0; k < 2; k++) {
-      const visual = buildWorkerMesh('soot');
-      visual.root.position.set(5.4 + k * 0.65, 0, -1.8 - k * 0.6);
-      scene.add(visual.root);
-      world.spawnScrubBubbles(visual.root.position.x, 0.8, visual.root.position.z, 0xffe485, 10);
-      workers.push({ role: 'soot', ...visual, phase: k * 2.1, workCooldown: k * 0.9, homeOffset: k * 0.7 });
+// --- Dave-the-Diver Dynamic Multi-Slot Yokai Staff Spawner & 12-Character AI ---
+function clearAllWorkers() {
+  for (const w of workers) {
+    if (w.root) scene.remove(w.root);
+  }
+  workers.length = 0;
+}
+
+function syncAllWorkers() {
+  clearAllWorkers();
+  const deployed = [
+    ...(state.activeStaff.bath || []),
+    ...(state.activeStaff.kitchen || []),
+    ...(state.activeStaff.hall || []),
+  ];
+  let kitchenIdx = 0;
+  let hallIdx = 0;
+  for (const staffId of deployed) {
+    const emp = STAFF_MAP[staffId];
+    if (!emp || (state.staffLevels[staffId] || 0) <= 0) continue;
+    if (emp.requiresSecondFloor && state.shopStage < 2) continue;
+
+    if (staffId === 'soot') {
+      for (let k = 0; k < 2; k++) {
+        const visual = buildWorkerMesh('soot');
+        visual.root.position.set(5.4 + k * 0.65, 0, -1.8 - k * 0.6);
+        scene.add(visual.root);
+        workers.push({
+          role: 'soot',
+          staffId: 'soot',
+          ...visual,
+          phase: k * 2.1,
+          workCooldown: k * 0.9,
+          homeOffset: k * 0.7,
+        });
+      }
+      continue;
     }
-    return;
+
+    const visual = buildWorkerMesh(emp.visual || staffId);
+    let slotIdx = 0;
+    if (staffId === 'frog') visual.root.position.set(-2.6, 0, 0.6);
+    else if (staffId === 'foxClerk') {
+      visual.root.position.copy(world.foxClerkPos);
+      visual.root.rotation.y = 0;
+    } else if (staffId === 'tanukiPorter') {
+      visual.root.position.set(1.6, 0, -4.8);
+    } else if (staffId === 'yukiAttendant') {
+      visual.root.position.set(-2.4, 0, -3.6);
+    } else if (staffId === 'darumaBouncer') {
+      visual.root.position.set(-1.9, 0, -7.8);
+      visual.root.rotation.y = Math.PI;
+    } else if (emp.dept === 'kitchen') {
+      slotIdx = kitchenIdx++;
+      const pos = slotIdx === 0 ? world.kitchenChefPos : world.kitchenChefPos2;
+      visual.root.position.copy(pos);
+      visual.root.rotation.y = Math.PI / 2;
+    } else if (emp.dept === 'hall') {
+      slotIdx = hallIdx++;
+      const pos = staffId === 'blackCatWasher'
+        ? world.dishSinkPos.clone().add(new THREE.Vector3(-0.35, 0, 0.25))
+        : slotIdx === 0
+        ? world.waiterIdlePos
+        : world.waiterIdlePos2;
+      visual.root.position.copy(pos);
+      visual.root.rotation.y = -Math.PI / 2;
+    }
+    scene.add(visual.root);
+    workers.push({
+      role: staffId,
+      staffId,
+      dept: emp.dept,
+      slotIdx,
+      ...visual,
+      phase: Math.random() * 6.28,
+      workCooldown: 0,
+      homeOffset: 0,
+      autoServeCd: 3.5,
+      cookProgress: 0,
+      carryingDirty: 0,
+      washProg: 0,
+      assignedGuestId: null,
+      assignedTableId: null,
+    });
   }
-  const visual = buildWorkerMesh(role);
-  if (role === 'frog') visual.root.position.set(-2.6, 0, 0.6);
-  else if (role === 'foxClerk') {
-    visual.root.position.copy(world.foxClerkPos);
-    visual.root.rotation.y = 0;
-  } else if (role === 'chef') {
-    visual.root.position.copy(world.kitchenChefPos);
-    visual.root.rotation.y = Math.PI / 2;
-  } else if (role === 'waiter') {
-    visual.root.position.copy(world.waiterIdlePos);
-    visual.root.rotation.y = -Math.PI / 2;
-  }
-  scene.add(visual.root);
-  world.spawnScrubBubbles(visual.root.position.x, visual.root.position.y + 0.8, visual.root.position.z, 0xffe485, 14);
-  workers.push({ role, ...visual, phase: Math.random() * 6.28, workCooldown: 0, homeOffset: 0, autoServeCd: 4 });
 }
 
 function updateWorkers(dt, elapsed) {
+  const claimedGuestIds = new Set();
+  const claimedTableIds = new Set();
   for (const w of workers) {
-    w.phase += dt * 7;
+    if (w.assignedGuestId) claimedGuestIds.add(w.assignedGuestId);
+    if (w.assignedTableId) claimedTableIds.add(w.assignedTableId);
+  }
+
+  for (const w of workers) {
+    const lv = getDeployedLevel(w.staffId || w.role);
+    if (lv <= 0) continue;
+    const isMax = lv >= STAFF_MAX_LEVEL;
+    const spdScale = 1 + (lv - 1) * 0.085; // Lv.1 = 1.0x -> Lv.10 = 1.765x!
+    w.phase += dt * (6.5 + lv * 0.25);
     if (w.workCooldown > 0) w.workCooldown -= dt;
 
+    // 1. Soot Sprite Duo (1F Boiler Tending + Lv.10 Auto-Unclog)
     if (w.role === 'soot') {
-      const lv = state.workerLevels.soot || 1;
       const off = w.homeOffset || 0;
       const coalBasket = new THREE.Vector3(5.55 + off * 0.45, 0, -2.1 - off * 0.5);
       const furnaceMouth = new THREE.Vector3(6.1, 0, -3.0 - off * 0.45);
-      const speed = 2.2 + (lv - 1) * 0.6;
-      if (state.boilerClogged && lv >= 3) {
-        const atFurnace = moveToward(w.root, furnaceMouth, speed + 0.5, dt);
+      const speed = 2.1 * spdScale;
+      if (state.boilerClogged && isMax) {
+        const atFurnace = moveToward(w.root, furnaceMouth, speed + 0.6, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 2.2)) * 0.25;
         if (atFurnace && w.workCooldown <= 0) {
           state.boilerClogged = false;
@@ -1948,40 +2133,41 @@ function updateWorkers(dt, elapsed) {
           world.setBoilerClogged(false);
           state.boilerTemp = Math.min(100, state.boilerTemp + 35);
           sound.coalFire();
-          showBanner('⚫ Lv.3 小煤球麻利地疏通了卡壳锅炉！', 2.6);
+          showBanner('⚫ 满级小煤球触发「烟道神修」，瞬间疏通锅炉并大回温！', 2.6);
           w.workCooldown = 2.0;
         }
-      } else if (state.boilerTemp < 85 && !state.boilerClogged) {
+      } else if (state.boilerTemp < 86 && !state.boilerClogged) {
         const atFurnace = moveToward(w.root, furnaceMouth, speed, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.7)) * 0.22;
         if (atFurnace && w.workCooldown <= 0) {
-          state.boilerTemp = Math.min(100, state.boilerTemp + 20 + lv * 6);
+          state.boilerTemp = Math.min(100, state.boilerTemp + 16 + lv * 2.6);
           world.spawnScrubBubbles(6.6, 0.8, -3.2, 0xff7b24, 6);
           sound.coalFire();
-          w.workCooldown = Math.max(1.2, 2.5 - lv * 0.35);
+          w.workCooldown = Math.max(0.95, 2.6 - lv * 0.16);
         }
       } else {
         moveToward(w.root, coalBasket, 1.6, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 0.7)) * 0.08;
       }
+
+    // 2. Frog Cleaner (1F Scrub Tubs & Puddles + Lv.10 Boss Help & Bonus Coins)
     } else if (w.role === 'frog') {
-      const lv = state.workerLevels.frog || 1;
-      const bossGuest = lv >= 2 ? guests.find((g) => g.def.boss && g.state === 'soaking' && g.bossElixirApplied && !g.bossPurified) : null;
+      const bossGuest = isMax ? guests.find((g) => g.def.boss && g.state === 'soaking' && g.bossElixirApplied && !g.bossPurified) : null;
       const dirtyTub = world.tubs.find((t) => t.dirty && !t.occupant);
       const puddle = world.puddles.find((p) => !p.cleaned);
-      const scrubRate = 0.55 + (lv - 1) * 0.28;
+      const scrubRate = 0.48 + (lv - 1) * 0.11;
 
       if (bossGuest && bossGuest.targetTub) {
-        const arrived = moveToward(w.root, bossGuest.targetTub.entryPoint, 2.9, dt);
+        const arrived = moveToward(w.root, bossGuest.targetTub.entryPoint, 2.7 * spdScale, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.9)) * 0.22;
         if (arrived) {
           if (w.extras.rightArm) w.extras.rightArm.rotation.x = Math.sin(elapsed * 26) * 0.65;
-          bossGuest.bossScrubProgress = Math.min(1, bossGuest.bossScrubProgress + dt * 0.14 * lv);
+          bossGuest.bossScrubProgress = Math.min(1, bossGuest.bossScrubProgress + dt * 0.34);
           if (Math.random() < dt * 7) world.spawnScrubBubbles(bossGuest.targetTub.x, 1.0, bossGuest.targetTub.z, 0xffffff, 2);
           if (bossGuest.bossScrubProgress >= 1) triggerBossPurification(bossGuest, bossGuest.targetTub);
         }
       } else if (dirtyTub) {
-        const arrived = moveToward(w.root, dirtyTub.entryPoint, 2.5 + lv * 0.3, dt);
+        const arrived = moveToward(w.root, dirtyTub.entryPoint, 2.3 * spdScale, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.5)) * 0.2;
         if (arrived) {
           if (w.extras.rightArm) w.extras.rightArm.rotation.x = Math.sin(elapsed * 22) * 0.6;
@@ -1993,11 +2179,11 @@ function updateWorkers(dt, elapsed) {
             world.applyTubVisual(dirtyTub);
             world.spawnScrubBubbles(dirtyTub.x, 0.8, dirtyTub.z, 0x9ef7ff, 10);
             sound.cleanSparkle();
-            if (lv >= 3) addCoins(5, dirtyTub.soakPoint);
+            if (isMax) addCoins(15, dirtyTub.soakPoint);
           }
         }
       } else if (puddle) {
-        const arrived = moveToward(w.root, new THREE.Vector3(puddle.x, 0, puddle.z), 2.7, dt);
+        const arrived = moveToward(w.root, new THREE.Vector3(puddle.x, 0, puddle.z), 2.5 * spdScale, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.5)) * 0.2;
         if (arrived) {
           world.spawnScrubBubbles(puddle.x, 0.25, puddle.z, 0xd4f7ff, 8);
@@ -2009,15 +2195,16 @@ function updateWorkers(dt, elapsed) {
         w.body.position.y = Math.abs(Math.sin(w.phase * 0.8)) * 0.1;
         if (w.extras.rightArm) w.extras.rightArm.rotation.x = 0;
       }
+
+    // 3. Fox Cashier (1F Auto-Checkout & Anti-Fake + Lv.10 +22% Pay & Auto-Serve Drinks)
     } else if (w.role === 'foxClerk') {
-      const lv = state.workerLevels.foxClerk || 1;
       w.body.position.y = Math.sin(elapsed * 2.5) * 0.04;
       const waitingGuest = guests.find((g) => g.state === 'checkout');
       if (waitingGuest && w.workCooldown <= 0) {
-        w.workCooldown = Math.max(0.8, 1.8 - lv * 0.3);
+        w.workCooldown = Math.max(0.55, 1.85 - lv * 0.12);
         completeGuestCheckout(waitingGuest, 'worker');
       }
-      if (lv >= 3) {
+      if (isMax) {
         w.autoServeCd = (w.autoServeCd || 0) - dt;
         if (w.autoServeCd <= 0) {
           const needy = guests.find(
@@ -2025,95 +2212,246 @@ function updateWorkers(dt, elapsed) {
           );
           if (needy) {
             needy.snackSatisfied = true;
-            needy.tipBonus += 8;
+            needy.tipBonus += 10;
             world.spawnScrubBubbles(needy.root.position.x, 1.35, needy.root.position.z, 0xffd754, 8);
             sound.coin(false);
-            showBanner(`🦊 Lv.3 狐狸账房顺手给 ${needy.def.name} 送去了「${ITEM_LABELS[needy.wantedSnack]}」！`, 2.2);
-            w.autoServeCd = 7.5;
+            showBanner(`🦊 满级玉藻狐掌柜顺手给 ${needy.def.name} 送去「${ITEM_LABELS[needy.wantedSnack]}」！`, 2.0);
+            w.autoServeCd = 6.2;
           } else {
             w.autoServeCd = 1.5;
           }
         }
       }
-    } else if (w.role === 'chef') {
-      const lv = state.workerLevels.chef || 1;
-      const hungry = guests.find((g) => g.state === 'diningWait' && g.targetTable);
-      const dirtyTbl = lv >= 3 ? world.diningTables.find((t) => t.unlocked && t.dirty && !t.occupant) : null;
-      if (hungry && w.workCooldown <= 0) {
-        // Cook smoothly at 2F open kitchen then serve directly to hungry upstairs guest!
-        const atKitchen = moveToward2F(w.root, world.kitchenChefPos, 2.6 + lv * 0.35, dt);
+
+    // 4. Tanuki Porter (1F Auto-Deliver Tea/Milk/Dango/Towel + Lv.10 65% Perfect Tip)
+    } else if (w.role === 'tanukiPorter') {
+      const needy = guests.find((g) => g.state === 'soaking' && g.snackRequested && !g.snackSatisfied && g.targetTub);
+      if (needy && w.workCooldown <= 0) {
+        const arrived = moveToward(w.root, needy.targetTub.entryPoint, 2.4 * spdScale, dt);
+        w.body.position.y = Math.abs(Math.sin(w.phase * 1.6)) * 0.16;
+        if (arrived) {
+          needy.snackSatisfied = true;
+          const isPerf = isMax && Math.random() < 0.65;
+          needy.tipBonus += isPerf ? 18 : 10;
+          world.spawnScrubBubbles(needy.root.position.x, 1.35, needy.root.position.z, isPerf ? 0xffe066 : 0xaef7c4, 10);
+          sound.coin(isPerf);
+          showBanner(`🦝 豆柴狸给 ${needy.def.name} 端上「${isPerf ? '极品·' : ''}${ITEM_LABELS[needy.wantedSnack]}」！`, 2.0);
+          w.workCooldown = Math.max(1.8, 5.4 - lv * 0.34);
+        }
+      } else {
+        moveToward(w.root, new THREE.Vector3(1.6, 0, -4.8), 1.6, dt);
+        w.body.position.y = Math.sin(elapsed * 2.6) * 0.04;
+      }
+
+    // 5. Yuki Attendant (1F Auto-Drop Bath Herbs + Lv.10 Calm Patience & VIP Luck)
+    } else if (w.role === 'yukiAttendant') {
+      const needy = guests.find((g) => g.state === 'soaking' && !g.def.boss && !g.herbSatisfied && g.targetTub && !g.targetTub.isCold);
+      if (needy && w.workCooldown <= 0) {
+        const arrived = moveToward(w.root, needy.targetTub.entryPoint, 2.3 * spdScale, dt);
+        w.body.position.y = 0.06 + Math.sin(elapsed * 4.0) * 0.08;
+        if (arrived) {
+          needy.targetTub.herb = needy.wantedHerb;
+          world.applyTubVisual(needy.targetTub);
+          needy.herbSatisfied = true;
+          needy.tipBonus += 9 + Math.floor(lv * 0.8);
+          world.spawnScrubBubbles(needy.targetTub.x, 1.0, needy.targetTub.z, 0x9ef4ff, 12);
+          sound.splash();
+          showBanner(`❄️ 小雪童为 ${needy.def.name} 投入「${HERB_STYLES[needy.wantedHerb]?.name || '药浴'}」！`, 2.0);
+          w.workCooldown = Math.max(2.0, 6.2 - lv * 0.4);
+        }
+      } else {
+        moveToward(w.root, new THREE.Vector3(-2.4, 0, -3.6), 1.5, dt);
+        w.body.position.y = 0.06 + Math.sin(elapsed * 3.0) * 0.07;
+      }
+
+    // 6. Daruma Bouncer (1F Entrance Guardian: Wipes Entry Puddles + Global Tip + Lv.10 Gold Nuggets)
+    } else if (w.role === 'darumaBouncer') {
+      const entryPuddle = world.puddles.find((p) => !p.cleaned && p.z < -2.0);
+      if (entryPuddle) {
+        const arrived = moveToward(w.root, new THREE.Vector3(entryPuddle.x, 0, entryPuddle.z), 2.2 * spdScale, dt);
+        w.body.position.y = Math.abs(Math.sin(w.phase * 1.8)) * 0.18;
+        if (arrived) {
+          world.spawnScrubBubbles(entryPuddle.x, 0.25, entryPuddle.z, 0xffe278, 10);
+          world.removePuddle(entryPuddle);
+          sound.cleanSparkle();
+        }
+      } else {
+        moveToward(w.root, new THREE.Vector3(-1.9, 0, -7.8), 1.5, dt);
+        w.root.rotation.y = Math.PI;
+        w.body.position.y = Math.abs(Math.sin(elapsed * 2.4)) * 0.06;
+      }
+
+    // 7-9. 2F Kitchen Chefs (chef / shibaGrill / owlSushi) — Multi-Chef Support + Clean Bowl Check!
+    } else if (w.dept === 'kitchen') {
+      const homePos = w.slotIdx === 0 ? world.kitchenChefPos : world.kitchenChefPos2;
+      let targetGuest = w.assignedGuestId
+        ? guests.find((g) => g.id === w.assignedGuestId && g.state === 'diningWait' && g.targetTable)
+        : null;
+      if (!targetGuest) {
+        targetGuest = guests.find((g) => g.state === 'diningWait' && g.targetTable && !claimedGuestIds.has(g.id));
+        w.assignedGuestId = targetGuest ? targetGuest.id : null;
+        if (targetGuest) claimedGuestIds.add(targetGuest.id);
+      }
+
+      if (targetGuest && w.workCooldown <= 0) {
+        const atKitchen = moveToward2F(w.root, homePos, 2.5 * spdScale, dt);
         w.body.position.y = Math.abs(Math.sin(w.phase * 1.4)) * 0.14;
         if (atKitchen) {
           w.root.rotation.y = Math.PI / 2;
           if (w.extras.rightArm) w.extras.rightArm.rotation.x = Math.sin(elapsed * 18) * 0.5;
-          w.cookProgress = (w.cookProgress || 0) + dt * (0.18 + lv * 0.08);
-          if (Math.random() < dt * 5) world.spawnScrubBubbles(7.2, world.FLOOR2_Y + 1.25, -0.1, 0xffe49c, 1);
+          const speedMult = w.role === 'shibaGrill' ? 1.35 : w.role === 'owlSushi' ? 1.05 : 1.0;
+          w.cookProgress = (w.cookProgress || 0) + dt * (0.20 + (lv - 1) * 0.032) * speedMult;
+          if (Math.random() < dt * 5) world.spawnScrubBubbles(7.2, world.FLOOR2_Y + 1.25, homePos.z, 0xffe49c, 1);
           if (w.cookProgress >= 1) {
-            w.cookProgress = 0;
-            const quality = lv >= 3 && Math.random() < 0.5 ? 'perfect' : 'normal';
-            serveDishToGuest(hungry, hungry.wantedDish, quality, true);
-            w.workCooldown = Math.max(2.0, 5.2 - lv * 1.1);
+            if (!tryConsumeCleanBowl(true)) {
+              // Out of clean bowls! Chef holds the dish ready until a bowl is washed!
+              w.cookProgress = 0.98;
+              const now = performance.now();
+              if (now - state.lastNoBowlAlertAt > 6500) {
+                state.lastNoBowlAlertAt = now;
+                sound.teaMiss();
+                showBanner('⚠️ 二楼没干净碗盘啦！快去洗碗池刷碗（或派猫猫上二楼洗碗岗）！', 3.4);
+              }
+            } else {
+              w.cookProgress = 0;
+              w.assignedGuestId = null;
+              let perfChance = 0.08 + (lv - 1) * 0.03;
+              if (w.role === 'owlSushi') perfChance += 0.25;
+              if (w.role === 'chef' && isMax) perfChance = Math.max(perfChance, 0.60);
+              const quality = Math.random() < perfChance ? 'perfect' : 'normal';
+              serveDishToGuest(targetGuest, targetGuest.wantedDish, quality, STAFF_MAP[w.role]?.name || '二楼大厨');
+              w.workCooldown = Math.max(1.2, 4.4 - lv * 0.28);
+            }
           }
         }
-      } else if (dirtyTbl) {
-        const arrived = moveToward2F(w.root, dirtyTbl.approachPoint, 2.7, dt);
-        w.body.position.y = Math.abs(Math.sin(w.phase * 1.4)) * 0.14;
-        if (arrived) {
-          dirtyTbl.dirty = false;
-          world.setTableDishVisual(dirtyTbl, null);
-          world.spawnScrubBubbles(dirtyTbl.x, world.FLOOR2_Y + 0.95, dirtyTbl.z, 0x9ef7ff, 10);
-          sound.cleanSparkle();
-        }
       } else {
-        moveToward2F(w.root, world.kitchenChefPos, 1.8, dt);
+        w.cookProgress = 0;
+        moveToward2F(w.root, homePos, 1.8, dt);
         w.body.position.y = Math.sin(elapsed * 2.4) * 0.04;
         if (w.extras.rightArm) w.extras.rightArm.rotation.x = 0;
       }
-    } else if (w.role === 'waiter') {
-      const lv = state.workerLevels.waiter || 1;
-      const dirtyTbl = world.diningTables.find((t) => t.unlocked && t.dirty && !t.occupant);
-      if (dirtyTbl) {
-        const arrived = moveToward2F(w.root, dirtyTbl.approachPoint, 2.7 + lv * 0.45, dt);
-        w.body.position.y = Math.abs(Math.sin(w.phase * 1.8)) * 0.16;
-        if (arrived) {
-          dirtyTbl.dirty = false;
-          world.setTableDishVisual(dirtyTbl, null);
-          world.spawnScrubBubbles(dirtyTbl.x, world.FLOOR2_Y + 0.95, dirtyTbl.z, 0x9ef7ff, 12);
-          sound.cleanSparkle();
-          if (lv >= 2) addCoins(6, dirtyTbl.approachPoint);
-          w.workCooldown = 1.0;
+
+    // 10-12. 2F Hall & Dishwashing Cats (waiter / blackCatWasher / manekiHost)
+    // REAL LOOP: Collect dirty bowls from tables -> Carry visible stack on tray to 2F Sink -> Wash bowls!
+    } else if (w.dept === 'hall') {
+      const catSpeed = (2.4 + (lv - 1) * 0.22) * (w.role === 'waiter' && isMax ? 1.25 : 1.0);
+      const washRate =
+        (0.46 + (lv - 1) * 0.085) *
+        (w.role === 'blackCatWasher' ? (isMax ? 3.2 : 1.9) : 1.0);
+      const idleHome = w.role === 'blackCatWasher'
+        ? world.dishSinkPos.clone().add(new THREE.Vector3(-0.35, 0, 0.25))
+        : w.slotIdx === 0
+        ? world.waiterIdlePos
+        : world.waiterIdlePos2;
+
+      if (w.extras.dirtyBowlsOnTray) {
+        w.extras.dirtyBowlsOnTray.visible = w.carryingDirty > 0;
+      }
+
+      // Priority A: Carrying dirty bowls -> Walk to 2F Dishwashing Sink & drop them in!
+      if (w.carryingDirty > 0) {
+        const atSink = moveToward2F(w.root, world.dishSinkPos, catSpeed, dt);
+        w.body.position.y = Math.abs(Math.sin(w.phase * 1.9)) * 0.16;
+        if (atSink) {
+          addDirtyBowlToSink(w.carryingDirty);
+          w.carryingDirty = 0;
+          if (w.extras.dirtyBowlsOnTray) w.extras.dirtyBowlsOnTray.visible = false;
+          sound.splash();
+          world.spawnScrubBubbles(world.dishSinkWorldPos.x, world.dishSinkWorldPos.y + 0.15, world.dishSinkWorldPos.z, 0x9ef7ff, 7);
+        }
+        continue;
+      }
+
+      // Decide whether to wash at sink first or bus a dirty table first!
+      const mustWashFirst =
+        state.dirtySinkBowls > 0 &&
+        (w.role === 'blackCatWasher' || state.cleanBowls <= 2 || state.dirtySinkBowls >= 3);
+
+      let targetTbl = null;
+      if (!mustWashFirst) {
+        targetTbl = w.assignedTableId
+          ? world.diningTables.find((t) => t.id === w.assignedTableId && t.unlocked && t.dirty && !t.occupant)
+          : null;
+        if (!targetTbl) {
+          targetTbl = world.diningTables.find((t) => t.unlocked && t.dirty && !t.occupant && !claimedTableIds.has(t.id));
+          w.assignedTableId = targetTbl ? targetTbl.id : null;
+          if (targetTbl) claimedTableIds.add(targetTbl.id);
         }
       } else {
-        moveToward2F(w.root, world.waiterIdlePos, 1.9, dt);
+        w.assignedTableId = null;
+      }
+
+      // Priority B: Collect dirty dishes from a dirty table onto cat's tray!
+      if (targetTbl) {
+        const arrived = moveToward2F(w.root, targetTbl.approachPoint, catSpeed, dt);
+        w.body.position.y = Math.abs(Math.sin(w.phase * 1.8)) * 0.16;
+        if (arrived) {
+          targetTbl.dirty = false;
+          w.assignedTableId = null;
+          world.setTableDishVisual(targetTbl, null);
+          w.carryingDirty += 1;
+          if (w.extras.dirtyBowlsOnTray) w.extras.dirtyBowlsOnTray.visible = true;
+          world.spawnScrubBubbles(targetTbl.x, world.FLOOR2_Y + 0.95, targetTbl.z, 0x9ef7ff, 10);
+          sound.pickup();
+          if (w.role === 'waiter' && isMax) addCoins(14, targetTbl.approachPoint);
+          w.workCooldown = 0.45;
+        }
+      // Priority C: Wash dirty bowls at the 2F Dishwashing Sink!
+      } else if (state.dirtySinkBowls > 0) {
+        const atSink = moveToward2F(w.root, world.dishSinkPos, catSpeed, dt);
+        w.body.position.y = Math.abs(Math.sin(w.phase * 1.7)) * 0.14;
+        if (atSink) {
+          w.root.rotation.y = Math.PI / 2;
+          w.washProg = (w.washProg || 0) + dt * washRate;
+          state.sinkWashProgress = Math.max(state.sinkWashProgress, Math.min(1, w.washProg));
+          syncDishSinkUI(true);
+          if (Math.random() < dt * 7) {
+            world.spawnScrubBubbles(world.dishSinkWorldPos.x, world.dishSinkWorldPos.y + 0.14, world.dishSinkWorldPos.z, 0xcffaff, 2);
+          }
+          if (w.washProg >= 1) {
+            w.washProg = 0;
+            state.sinkWashProgress = 0;
+            const batch = w.role === 'waiter' && isMax ? Math.min(2, state.dirtySinkBowls) : 1;
+            state.dirtySinkBowls = Math.max(0, state.dirtySinkBowls - batch);
+            state.cleanBowls = Math.min(getMaxBowls(), state.cleanBowls + batch);
+            world.spawnScrubBubbles(world.dishSinkWorldPos.x, world.dishSinkWorldPos.y + 0.25, world.dishSinkWorldPos.z, 0x9ef7ff, 12);
+            sound.cleanSparkle();
+            syncDishSinkUI(false);
+          }
+        }
+      } else {
+        w.washProg = 0;
+        moveToward2F(w.root, idleHome, 1.9, dt);
         w.body.position.y = Math.sin(elapsed * 3.0) * 0.05;
       }
     }
   }
 }
 
-// --- 2F Live Charcoal Grill Simulation (Sizzle -> Flip & Brush Glaze -> Golden Perfect -> Burnt!) ---
+// --- 2F Live Charcoal Grill Simulation (Calm pace, crystal-clear ✅ Ready window, ZERO accidental redo!) ---
 function updateGrills(dt) {
   let anyNeedFlip = false;
   let anyPerfect = false;
   let anyBurnt = false;
-  const hasChefGuard = (state.workerLevels.chef || 0) >= 1;
+  const hasChefGuard = (state.activeStaff.kitchen || []).length > 0;
+  const grillSpeed = hasMastery('shibaGrill') ? 0.074 : 0.088;
 
   for (const dishId of ['eel', 'fish']) {
     const gr = state.grills[dishId];
     if (!gr || !gr.active) continue;
-    // Kappa Master Chef watches the grill: auto-flips halfway & holds golden perfect without burning!
-    const maxProg = hasChefGuard ? 0.85 : 1.18;
-    gr.progress = Math.min(maxProg, gr.progress + dt * 0.11);
+    // Any deployed 2F Kitchen Chef guards grills: auto-flips halfway & holds ✅ Golden Perfect without burning!
+    const maxProg = hasChefGuard ? 0.80 : 1.12;
+    gr.progress = Math.min(maxProg, gr.progress + dt * grillSpeed);
 
-    if (hasChefGuard && !gr.flipped && gr.progress >= 0.44) {
+    if (hasChefGuard && !gr.flipped && gr.progress >= 0.40) {
       gr.flipped = true;
       gr.phase = 'flipped';
       world.setGrillVisual(dishId, 'flipped');
     }
 
     let nextPhase = gr.flipped ? 'flipped' : 'cooking';
-    if (gr.progress >= 0.98) nextPhase = 'burnt';
-    else if (gr.flipped && gr.progress >= 0.68) nextPhase = 'perfect';
+    if (gr.progress >= 0.96) nextPhase = 'burnt';
+    else if (gr.flipped && gr.progress >= 0.62) nextPhase = 'perfect';
     else if (!gr.flipped && gr.progress >= 0.34) nextPhase = 'needFlip';
 
     if (nextPhase !== gr.phase) {
@@ -2122,13 +2460,13 @@ function updateGrills(dt) {
       const dishName = SUPPLY_CATALOG[dishId].name;
       if (nextPhase === 'needFlip') {
         sound.sizzle();
-        showBanner(`🥢 二楼「${dishName}」一面烤香啦！快回去翻面刷秘制酱汁！`, 3.0);
+        showBanner(`🥢 二楼「${dishName}」一面烤香啦！点 1 下翻面刷酱！`, 2.8);
       } else if (nextPhase === 'perfect') {
         sound.teaPerfect(1);
-        showBanner(`🔥 二楼炭火烤炉「${dishName}」两面金黄焦香！快起锅出极品！`, 3.2);
+        showBanner(`✅ 二楼「${dishName}」已经烤好啦（金黄极品）！点 1 下直接端走！`, 3.2);
       } else if (nextPhase === 'burnt') {
         sound.teaMiss();
-        showBanner(`💨 哎呀！二楼烤炉上的「${dishName}」烤焦冒黑烟啦，快回去铲掉！`, 3.0);
+        showBanner(`💨 哎呀！二楼烤炉上的「${dishName}」烤焦了，点一下铲掉重新烤！`, 3.0);
       }
     }
     if (gr.phase === 'needFlip') anyNeedFlip = true;
@@ -2139,13 +2477,20 @@ function updateGrills(dt) {
     if (gr.phase === 'burnt') {
       world.setCookBadge(dishId, { visible: true, text: '💨 烤焦啦·点我铲掉', progress: 1, border: '#ff594d', barColor: '#ff594d', pulse: true });
     } else if (gr.phase === 'perfect') {
-      world.setCookBadge(dishId, { visible: true, text: '✨ 金黄极品·快起锅！', progress: Math.max(0.12, 1 - (gr.progress - 0.68) / 0.3), border: '#ffe066', barColor: '#ffe066', pulse: true });
+      world.setCookBadge(dishId, {
+        visible: true,
+        text: '✅ 烤好啦！点我端走（极品）',
+        progress: hasChefGuard ? 1 : Math.max(0.15, 1 - (gr.progress - 0.62) / 0.34),
+        border: '#63e688',
+        barColor: '#ffe066',
+        pulse: true,
+      });
     } else if (gr.phase === 'needFlip') {
-      world.setCookBadge(dishId, { visible: true, text: '🥢 点我翻面刷酱！', progress: Math.min(1, gr.progress / 0.68), border: '#ff9c33', barColor: '#ff9c33', pulse: true });
+      world.setCookBadge(dishId, { visible: true, text: '🥢 点 1 下翻面刷酱！', progress: Math.min(1, gr.progress / 0.62), border: '#ff9c33', barColor: '#ff9c33', pulse: true });
     } else if (gr.flipped) {
-      world.setCookBadge(dishId, { visible: true, text: '🔥 刷酱烤背面…', progress: Math.max(0.1, (gr.progress - 0.34) / 0.34), border: '#ffbe4d', barColor: '#ffbe4d' });
+      world.setCookBadge(dishId, { visible: true, text: '🔥 背面入味中·马上熟', progress: Math.max(0.15, (gr.progress - 0.38) / 0.24), border: '#ffbe4d', barColor: '#ffbe4d' });
     } else {
-      world.setCookBadge(dishId, { visible: true, text: '🔥 烤第一面…', progress: Math.max(0.08, gr.progress / 0.34), border: '#ff8a42', barColor: '#ff8a42' });
+      world.setCookBadge(dishId, { visible: true, text: '🔥 烤第一面中…', progress: Math.max(0.08, gr.progress / 0.34), border: '#ff8a42', barColor: '#ff8a42' });
     }
   }
 
@@ -2153,7 +2498,7 @@ function updateGrills(dt) {
     elGrillPill.textContent = '💨 二楼烤炉烤焦啦！快清理';
     elGrillPill.classList.remove('hidden');
   } else if (anyPerfect) {
-    elGrillPill.textContent = '🔥 二楼烤炉金黄焦香可起锅！';
+    elGrillPill.textContent = '✅ 二楼烤炉烤好啦！快端走！';
     elGrillPill.classList.remove('hidden');
   } else if (anyNeedFlip) {
     elGrillPill.textContent = '🥢 二楼烤炉待翻面刷酱！';
@@ -2163,10 +2508,14 @@ function updateGrills(dt) {
   }
 }
 
-// --- 2F Boiling / Stir-Fry Pot Interactive Wok-Toss Helper ---
+// --- 2F Boiling / Stir-Fry Pot Interactive Wok-Toss Helper (Debounced + Post-Cook Guard!) ---
 function performPotStir(dishId, worldPos) {
   const pot = state.pots[dishId];
   if (!pot || !pot.active) return false;
+  const now = performance.now();
+  if (now - state.lastStirAt < 175) return false;
+  state.lastStirAt = now;
+
   const def = SUPPLY_CATALOG[dishId];
   pot.stirs++;
   world.setPotVisual(dishId, true, pot.stirs, true);
@@ -2177,24 +2526,31 @@ function performPotStir(dishId, worldPos) {
   sound.wok();
 
   if (pot.stirs >= 4) {
-    const fastWok = performance.now() - pot.startTime <= 5500;
+    if (!tryConsumeCleanBowl(false)) {
+      pot.stirs = 3;
+      sound.teaMiss();
+      showBanner('⚠️ 二楼没干净碗盘盛菜啦！先去旁边洗碗池刷碗！', 3.0);
+      return true;
+    }
+    const fastWok = now - pot.startTime <= 6500;
     pot.active = false;
     pot.stirs = 0;
     world.setPotVisual(dishId, false, 0, false);
-    if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
+    if (state.heldItem && !DISH_IDS.includes(state.heldItem) && SUPPLY_CATALOG[state.heldItem]) {
       const oldId = state.heldItem;
       state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
       syncStationStock(oldId);
     }
     setHeldItem(dishId, fastWok ? 'perfect' : 'normal');
+    state.cookGuardUntil = now + 950;
     saveProgress();
     if (fastWok) {
       bumpCombo(1);
       sound.teaPerfect(state.combo);
-      showBanner(`🔥 猛火颠勺出锅气！盛出「极品·${def.name}」（餐费暴击 +50%）！`, 2.6);
+      showBanner(`✅ 猛火颠勺出锅！「极品·${def.name}」已端在手里，直接端给客人！`, 2.8);
     } else {
-      sound.pickup();
-      showBanner(`🍜 盛出热腾腾「${def.name}」（手快连晃翻炒可出极品锅气哦）`, 2.1);
+      sound.cleanSparkle();
+      showBanner(`✅ 出锅啦！「${def.name}」已端在手里，直接送给二楼客人！`, 2.4);
     }
   }
   return true;
@@ -2218,6 +2574,14 @@ function describeTarget(hit) {
   if (hit.type === 'stairGate') {
     return '🚧 二楼「百鬼食堂」待解锁 · 左键/E 打开店铺扩建（需 880 妖币 + 25 雅致度）';
   }
+  if (hit.type === 'dishSink') {
+    const maxB = getMaxBowls();
+    if (state.dirtySinkBowls > 0) {
+      const pct = Math.round(state.sinkWashProgress * 100);
+      return `🧼 左键/E 或左右晃动刷洗脏碗！（待洗 ${state.dirtySinkBowls} 只 · 净碗 ${state.cleanBowls}/${maxB}${pct > 0 ? ` · ${pct}%` : ''}）`;
+    }
+    return `✨ 二楼洗碗池 · 当前净碗 ${state.cleanBowls}/${maxB}（暂无脏碗）`;
+  }
   if (hit.type === 'cook') {
     const { dishId, kind, label } = hit.data;
     const def = SUPPLY_CATALOG[dishId];
@@ -2227,43 +2591,61 @@ function describeTarget(hit) {
       const gr = state.grills[dishId];
       if (gr?.active) {
         if (gr.phase === 'burnt') return `💨 「${def.name}」烤焦了！左键/E 铲掉黑炭清理烤网`;
-        if (gr.phase === 'perfect') return `✨ 「${def.name}」两面金黄焦香！左键/E 立刻起锅得「极品」！`;
-        if (!gr.flipped && gr.progress >= 0.25) {
-          return `🥢 一面已烤香！左键/E 给「${def.name}」翻面并刷秘制酱汁！`;
+        if (gr.phase === 'perfect') {
+          return DISH_IDS.includes(state.heldItem)
+            ? `✅ 「${def.name}」已烤好！先把手里「${ITEM_LABELS[state.heldItem]}」端给客人（或按 Q 放下）`
+            : `✅ 「${def.name}」烤好啦！左键/E 点 1 下端走「极品」！（绝不会误触重烤）`;
+        }
+        if (!gr.flipped && gr.progress >= 0.30) {
+          return `🥢 一面已烤香！左键/E 点 1 下给「${def.name}」翻面刷酱！`;
         }
         if (gr.flipped) {
-          const pct = Math.min(99, Math.round(((gr.progress - 0.34) / 0.34) * 100));
-          return gr.progress >= 0.54
-            ? `🔥 背面滋滋入味(${pct}%) · 可提前起锅或再烤1秒变金黄极品`
-            : `🔥 已翻面刷酱，滋滋烤背面(${Math.max(10, pct)}%)…`;
+          const pct = Math.min(99, Math.round(((gr.progress - 0.38) / 0.24) * 100));
+          return `🔥 背面刷酱入味中(${Math.max(10, pct)}%)… 等亮绿灯「✅ 烤好啦」再端走`;
         }
         const pct = Math.min(99, Math.round((gr.progress / 0.34) * 100));
-        return `🔥 炭火滋滋烤第一面「${def.name}」(${pct}%) · 待会记得翻面刷酱`;
+        return `🔥 炭火滋滋烤第一面「${def.name}」(${pct}%) · 熟一面后提示翻面`;
+      }
+      if (DISH_IDS.includes(state.heldItem)) {
+        return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（或按 Q 放下）`;
+      }
+      if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
+        return `⚠️ 没有干净碗盘了！先去右边「洗碗池」刷碗再出菜！`;
       }
       if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
-      return `🔥 左键/E 放上炭火烤「${def.name}」（需翻面刷酱 · 余 ${stock}/${def.max}）`;
+      return `🔥 左键/E 放上炭火烤「${def.name}」（余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
     }
 
     if (kind === 'pot') {
       const pot = state.pots[dishId];
       if (pot?.active) {
-        return `🍳 锅气正旺！左右晃动鼠标（或左键/E）翻炒颠勺「${def.name}」(${pot.stirs}/4 下！)`;
+        return `🍳 锅气正旺！左右晃动鼠标（或左键/E）翻炒「${def.name}」(${pot.stirs}/4 下出锅！)`;
       }
-      if (state.heldItem === dishId) return `↩️ 左键/E 把「${def.name}」放回台面（不浪费库存）`;
+      if (DISH_IDS.includes(state.heldItem)) {
+        return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（按 Q 可放下）`;
+      }
+      if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
+        return `⚠️ 没有干净碗盘了！先去右边「洗碗池」刷碗再煮面！`;
+      }
       if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
-      return `🍲 左键/E 食材下锅煮「${def.name}」（下锅后翻炒 4 下出锅气 · 余 ${stock}/${def.max}）`;
+      return `🍲 左键/E 食材下锅煮「${def.name}」（翻炒 4 下出锅 · 余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
     }
 
-    if (state.heldItem === dishId) return `↩️ 左键/E 把「${def.name}」放回台面（不浪费库存）`;
+    if (DISH_IDS.includes(state.heldItem)) {
+      return `🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接端给二楼客人（按 Q 可放下）`;
+    }
+    if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
+      return `⚠️ 没有干净碗盘了！先去右边「洗碗池」刷碗再出餐！`;
+    }
     if (stock <= 0) return `📦 「${def.name}」食材缺货！左键/E 花 ${def.restockCost} 妖币补满（${def.max}份）`;
     if (kind === 'board') {
       const hits = state.chopping.hits;
-      if (hits >= 3) return `🍣 食材切齐啦！左键/E 第 4 下铺海苔紧卷出餐「${def.name}」！`;
+      if (hits >= 3) return `🍣 黄瓜切齐啦！左键/E 第 4 下卷好端走「${def.name}」！`;
       return hits > 0
-        ? `🔪 哒哒切配黄瓜 (${hits}/3 刀 · 切完再卷海苔！)`
-        : `🔪 ${label}（余 ${stock}/${def.max} · 快切3刀再卷！）`;
+        ? `🔪 切黄瓜中 (${hits}/3 刀 · 切完第 4 下直接卷好端走！)`
+        : `🔪 ${label}（余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
     }
-    return `🍶 ${label}（松手金色区出极品 · 余 ${stock}/${def.max}）`;
+    return `🍶 ${label}（金色区松手出极品 · 余 ${stock}/${def.max} · 净碗 ${state.cleanBowls}/${getMaxBowls()}）`;
   }
   if (hit.type === 'table') {
     const tbl = hit.data;
@@ -2404,27 +2786,60 @@ function finishBrewing() {
   world.setSakeWarmVisual(false, 0);
   elBrewMeter.classList.add('hidden');
 
-  const isPerfect = value >= 0.64 && value <= 0.84;
+  const isDish = DISH_IDS.includes(itemId);
+  if (isDish && !tryConsumeCleanBowl(false)) {
+    sound.teaMiss();
+    showBanner('⚠️ 二楼没有干净碗杯了！先去洗碗池刷碗再热清酒！', 2.8);
+    return;
+  }
+
+  const goldLow = hasMastery('shibaGrill') ? 0.54 : 0.58;
+  const goldHigh = hasMastery('shibaGrill') ? 0.88 : 0.86;
+  const isPerfect = value >= goldLow && value <= goldHigh;
   if (SUPPLY_CATALOG[itemId]) {
     state.stock[itemId] = Math.max(0, (state.stock[itemId] ?? 1) - 1);
     syncStationStock(itemId);
     saveProgress();
   }
   setHeldItem(itemId, isPerfect ? 'perfect' : 'normal');
+  state.cookGuardUntil = performance.now() + 950;
   fpHand.triggerSwing(false);
   if (isPerfect) {
     bumpCombo(1);
     sound.teaPerfect(state.combo);
-    showBanner(`✨ 完美火候！调出「极品·${ITEM_LABELS[itemId]}」（小费暴击 +50%）`, 2.4);
+    showBanner(`✅ 完美火候！「极品·${ITEM_LABELS[itemId]}」已端在手里，快送给客人！`, 2.4);
   } else {
-    sound.teaMiss();
-    showBanner(`👌 做好了「${ITEM_LABELS[itemId]}」（停在金色区可出极品哦）`, 1.9);
+    sound.cleanSparkle();
+    showBanner(`✅ 做好了「${ITEM_LABELS[itemId]}」（停在金色区可出极品哦）`, 1.9);
   }
+}
+
+function applyDishSinkWashStroke(power = 0.52) {
+  if (state.dirtySinkBowls <= 0) return false;
+  fpHand.triggerSwing(true);
+  sound.scrub();
+  state.sinkWashProgress += power;
+  world.spawnScrubBubbles(world.dishSinkWorldPos.x, world.dishSinkWorldPos.y + 0.16, world.dishSinkWorldPos.z, 0xb8fbff, 8);
+  syncDishSinkUI(true);
+  if (state.sinkWashProgress >= 1) {
+    state.sinkWashProgress = 0;
+    state.dirtySinkBowls = Math.max(0, state.dirtySinkBowls - 1);
+    state.cleanBowls = Math.min(getMaxBowls(), state.cleanBowls + 1);
+    world.spawnScrubBubbles(world.dishSinkWorldPos.x, world.dishSinkWorldPos.y + 0.25, world.dishSinkWorldPos.z, 0x7ef5ff, 14);
+    sound.splash();
+    sound.cleanSparkle();
+    syncDishSinkUI(false);
+    showBanner(`✨ 洗净 1 只碗！当前净碗 ${state.cleanBowls}/${getMaxBowls()}${state.dirtySinkBowls > 0 ? `（还剩 ${state.dirtySinkBowls} 只脏碗）` : '（全洗完啦！）'}`, 1.8);
+  }
+  return true;
 }
 
 function applyScrubStroke(power = 0.24) {
   if (!currentTarget) return false;
   const amt = power * (state.souvenirs.has('rivergod') ? 1.35 : 1.0);
+  if (currentTarget.type === 'dishSink' && state.dirtySinkBowls > 0) {
+    return applyDishSinkWashStroke(Math.max(0.52, power * 1.6));
+  }
   if (currentTarget.type === 'cook' && currentTarget.data?.kind === 'pot' && state.pots[currentTarget.data.dishId]?.active) {
     return performPotStir(currentTarget.data.dishId, currentTarget.data.worldPos);
   }
@@ -2439,10 +2854,11 @@ function applyScrubStroke(power = 0.24) {
     const tbl = currentTarget.data;
     tbl.dirty = false;
     world.setTableDishVisual(tbl, null);
+    addDirtyBowlToSink(1);
     fpHand.triggerSwing(true);
     world.spawnScrubBubbles(tbl.x, world.FLOOR2_Y + 0.95, tbl.z, 0x9ef7ff, 12);
     sound.cleanSparkle();
-    showBanner(`✨ 「${tbl.name}」收拾擦净啦，可接待下一桌食客！`, 1.8);
+    showBanner(`🍽️ 已把「${tbl.name}」的脏碗收进二楼洗碗池（待洗 ${state.dirtySinkBowls} 只），记得去刷碗哦！`, 2.2);
     return true;
   }
   const tub = currentTarget.type === 'tub' ? currentTarget.data : currentTarget.data?.targetTub;
@@ -2487,11 +2903,23 @@ function performInteractStart() {
     showBanner('🏗️ 在这里扩建「阶段 2 · 打通二楼百鬼食堂」就能拆掉楼梯封条上二楼做饭啦！', 3.6);
     return;
   }
+  if (t.type === 'dishSink') {
+    if (state.dirtySinkBowls <= 0) {
+      showBanner(`✨ 洗碗池干干净净！当前净碗 ${state.cleanBowls}/${getMaxBowls()} 只`, 1.6);
+      return;
+    }
+    applyDishSinkWashStroke(0.55);
+    return;
+  }
   if (t.type === 'cook') {
+    const now = performance.now();
+    // Anti-over-click guard: ignore stray extra clicks right after a dish finishes cooking!
+    if (now < state.cookGuardUntil) return;
+
     const { dishId, kind, worldPos } = t.data;
     const def = SUPPLY_CATALOG[dishId];
 
-    // 1) Charcoal Grill (3-Step Cook: Put on grate -> Flip & Brush Glaze halfway -> Pick up Golden Perfect!)
+    // 1) Charcoal Grill (Calm 3-step cook: Put on grate -> Flip halfway -> Click when ✅ Ready!)
     if (kind === 'grill') {
       const gr = state.grills[dishId];
       if (gr.active) {
@@ -2508,46 +2936,60 @@ function performInteractStart() {
         }
         // Step 2: Flip & Brush Glaze halfway through!
         if (!gr.flipped) {
-          if (gr.progress < 0.25) {
-            showBanner(`🔥 「${def.name}」刚下炭火，等一面烤出焦香再翻面刷酱！`, 1.8);
+          if (gr.progress < 0.30) {
+            showBanner(`🔥 「${def.name}」正在烤第一面，等冒提示再翻面刷酱（不用狂点哦）`, 1.6);
             return;
           }
           gr.flipped = true;
-          gr.progress = Math.max(gr.progress, 0.46);
+          gr.progress = Math.max(gr.progress, 0.42);
           gr.phase = 'flipped';
           world.setGrillVisual(dishId, 'flipped');
           fpHand.triggerSwing('tongs');
           world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.24, worldPos.z, 0xffa629, 12);
           sound.sizzle();
-          showBanner(`🥢 滋啦翻面刷上秘制酱汁！再烤一会变金黄即可起锅出极品！`, 2.4);
+          showBanner(`🥢 滋啦翻面刷好秘制酱汁！亮起「✅ 烤好啦」就能端走极品！`, 2.4);
           return;
         }
-        // Step 3: Pick up after flipping!
-        if (gr.progress < 0.54) {
-          showBanner(`🔥 刚翻面刷好酱，背面还在滋滋入味，再等 1 秒变金黄！`, 1.8);
+        // Step 3: Pick up ONLY once fully cooked (✅ perfect), NEVER yank raw or overwrite held cooked dish!
+        if (gr.phase !== 'perfect') {
+          showBanner(`🔥 背面还在滋滋入味，再等 1 秒亮「✅ 烤好啦」再端走！`, 1.6);
           return;
         }
-        const isPerfect = gr.phase === 'perfect';
+        if (DISH_IDS.includes(state.heldItem)) {
+          showBanner(`🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，先送给客人（或按 Q 放下）再来端烤好的菜！`, 2.4);
+          return;
+        }
+        if (!tryConsumeCleanBowl(false)) {
+          sound.teaMiss();
+          showBanner(`⚠️ 没有干净碗盘盛菜啦！先去右边洗碗池刷碗！`, 2.8);
+          return;
+        }
         gr.active = false;
         gr.progress = 0;
         gr.flipped = false;
         gr.phase = 'idle';
         world.setGrillVisual(dishId, 'idle');
-        if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
+        if (state.heldItem && !DISH_IDS.includes(state.heldItem) && SUPPLY_CATALOG[state.heldItem]) {
           const oldId = state.heldItem;
           state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
           syncStationStock(oldId);
         }
-        setHeldItem(dishId, isPerfect ? 'perfect' : 'normal');
+        setHeldItem(dishId, 'perfect');
+        state.cookGuardUntil = now + 950;
         fpHand.triggerSwing('tongs');
-        if (isPerfect) {
-          bumpCombo(1);
-          sound.teaPerfect(state.combo);
-          showBanner(`✨ 两面金黄焦香起锅！「极品·${def.name}」（餐费暴击 +50%）！`, 2.6);
-        } else {
-          sound.pickup();
-          showBanner(`🍢 起锅「${def.name}」（再多烤 1 秒变金黄可出极品哦）`, 1.9);
-        }
+        bumpCombo(1);
+        sound.teaPerfect(state.combo);
+        showBanner(`✅ 烤好起锅！「极品·${def.name}」已端在手里，快送给二楼客人！`, 2.6);
+        return;
+      }
+      // Grill is idle: NEVER discard an already-cooked dish in player's hand!
+      if (DISH_IDS.includes(state.heldItem)) {
+        showBanner(`🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接送给二楼客人（不想端按 Q 放下）`, 2.2);
+        return;
+      }
+      if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
+        sound.teaMiss();
+        showBanner(`⚠️ 二楼没有干净碗盘了！先去右边「洗碗池」刷碗再开烤！`, 2.8);
         return;
       }
       if ((state.stock[dishId] ?? 0) <= 0) {
@@ -2564,19 +3006,24 @@ function performInteractStart() {
       fpHand.triggerSwing('tongs');
       sound.sizzle();
       saveProgress();
-      showBanner(`🔥 「${def.name}」上炭火滋滋开烤！烤熟一面记得翻面刷酱～`, 2.6);
+      showBanner(`🔥 「${def.name}」上炭火滋滋开烤！烤熟一面点 1 下翻面，亮绿灯端走～`, 2.6);
       return;
     }
 
-    // 2) Boiling / Stir-Fry Pots (Ramen & Oden: Drop ingredients -> Wiggle/Click 4 times to Stir-Fry Wok-Hei!)
+    // 2) Boiling / Stir-Fry Pots (Drop ingredients -> Wiggle/Click 4 times -> Safely in hand!)
     if (kind === 'pot') {
       const pot = state.pots[dishId];
       if (pot.active) {
         performPotStir(dishId, worldPos);
         return;
       }
-      if (state.heldItem === dishId) {
-        returnHeldItemToShelf(dishId);
+      if (DISH_IDS.includes(state.heldItem)) {
+        showBanner(`🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接送给二楼客人（不想端按 Q 放下）`, 2.2);
+        return;
+      }
+      if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
+        sound.teaMiss();
+        showBanner(`⚠️ 二楼没有干净碗盘了！先去右边「洗碗池」刷碗再煮面！`, 2.8);
         return;
       }
       if ((state.stock[dishId] ?? 0) <= 0) {
@@ -2587,19 +3034,24 @@ function performInteractStart() {
       syncStationStock(dishId);
       pot.active = true;
       pot.stirs = 0;
-      pot.startTime = performance.now();
+      pot.startTime = now;
       world.setPotVisual(dishId, true, 0, true);
       fpHand.triggerSwing('ladle');
       world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.22, worldPos.z, 0xffedb5, 10);
       sound.splash();
       saveProgress();
-      showBanner(`🍲 「${def.name}」下锅啦！左右晃动鼠标（或连点 4 下）翻炒颠勺出锅气！`, 2.8);
+      showBanner(`🍲 「${def.name}」下锅啦！左右晃动鼠标（或点 4 下）翻炒出锅！`, 2.6);
       return;
     }
 
-    // 3) Return held item to same kitchen station or restock if empty
-    if (state.heldItem === dishId) {
-      returnHeldItemToShelf(dishId);
+    // 3) For Board & Sake: NEVER destroy a freshly cooked dish in player's hand!
+    if (DISH_IDS.includes(state.heldItem)) {
+      showBanner(`🍽️ 手里已端着「${ITEM_LABELS[state.heldItem]}」，直接送给二楼客人（不想端按 Q 放下）`, 2.2);
+      return;
+    }
+    if (state.cleanBowls <= 0 && !hasMastery('owlSushi')) {
+      sound.teaMiss();
+      showBanner(`⚠️ 二楼没有干净碗盘了！先去右边「洗碗池」刷碗再出餐！`, 2.8);
       return;
     }
     if ((state.stock[dishId] ?? 0) <= 0) {
@@ -2607,10 +3059,11 @@ function performInteractStart() {
       return;
     }
 
-    // 4) Hinoki Cutting Board (3 Crisp Chops + 4th Step Tight Roll!)
+    // 4) Hinoki Cutting Board (3 Crisp Chops + 4th Step Roll -> Safely in hand with 950ms guard!)
     if (kind === 'board') {
-      const now = performance.now();
-      if (state.chopping.hits === 0 || now - state.chopping.firstHitTime > 6500) {
+      if (now - state.lastChopAt < 155) return;
+      state.lastChopAt = now;
+      if (state.chopping.hits === 0 || now - state.chopping.firstHitTime > 8500) {
         state.chopping.hits = 1;
         state.chopping.firstHitTime = now;
       } else {
@@ -2621,9 +3074,15 @@ function performInteractStart() {
       world.setSushiChopVisual(isRollStep ? 0 : state.chopping.hits, true);
       world.spawnScrubBubbles(worldPos.x, worldPos.y + 0.14, worldPos.z, isRollStep ? 0xfff3c4 : 0x5cd645, isRollStep ? 12 : 7);
       if (isRollStep) {
-        const fastCombo = now - state.chopping.firstHitTime <= 3400;
+        if (!tryConsumeCleanBowl(false)) {
+          state.chopping.hits = 3;
+          sound.teaMiss();
+          showBanner(`⚠️ 二楼没有干净碗盘了！先去洗碗池刷碗再装盘！`, 2.8);
+          return;
+        }
+        const fastCombo = now - state.chopping.firstHitTime <= 4200;
         state.chopping.hits = 0;
-        if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
+        if (state.heldItem && !DISH_IDS.includes(state.heldItem) && SUPPLY_CATALOG[state.heldItem]) {
           const oldId = state.heldItem;
           state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
           syncStationStock(oldId);
@@ -2631,18 +3090,19 @@ function performInteractStart() {
         state.stock[dishId] = Math.max(0, state.stock[dishId] - 1);
         syncStationStock(dishId);
         setHeldItem(dishId, fastCombo ? 'perfect' : 'normal');
+        state.cookGuardUntil = now + 950;
         saveProgress();
         if (fastCombo) {
           bumpCombo(1);
           sound.teaPerfect(state.combo);
-          showBanner(`🍣 刀工飞快一气呵成！卷出「极品·${def.name}」（餐费暴击 +50%）！`, 2.5);
+          showBanner(`✅ 刀工利落！「极品·${def.name}」已卷好端在手里，快送给客人！`, 2.6);
         } else {
           sound.cleanSparkle();
-          showBanner(`🥒 铺海苔卷好「${def.name}」（手快连切带卷可出极品哦）`, 2.0);
+          showBanner(`✅ 卷好啦！「${def.name}」已端在手里，直接端给二楼客人！`, 2.2);
         }
       } else if (state.chopping.hits === 3) {
         sound.chop();
-        showBanner(`🔪 黄瓜切齐啦！再点一下铺海苔紧卷出餐！`, 1.8);
+        showBanner(`🔪 黄瓜切齐啦！再点 1 下卷好直接端走！`, 1.8);
       } else {
         sound.chop();
       }
@@ -2650,7 +3110,7 @@ function performInteractStart() {
     }
 
     // 5) Copper Sakura Sake Warmer (Hold-to-Warm precision!)
-    if (state.heldItem && SUPPLY_CATALOG[state.heldItem]) {
+    if (state.heldItem && !DISH_IDS.includes(state.heldItem) && SUPPLY_CATALOG[state.heldItem]) {
       const oldId = state.heldItem;
       state.stock[oldId] = Math.min(SUPPLY_CATALOG[oldId].max, (state.stock[oldId] ?? 0) + 1);
       syncStationStock(oldId);
@@ -2924,7 +3384,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (code === 'KeyE' || code === 'Space') performInteractStart();
     if (code === 'KeyR') tryExposeCheckoutGuest();
-    if (code === 'KeyQ') setHeldItem(null);
+    if (code === 'KeyQ') dropHeldItemSafely();
     if (code === 'KeyF') enterDecorateMode('decor');
     if (code === 'KeyH' || code === 'Tab') { e.preventDefault(); openHireModal(); }
     if (code === 'KeyB') openCodexModal();
@@ -2985,6 +3445,7 @@ window.addEventListener('mouseup', (e) => {
 
 function isAimingScrubbable() {
   if (state.phase !== 'playing' || !currentTarget) return false;
+  if (currentTarget.type === 'dishSink' && state.dirtySinkBowls > 0) return true;
   if (currentTarget.type === 'cook' && currentTarget.data?.kind === 'pot' && state.pots[currentTarget.data.dishId]?.active) return true;
   if (currentTarget.type === 'puddle') return true;
   if (currentTarget.type === 'table' && currentTarget.data?.dirty) return true;
@@ -3130,7 +3591,7 @@ canvas.addEventListener('touchend', (e) => {
 document.getElementById('touch-interact').addEventListener('pointerdown', (e) => { e.preventDefault(); performInteractStart(); });
 document.getElementById('touch-interact').addEventListener('pointerup', (e) => { e.preventDefault(); if (state.brewing.active) finishBrewing(); });
 elTouchExposeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); tryExposeCheckoutGuest(); });
-document.getElementById('touch-drop').addEventListener('pointerdown', (e) => { e.preventDefault(); setHeldItem(null); });
+document.getElementById('touch-drop').addEventListener('pointerdown', (e) => { e.preventDefault(); dropHeldItemSafely(); });
 document.getElementById('touch-sprint').addEventListener('pointerdown', (e) => { e.preventDefault(); touchSprinting = true; });
 window.addEventListener('pointerup', () => { touchSprinting = false; if (state.brewing.active) finishBrewing(); });
 
@@ -3232,6 +3693,7 @@ function tryMovePlayer(dx, dz) {
   } else {
     elFloorPill.classList.add('hidden');
   }
+  syncDishSinkUI(false);
 }
 
 function updatePlayer(dt) {
@@ -3326,97 +3788,221 @@ function openPolicyModal() {
   elPolicyModal.classList.remove('hidden');
 }
 
-// --- Staff & Utility Upgrades Modal ---
+// --- Dedicated Dave-the-Diver Style Staff Management Modal (12 Staff, Lv.1-10, Dual Skills & Free Lineup Slots!) ---
+function deployStaffMember(staffId) {
+  const emp = STAFF_MAP[staffId];
+  if (!emp || (state.staffLevels[staffId] || 0) <= 0) return;
+  if (emp.requiresSecondFloor && state.shopStage < 2) {
+    sound.teaMiss();
+    showBanner('🏗️ 需先在「装修扩建」解锁二楼百鬼食堂，才能派二楼员工上岗！', 2.8);
+    return;
+  }
+  const cap = getDeptSlotCap(emp.dept, state.shopStage);
+  const list = state.activeStaff[emp.dept] || [];
+  if (list.includes(staffId)) return;
+  if (list.length >= cap) {
+    sound.teaMiss();
+    showBanner(`📋 「${STAFF_DEPTS.find((d) => d.id === emp.dept)?.name}」上岗槽位已满（${list.length}/${cap}）！先点上方头像换下 1 位再上岗，或扩建解锁更多槽位！`, 3.4);
+    return;
+  }
+  list.push(staffId);
+  state.activeStaff[emp.dept] = list;
+  syncAllWorkers();
+  syncDishSinkUI(false);
+  saveProgress();
+  sound.bellStart();
+  showBanner(`✅ 「${emp.name}」已上岗就位！`, 2.2);
+}
+
+function benchStaffMember(staffId) {
+  const emp = STAFF_MAP[staffId];
+  if (!emp) return;
+  const list = state.activeStaff[emp.dept] || [];
+  const idx = list.indexOf(staffId);
+  if (idx === -1) return;
+  list.splice(idx, 1);
+  state.activeStaff[emp.dept] = list;
+  syncAllWorkers();
+  syncDishSinkUI(false);
+  saveProgress();
+  sound.pickup();
+  showBanner(`🌙 「${emp.name}」已轮休待命（休假期间不扣夜薪）`, 2.0);
+}
+
 function renderHireList() {
   elHireCoins.textContent = String(state.coins);
+
+  // 1) Top Active Lineup Bar across all 3 Departments
+  if (elStaffSlotsBar) {
+    elStaffSlotsBar.innerHTML = '';
+    for (const dept of STAFF_DEPTS) {
+      const cap = getDeptSlotCap(dept.id, state.shopStage);
+      const locked = Boolean(dept.requiresSecondFloor && state.shopStage < 2);
+      const deployedIds = state.activeStaff[dept.id] || [];
+      const box = document.createElement('div');
+      box.className = `staff-dept-box ${locked ? 'locked' : ''}`;
+      box.innerHTML = `
+        <div class="staff-dept-head">
+          <span>${dept.icon} ${dept.name}</span>
+          <span>${locked ? '需开启二楼' : `上岗 ${deployedIds.length}/${cap}`}</span>
+        </div>
+        <div class="staff-dept-slots"></div>
+      `;
+      const slotsEl = box.querySelector('.staff-dept-slots');
+      if (locked) {
+        const em = document.createElement('span');
+        em.className = 'staff-slot-empty';
+        em.textContent = '扩建至阶段 2 解锁二楼岗位';
+        slotsEl.appendChild(em);
+      } else {
+        for (const sid of deployedIds) {
+          const emp = STAFF_MAP[sid];
+          if (!emp) continue;
+          const lv = state.staffLevels[sid] || 1;
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'staff-slot-chip';
+          chip.title = '点击让该员工休假换人';
+          chip.innerHTML = `
+            <span class="slot-mini-icon">${STAFF_PORTRAITS[sid] || UI_ICONS.tanukiIcon}</span>
+            <span>${emp.name}</span>
+            <span class="slot-lv">Lv.${lv}${lv >= STAFF_MAX_LEVEL ? '★' : ''}</span>
+            <span>×</span>
+          `;
+          chip.addEventListener('click', () => {
+            benchStaffMember(sid);
+            renderHireList();
+          });
+          slotsEl.appendChild(chip);
+        }
+        for (let k = deployedIds.length; k < cap; k++) {
+          const em = document.createElement('span');
+          em.className = 'staff-slot-empty';
+          em.textContent = '+ 空余上岗槽位';
+          slotsEl.appendChild(em);
+        }
+      }
+      elStaffSlotsBar.appendChild(box);
+    }
+  }
+
+  // 2) Sync Department Filter Tabs
+  if (elStaffDeptTabs) {
+    elStaffDeptTabs.querySelectorAll('.staff-tab').forEach((tb) => {
+      tb.classList.toggle('active', tb.dataset.dept === state.staffDeptFilter);
+    });
+  }
+
+  // 3) Render Staff Roster Cards
   elHireList.innerHTML = '';
+  const filtered = state.staffDeptFilter === 'all'
+    ? STAFF_ROSTER
+    : STAFF_ROSTER.filter((s) => s.dept === state.staffDeptFilter);
 
-  for (const item of SHOP_CATALOG) {
+  for (const emp of filtered) {
+    const lv = state.staffLevels[emp.id] || 0;
+    const hired = lv > 0;
+    const isMax = lv >= STAFF_MAX_LEVEL;
+    const deployed = isStaffDeployed(emp.id);
+    const deptLocked = Boolean(emp.requiresSecondFloor && state.shopStage < 2);
+    const cap = getDeptSlotCap(emp.dept, state.shopStage);
+    const deptFull = (state.activeStaff[emp.dept] || []).length >= cap;
+    const cost = !hired ? emp.hireCost : isMax ? 0 : getStaffUpgradeCost(emp, lv);
+    const wage = getStaffNightWage(emp, Math.max(1, lv));
+    const deptMeta = STAFF_DEPTS.find((d) => d.id === emp.dept);
+
+    const pipsHtml = Array.from({ length: STAFF_MAX_LEVEL }, (_, idx) => {
+      const filled = idx < lv;
+      const cls = isMax ? 'staff-lv-pip master' : filled ? 'staff-lv-pip filled' : 'staff-lv-pip';
+      return `<span class="${cls}"></span>`;
+    }).join('');
+
+    const statusHtml = deployed
+      ? '<span class="staff-status-tag on">已上岗</span>'
+      : hired
+      ? '<span class="staff-status-tag bench">待命中</span>'
+      : '<span class="staff-status-tag unhired">未招募</span>';
+
     const card = document.createElement('div');
-    let isMaxed = false;
-    let lockedByStage = false;
-    let cost = item.cost;
-    const cleanTitle = item.title.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').replace(/（.*?）/, '').trim();
-    let badgeHtml = '';
-    let desc = item.desc;
-    let btnLabel = '';
-    let btnClass = 'hire-buy-btn';
+    card.className = `staff-card ${deployed ? 'deployed' : ''} ${deptLocked ? 'locked' : ''}`;
+    card.innerHTML = `
+      <div class="staff-card-top">
+        <div class="hire-portrait">${STAFF_PORTRAITS[emp.id] || UI_ICONS.tanukiIcon}</div>
+        <div class="staff-card-info">
+          <div class="staff-card-head">
+            <span class="hire-title">${emp.name}</span>
+            <span class="staff-dept-tag">${deptMeta?.icon || ''} ${emp.title}</span>
+            ${statusHtml}
+            <span class="hire-lv-tag ${!hired ? 'muted' : ''}">${hired ? `Lv.${lv}/${STAFF_MAX_LEVEL}` : 'Lv.0'}</span>
+          </div>
+          <div class="staff-lv-bar" title="${getStaffStatSummary(emp, lv)}">${pipsHtml}</div>
+        </div>
+      </div>
+      <div class="staff-skills">
+        <div class="staff-skill-row ${hired ? 'active-skill' : ''}">
+          <span class="staff-skill-badge">初始技 · ${emp.skill1.name}</span>${emp.skill1.desc}
+        </div>
+        <div class="staff-skill-row master-skill ${isMax ? 'unlocked' : 'locked-skill'}">
+          <span class="staff-skill-badge">${isMax ? '✨ 已觉醒' : '🔒 Lv.10解锁'} · ${emp.skill10.name}</span>${emp.skill10.desc}
+        </div>
+      </div>
+      <div class="staff-actions">
+        <span class="staff-wage">${deployed ? `上岗夜薪 ${wage} 币/晚` : hired ? '休假待命 0 夜薪' : `预计夜薪 ${wage} 币/晚`}</span>
+        <div class="staff-btn-group">
+          ${
+            hired
+              ? `<button type="button" class="staff-action-btn ${deployed ? 'bench' : 'assign'}" data-act="toggle" ${!deployed && (deptLocked || deptFull) ? 'disabled' : ''}>${deployed ? '换下休假' : deptFull ? '槽位已满' : '派去上岗'}</button>`
+              : ''
+          }
+          <button type="button" class="staff-action-btn ${isMax ? 'maxed' : hired ? 'upgrade' : ''}" data-act="buy" ${isMax || deptLocked || state.coins < cost ? 'disabled' : ''}>
+            ${deptLocked ? '需开启二楼' : isMax ? '✨ 已满 10 级' : !hired ? `招募 ${cost} 币` : `升至 Lv.${lv + 1} (${cost}币)`}
+          </button>
+        </div>
+      </div>
+    `;
 
-    if (item.kind === 'worker') {
-      const lv = state.workerLevels[item.role] || 0;
-      isMaxed = lv >= 3;
-      const reqStage = item.requiresSecondFloor
-        ? (lv === 0 ? 2 : lv === 1 ? 2 : 3)
-        : (lv === 0 ? 1 : lv === 1 ? 2 : 3);
-      lockedByStage = !isMaxed && state.shopStage < reqStage;
-      cost = isMaxed ? 0 : item.costs[lv];
-      if (lv > 0) {
-        badgeHtml = `<span class="hire-lv-tag">Lv.${lv}</span>`;
-      } else if (lockedByStage) {
-        badgeHtml = `<span class="hire-lv-tag muted">${item.requiresSecondFloor ? '需二楼' : `需阶段${reqStage}`}</span>`;
-      } else {
-        badgeHtml = `<span class="hire-lv-tag muted">未雇</span>`;
-      }
-      desc = isMaxed ? `已满级！${item.levelDescs[2]}` : item.levelDescs[lv];
-      if (isMaxed) {
-        btnLabel = '已满级';
-        btnClass += ' done-badge';
-      } else if (lockedByStage) {
-        btnLabel = `阶段 ${reqStage} 解锁`;
-      } else if (lv === 0) {
-        btnLabel = `雇佣<br/>${cost} 币`;
-      } else {
-        btnLabel = `升级<br/>${cost} 币`;
-        btnClass += ' upgrade';
-      }
-    } else {
-      isMaxed = state.owned.has(item.id);
-      if (isMaxed) {
-        btnLabel = '已购入';
-        btnClass += ' done-badge';
-      } else {
-        btnLabel = `${cost}<br/>妖币`;
-      }
+    const toggleBtn = card.querySelector('[data-act="toggle"]');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        if (deployed) benchStaffMember(emp.id);
+        else deployStaffMember(emp.id);
+        renderHireList();
+      });
     }
 
-    card.className = `hire-item ${isMaxed ? 'owned' : ''} ${lockedByStage ? 'locked' : ''}`;
-    card.innerHTML = `
-      <div class="hire-portrait">${STAFF_PORTRAITS[item.id] || UI_ICONS.tanukiIcon}</div>
-      <div class="hire-body">
-        <div class="hire-head">
-          <span class="hire-title">${cleanTitle}</span>
-          ${badgeHtml}
-        </div>
-        <div class="hire-desc">${desc}</div>
-      </div>
-      <button class="${btnClass}" ${isMaxed || lockedByStage || state.coins < cost ? 'disabled' : ''}>${btnLabel}</button>
-    `;
-    card.querySelector('button').addEventListener('click', () => {
-      if (isMaxed || lockedByStage || state.coins < cost) return;
+    const buyBtn = card.querySelector('[data-act="buy"]');
+    buyBtn.addEventListener('click', () => {
+      if (isMax || deptLocked || state.coins < cost) return;
       state.coins -= cost;
       elCoins.textContent = String(state.coins);
-      sound.bellStart();
-      if (item.kind === 'worker') {
-        const nextLv = (state.workerLevels[item.role] || 0) + 1;
-        state.workerLevels[item.role] = nextLv;
-        if (nextLv === 1) {
-          spawnWorker(item.role);
-          showBanner(`🎉 ${item.title} 正式上岗啦！`, 3.0);
+      const nextLv = lv + 1;
+      state.staffLevels[emp.id] = nextLv;
+      if (nextLv === 1) {
+        sound.bellStart();
+        const curList = state.activeStaff[emp.dept] || [];
+        if (curList.length < cap) {
+          curList.push(emp.id);
+          state.activeStaff[emp.dept] = curList;
+          syncAllWorkers();
+          showBanner(`🎉 招募「${emp.name}」成功并自动上岗！（满 10 级解锁「${emp.skill10.name}」）`, 3.4);
         } else {
-          showBanner(`⬆️ ${item.title} 升至 Lv.${nextLv}！${item.levelDescs[nextLv - 1]}`, 3.6);
+          showBanner(`🎉 招募「${emp.name}」进入待命库！腾出上岗槽位即可派 TA 上岗！`, 3.2);
         }
+      } else if (nextLv === STAFF_MAX_LEVEL) {
+        sound.bossPurify();
+        if (emp.id === 'blackCatWasher' && isStaffDeployed('blackCatWasher')) {
+          state.cleanBowls = Math.min(getMaxBowls(), state.cleanBowls + 6);
+        }
+        syncDishSinkUI(false);
+        showBanner(`🌟 「${emp.name}」满 10 级觉醒终极技能「${emp.skill10.name}」！${emp.skill10.desc}`, 4.6);
       } else {
-        state.owned.add(item.id);
-        if (item.id === 'bigBoiler') {
-          state.boilerTemp = 100;
-          showBanner('🔥 紫铜保温大锅炉升级完成，水温更稳更暖啦！', 3.0);
-        } else {
-          showBanner('👟 换上轻便草鞋，跑腿速度飞起！', 2.6);
-        }
+        sound.cleanSparkle();
+        showBanner(`⬆️ 「${emp.name}」升至 Lv.${nextLv}/${STAFF_MAX_LEVEL}！工作效率大幅提升！`, 2.4);
       }
       saveProgress();
       renderHireList();
     });
+
     elHireList.appendChild(card);
   }
 }
@@ -3714,11 +4300,16 @@ function openSummaryModal() {
   document.getElementById('summary-title').textContent = isVictoryNight
     ? '第 10 晚圆满通关！已解锁无尽自由装修模式'
     : `第 ${state.night} 晚营业结束`;
-  // Deduct realistic nightly operating upkeep (lantern oil / hot-spring water + hired staff night wages!)
+  // Deduct realistic nightly operating upkeep (lantern oil / hot-spring water + ONLY deployed staff night wages!)
   const facilityUpkeep = 15 + (state.shopStage - 1) * 20;
-  let totalWorkerLevels = 0;
-  for (const lv of Object.values(state.workerLevels)) totalWorkerLevels += lv || 0;
-  const staffWages = totalWorkerLevels * 12;
+  let staffWages = 0;
+  for (const dept of STAFF_DEPTS) {
+    for (const sid of state.activeStaff[dept.id] || []) {
+      const emp = STAFF_MAP[sid];
+      const lv = state.staffLevels[sid] || 0;
+      if (emp && lv > 0) staffWages += getStaffNightWage(emp, lv);
+    }
+  }
   const totalUpkeep = facilityUpkeep + staffWages;
   const paidUpkeep = Math.min(state.coins, totalUpkeep);
   state.coins -= paidUpkeep;
@@ -3815,6 +4406,19 @@ function startNight(nightNum) {
   world.setSushiChopVisual(0, false);
   world.setSakeWarmVisual(false, 0);
   elGrillPill.classList.add('hidden');
+  state.cleanBowls = getMaxBowls();
+  state.dirtySinkBowls = 0;
+  state.sinkWashProgress = 0;
+  state.cookGuardUntil = 0;
+  for (const w of workers) {
+    w.carryingDirty = 0;
+    w.washProg = 0;
+    w.cookProgress = 0;
+    w.assignedGuestId = null;
+    w.assignedTableId = null;
+    if (w.extras?.dirtyBowlsOnTray) w.extras.dirtyBowlsOnTray.visible = false;
+  }
+  syncDishSinkUI(false);
   // Place player cleanly at a guaranteed collision-free spot in the spacious 1F bath hall!
   player.pos.set(0.8, 1.58, 1.4);
   player.yaw = 0.35;
@@ -3886,8 +4490,16 @@ document.getElementById('btn-close-hire').addEventListener('click', closeHireMod
 document.getElementById('btn-x-hire')?.addEventListener('click', closeHireModal);
 document.getElementById('btn-goto-decor').addEventListener('click', () => {
   elHireModal.classList.add('hidden');
-  enterDecorateMode('decor');
+  enterDecorateMode('equip');
 });
+if (elStaffDeptTabs) {
+  elStaffDeptTabs.querySelectorAll('.staff-tab').forEach((tb) => {
+    tb.addEventListener('click', () => {
+      state.staffDeptFilter = tb.dataset.dept || 'all';
+      renderHireList();
+    });
+  });
+}
 document.getElementById('btn-codex').addEventListener('click', openCodexModal);
 document.getElementById('btn-close-codex').addEventListener('click', closeCodexModal);
 document.getElementById('btn-x-codex')?.addEventListener('click', closeCodexModal);
@@ -4158,10 +4770,11 @@ function animate(now) {
     if (state.spawnTimer <= 0 && state.timeLeft > 20) {
       const wantsBoss = (state.activePolicy?.bossGuarantee || state.night >= 3) && !state.bossSpawnedThisNight && state.spawnedThisNight >= 4;
       const wantsInari = !state.vipSpawnedThisNight && state.spawnedThisNight >= 3;
+      const bonusInari = hasMastery('yukiAttendant') && Math.random() < 0.24;
       if (wantsBoss) {
         state.bossSpawnedThisNight = true;
         spawnGuest('rivergod');
-      } else if (wantsInari) {
+      } else if (wantsInari || bonusInari) {
         state.vipSpawnedThisNight = true;
         spawnGuest('inari');
       } else {

@@ -1571,6 +1571,148 @@ export function buildBathhouseScene(scene) {
     iv.add(sk);
   });
 
+  // =========================================================================
+  // 2F DISHWASHING SINK STATION (二楼洗碗池 · 脏碗堆 + 净碗架 + 铜龙头 + 漂浮状态牌!)
+  // Seamlessly extends the East kitchen line at (x=7.65, z=5.45), wide clear floor in front!
+  // =========================================================================
+  const sinkGroup = new THREE.Group();
+  sinkGroup.position.set(7.65, FLOOR2_Y, 5.45);
+  secondFloorGroup.add(sinkGroup);
+  addCollider(6.88, 8.6, 4.55, 6.35, 'dishSink2', 2);
+
+  // Sculpted timber & granite dishwashing basin + curved brass faucet
+  const sinkGrid = new VoxelGrid();
+  const sDark = 0x452210, sWood = 0x7d4522, sStone = 0x807a74, sStoneIn = 0x5c5854;
+  const sBrass = 0xd9a134, sWater = 0x5ce6e6, sFoam = 0xe8fdff;
+  // Cabinet base (1.40m x 1.72m x 0.68m -> vs = 0.045)
+  sinkGrid.box(-15, 0, -19, 15, 13, 19, sWood);
+  sinkGrid.box(-16, 0, -20, 16, 2, 20, sDark);
+  sinkGrid.box(-16, 13, -20, 16, 15, 20, sDark);
+  for (let z = -17; z <= 17; z += 4) sinkGrid.box(-16, 3, z, -16, 12, z, sDark);
+  // Granite sink basin recessed in center-left (z = -15..4)
+  sinkGrid.box(-13, 14, -15, 11, 17, 4, sStone);
+  sinkGrid.clearBox(-10, 12, -12, 8, 18, 1);
+  sinkGrid.box(-10, 11, -12, 8, 12, 1, sStoneIn);
+  sinkGrid.box(-10, 13, -12, 8, 14, 1, sWater, true); // shimmering soapy water!
+  // Soapy foam bubbles floating on basin water
+  sinkGrid.box(-8, 15, -10, -5, 15, -7, sFoam, true);
+  sinkGrid.box(2, 15, -5, 5, 15, -2, sFoam, true);
+  sinkGrid.box(-4, 15, -3, -2, 15, -1, sFoam, true);
+  // Curved brass gooseneck faucet rising from the back of the basin!
+  sinkGrid.box(8, 17, -7, 10, 26, -5, sBrass);
+  sinkGrid.box(1, 25, -7, 10, 27, -5, sBrass);
+  sinkGrid.box(1, 22, -7, 3, 25, -5, sBrass);
+  // Wooden drying rack shelf on the right side (z = 6..18) for clean bowls!
+  sinkGrid.box(-12, 15, 6, 12, 16, 18, 0xa86a34);
+  sinkGrid.box(10, 16, 6, 12, 27, 8, sDark);
+  sinkGrid.box(10, 16, 16, 12, 27, 18, sDark);
+  sinkGrid.box(4, 24, 6, 12, 25, 18, 0xb8783e); // upper drying tier!
+  sinkGroup.add(sinkGrid.compile({ voxelSize: 0.045, roughness: 0.72, emissiveBoost: 1.25 }));
+
+  // Animated water trickle under brass faucet
+  const sinkWaterStream = createBox(
+    0.055,
+    0.42,
+    0.055,
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 1.45, 1.55), transparent: true, opacity: 0.78, toneMapped: false }),
+    0.08,
+    0.84,
+    -0.27
+  );
+  sinkWaterStream.visible = false;
+  sinkGroup.add(sinkWaterStream);
+
+  // Live Dirty Bowl Stack (grows visibly in the sink as dirty bowls accumulate!)
+  const dirtyBowlMeshes = [];
+  for (let i = 0; i < 8; i++) {
+    const bg = new VoxelGrid();
+    bg.roundBox(-3, 0, -3, 3, 2, 3, 0xd6cdb8);
+    bg.box(-2, 2, -2, 2, 2, 2, 0x877259);
+    const bm = bg.compile({ voxelSize: 0.036, roughness: 0.78 });
+    bm.position.set(-0.22 + (i % 2) * 0.28, 0.68 + Math.floor(i / 2) * 0.095, -0.34 + (i % 2) * 0.16);
+    bm.visible = false;
+    sinkGroup.add(bm);
+    dirtyBowlMeshes.push(bm);
+  }
+
+  // Live Clean Ceramic Bowl Stack on the wooden drying rack!
+  const cleanBowlMeshes = [];
+  for (let i = 0; i < 14; i++) {
+    const cg = new VoxelGrid();
+    cg.roundBox(-3, 0, -3, 3, 2, 3, 0xf7faff);
+    cg.box(-3, 1, -3, 3, 1, 3, 0x4ea8de);
+    const cm = cg.compile({ voxelSize: 0.036, roughness: 0.42 });
+    const tier = i >= 8 ? 1 : 0;
+    const idxInTier = tier ? i - 8 : i;
+    const col = idxInTier % 2;
+    const stackH = Math.floor(idxInTier / 2);
+    cm.position.set(
+      tier ? 0.34 : -0.14 + col * 0.30,
+      (tier ? 1.14 : 0.73) + stackH * 0.088,
+      0.44 + (tier ? col * 0.28 : 0.14)
+    );
+    sinkGroup.add(cm);
+    cleanBowlMeshes.push(cm);
+  }
+
+  // Floating 3D status badge right above the 2F Dishwashing Sink!
+  const dishSinkBadge = createCookStatusBadge();
+  dishSinkBadge.baseY = 1.62;
+  dishSinkBadge.sprite.position.set(-0.25, 1.62, 0.0);
+  dishSinkBadge.sprite.scale.set(1.36, 0.40, 1);
+  sinkGroup.add(dishSinkBadge.sprite);
+  animated.cookBadges.set('dishSink', dishSinkBadge);
+
+  const dishSinkWorldPos = new THREE.Vector3(7.45, FLOOR2_Y + 0.78, 5.45);
+  const sinkProxy = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.6, 1.95), new THREE.MeshBasicMaterial({ visible: false }));
+  sinkProxy.position.set(-0.1, 0.85, 0);
+  sinkGroup.add(sinkProxy);
+  interactables.push({
+    mesh: sinkProxy,
+    type: 'dishSink',
+    id: 'dishSink',
+    label: '在二楼洗碗池刷洗脏碗',
+    data: { worldPos: dishSinkWorldPos },
+  });
+
+  const setDishSinkVisual = (cleanBowls, maxBowls, dirtyBowls, washProgress = 0, isWashing = false) => {
+    for (let i = 0; i < cleanBowlMeshes.length; i++) {
+      cleanBowlMeshes[i].visible = i < cleanBowls;
+    }
+    for (let i = 0; i < dirtyBowlMeshes.length; i++) {
+      dirtyBowlMeshes[i].visible = i < dirtyBowls;
+    }
+    sinkWaterStream.visible = isWashing || dirtyBowls > 0;
+    if (cleanBowls <= 0) {
+      setCookBadge('dishSink', {
+        visible: true,
+        text: dirtyBowls > 0 ? `⚠️ 没碗啦！点我刷碗 (${dirtyBowls}脏)` : '⚠️ 没净碗！等收桌洗碗',
+        progress: Math.max(0.12, washProgress),
+        border: '#ff5247',
+        barColor: '#ff5247',
+        pulse: true,
+      });
+    } else if (dirtyBowls > 0) {
+      setCookBadge('dishSink', {
+        visible: true,
+        text: `🧼 洗碗池 · 净${cleanBowls}/${maxBowls} · 脏${dirtyBowls}`,
+        progress: washProgress > 0.02 ? washProgress : cleanBowls / Math.max(1, maxBowls),
+        border: '#5ce6e6',
+        barColor: '#5ce6e6',
+        pulse: cleanBowls <= 2 || isWashing,
+      });
+    } else {
+      setCookBadge('dishSink', {
+        visible: true,
+        text: `✨ 洗碗池 · 净碗 ${cleanBowls}/${maxBowls}`,
+        progress: cleanBowls / Math.max(1, maxBowls),
+        border: '#72e690',
+        barColor: '#72e690',
+        pulse: false,
+      });
+    }
+  };
+
   const setGrillVisual = (dishId, phase) => {
     const slot = animated.grillSlots.get(dishId);
     if (!slot) return;
@@ -2343,8 +2485,13 @@ export function buildBathhouseScene(scene) {
     boilerPoint: new THREE.Vector3(6.1, 0, -3.2),
     stairBottomPoint: new THREE.Vector3(3.4, 0, 6.95),
     stairTopPoint: new THREE.Vector3(-4.6, FLOOR2_Y, 6.95),
-    kitchenChefPos: new THREE.Vector3(5.65, FLOOR2_Y, -0.1),
-    waiterIdlePos: new THREE.Vector3(-4.5, FLOOR2_Y, 3.8),
+    kitchenChefPos: new THREE.Vector3(5.65, FLOOR2_Y, -1.2),
+    kitchenChefPos2: new THREE.Vector3(5.65, FLOOR2_Y, 1.85),
+    waiterIdlePos: new THREE.Vector3(-4.2, FLOOR2_Y, 3.8),
+    waiterIdlePos2: new THREE.Vector3(5.2, FLOOR2_Y, 4.95),
+    dishSinkPos: new THREE.Vector3(6.1, FLOOR2_Y, 5.45),
+    dishSinkWorldPos,
+    setDishSinkVisual,
     getWalkableFloorY,
     applyTubVisual,
     setShopStage,

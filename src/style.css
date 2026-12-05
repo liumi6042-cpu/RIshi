@@ -326,6 +326,25 @@ body {
   color: #ffeaad;
 }
 
+.pill-bowls {
+  background: linear-gradient(180deg, #1b4d5c, #102e38);
+  border-color: #7ee8f5;
+  color: #e4fcff;
+}
+
+.pill-bowls.warn {
+  background: linear-gradient(180deg, #9c5b14, #5e340a);
+  border-color: #ffd866;
+  color: #fff3c4;
+}
+
+.pill-bowls.empty {
+  background: linear-gradient(180deg, #b82218, #6e100a);
+  border-color: #ff8e80;
+  color: #fff0eb;
+  animation: pulseWarn 0.7s infinite alternate;
+}
+
 .pill-grill {
   background: linear-gradient(180deg, #b83718, #7d1d0c);
   border-color: #ffe066;
@@ -1762,19 +1781,357 @@ body {
    STAFF & FACILITY UPGRADES MODAL (#hire-modal)
    ============================================================================ */
 .hire-card {
-  width: min(760px, 95vw);
+  width: min(1040px, 96vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.staff-top-tip {
+  font-size: 12px;
+  color: #e8cfa4;
+  background: rgba(25, 11, 6, 0.55);
+  border: 1px solid rgba(212, 148, 68, 0.35);
+  border-radius: 5px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  line-height: 1.45;
+}
+
+.staff-top-tip b {
+  color: #ffe380;
+}
+
+.staff-slots-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 780px) {
+  .staff-slots-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.staff-dept-box {
+  background: linear-gradient(180deg, rgba(48, 22, 13, 0.92), rgba(28, 12, 7, 0.92));
+  border: 1.5px solid #8f572b;
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+
+.staff-dept-box.locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.staff-dept-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe299;
+  margin-bottom: 6px;
+}
+
+.staff-dept-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.staff-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  border: 1.5px solid #d99b38;
+  background: linear-gradient(180deg, #5e2a14, #3d190b);
+  color: #fff3d4;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.staff-slot-chip:hover {
+  border-color: #ff7e66;
+  background: linear-gradient(180deg, #7a2618, #4d150c);
+}
+
+.staff-slot-chip .slot-mini-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+
+.staff-slot-chip .slot-mini-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.staff-slot-chip .slot-lv {
+  color: #ffe37a;
+  font-size: 10.5px;
+}
+
+.staff-slot-empty {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1.5px dashed rgba(212, 152, 76, 0.45);
+  color: #b8946e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.staff-dept-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.staff-tab {
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1.5px solid #7d4a26;
+  background: linear-gradient(180deg, #3c1e12, #26120a);
+  color: #e6c69c;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.staff-tab:hover {
+  border-color: var(--gold-bright);
+}
+
+.staff-tab.active {
+  background: linear-gradient(180deg, #cf4222, #8c200e);
+  border-color: #ffe482;
+  color: #fffaf0;
+  box-shadow: 0 0 10px rgba(255, 168, 56, 0.45);
 }
 
 .hire-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin-bottom: 14px;
-  max-height: 58vh;
+  margin-bottom: 12px;
+  max-height: 44vh;
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: var(--gold-mid) transparent;
+}
+
+.staff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #3a1c11 0%, #241009 100%);
+  border: 2px solid #8c552b;
+  box-shadow: inset 0 1px 0 rgba(255, 214, 146, 0.14);
+}
+
+.staff-card.deployed {
+  border-color: #ffd859;
+  background: linear-gradient(180deg, #4f2514 0%, #2f140a 100%);
+  box-shadow: 0 0 12px rgba(255, 198, 66, 0.25), inset 0 1px 0 rgba(255, 228, 150, 0.22);
+}
+
+.staff-card.locked {
+  opacity: 0.65;
+}
+
+.staff-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.staff-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.staff-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.staff-dept-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(255, 196, 108, 0.16);
+  border: 1px solid rgba(255, 196, 108, 0.4);
+  color: #ffdca0;
+}
+
+.staff-status-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.staff-status-tag.on {
+  background: #2f7d40;
+  color: #e9ffed;
+}
+
+.staff-status-tag.bench {
+  background: #5c4028;
+  color: #f0d7b4;
+}
+
+.staff-status-tag.unhired {
+  background: rgba(120, 90, 68, 0.35);
+  color: #b89878;
+}
+
+.staff-lv-bar {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 5px;
+}
+
+.staff-lv-pip {
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(255, 224, 178, 0.16);
+}
+
+.staff-lv-pip.filled {
+  background: linear-gradient(90deg, #e0962b, #ffe066);
+}
+
+.staff-lv-pip.master {
+  background: linear-gradient(90deg, #ff7e29, #fff078);
+  box-shadow: 0 0 5px rgba(255, 222, 89, 0.7);
+}
+
+.staff-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.staff-skill-row {
+  font-size: 11.5px;
+  line-height: 1.38;
+  padding: 5px 7px;
+  border-radius: 4px;
+  background: rgba(20, 9, 5, 0.56);
+  border: 1px solid rgba(188, 128, 66, 0.28);
+  color: #ead3b0;
+}
+
+.staff-skill-row.active-skill {
+  border-color: rgba(126, 230, 148, 0.45);
+}
+
+.staff-skill-row.master-skill.unlocked {
+  border-color: rgba(255, 218, 92, 0.78);
+  background: linear-gradient(90deg, rgba(118, 62, 16, 0.55), rgba(66, 30, 10, 0.55));
+  color: #fff3cc;
+}
+
+.staff-skill-row.master-skill.locked-skill {
+  opacity: 0.74;
+  border-style: dashed;
+}
+
+.staff-skill-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-right: 4px;
+  background: #4e2d16;
+  color: #ffd978;
+}
+
+.staff-skill-row.master-skill.unlocked .staff-skill-badge {
+  background: #d98218;
+  color: #fffaf0;
+}
+
+.staff-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.staff-wage {
+  font-size: 11px;
+  color: #c8a27a;
+}
+
+.staff-btn-group {
+  display: flex;
+  gap: 6px;
+}
+
+.staff-action-btn {
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1.5px solid #965c2e;
+  background: linear-gradient(180deg, #522814, #33160a);
+  color: #ffebc2;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.staff-action-btn:hover:not(:disabled) {
+  border-color: #ffe378;
+  filter: brightness(1.1);
+}
+
+.staff-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.staff-action-btn.assign {
+  background: linear-gradient(180deg, #2e7d3f, #1c5428);
+  border-color: #8cf2a2;
+  color: #f0fff4;
+}
+
+.staff-action-btn.bench {
+  background: linear-gradient(180deg, #6e351a, #471e0d);
+  border-color: #e69d5a;
+}
+
+.staff-action-btn.upgrade {
+  background: linear-gradient(180deg, #d98d22, #99550c);
+  border-color: #fff099;
+  color: #291104;
+}
+
+.staff-action-btn.maxed {
+  background: rgba(68, 48, 28, 0.65);
+  border-color: rgba(255, 214, 112, 0.45);
+  color: #ffe285;
 }
 
 @media (max-width: 640px) {
