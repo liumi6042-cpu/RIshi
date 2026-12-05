@@ -157,6 +157,18 @@
     <!-- Toast banner for BOSS / VIP / Decor events -->
     <div id="event-banner" class="hidden"></div>
 
+    <!-- Interactive 3D Guided Tutorial Objective Card (Trial Night) -->
+    <aside id="tutorial-hud" class="gold-corners hidden" aria-live="polite">
+      <div class="tut-head">
+        <span class="tut-tag">🎓 试营业教学 <strong id="tut-step-badge">1/8</strong></span>
+        <span class="tut-compass" id="tut-compass">⬆️ 就在正前方</span>
+        <button type="button" id="btn-tut-skip" class="tut-skip-btn">跳过教学</button>
+      </div>
+      <div class="tut-title" id="tut-title">拿取「柚子药牌」</div>
+      <div class="tut-desc" id="tut-desc">走到右侧柜台，对准发光的柚子药牌互动拿取</div>
+      <div class="tut-pips" id="tut-pips" aria-hidden="true"></div>
+    </aside>
+
     <!-- Center Crosshair, Contextual Hint & Precision Hold-to-Brew Timing Meter -->
     <div id="crosshair-wrap" class="hidden">
       <div id="crosshair"></div>
@@ -274,9 +286,10 @@
         </ul>
         <button id="btn-start" class="big-btn primary-cta">
           <span class="btn-ic" data-lantern-slot></span>
-          <span>挑选今夜木牌并开张</span>
+          <span>开始试营业新手教学（约 1 分钟）</span>
         </button>
         <div class="start-quick-row">
+          <button id="btn-start-skip-tut" class="hud-btn">跳过教学直接开张</button>
           <button id="btn-start-fullscreen" class="hud-btn">全屏游玩</button>
           <button id="btn-start-sound" class="hud-btn">汤屋设置与音效台</button>
         </div>
@@ -440,6 +453,7 @@
                 <span class="switch-track"><span class="switch-thumb"></span></span>
               </button>
             </div>
+            <button id="btn-replay-tutorial" class="ops-toggle-btn" title="重新体验 1 分钟试营业新手教学">🎓 重玩教学</button>
             <button id="btn-unstuck" class="ops-danger-btn" title="卡住模型时一键传送回空旷大厅 (快捷键 U)">脱离卡死</button>
           </div>
           <div class="modal-volume-strip touch-sens-strip">
@@ -501,6 +515,29 @@
             <span>进入下一晚</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Tutorial Graduation Celebration Modal -->
+    <div id="tutorial-done-modal" class="modal-backdrop hidden">
+      <div class="wood-card tut-done-card gold-corners">
+        <div class="summary-top-badge">
+          <div class="lantern-badge summary-plaque-badge gold-corners">🎉 试营业圆满毕业</div>
+        </div>
+        <h2>恭喜成为「妖怪汤屋」正式掌柜！</h2>
+        <p class="subtitle">你已经学会了泡药浴、控温沏抹茶、锅炉添煤、火眼金睛拆穿狸猫假钱、刷脏池以及自由 DIY 装修！</p>
+        <div class="tut-reward-box">
+          <span class="tut-reward-badge">🎁 毕业开业大礼包</span>
+          <strong>启动资金 +65 妖币 · 刚摆好的「迎宾红毯」已永久留店！</strong>
+        </div>
+        <div class="tut-tips-grid">
+          <div class="tut-tip-chip">♨️ <b>招财秘诀</b>：摆家具涨雅致度，攒够后解锁二楼「百鬼食堂」烤鳗鱼！</div>
+          <div class="tut-tip-chip">🐾 <b>解放双手</b>：赚够妖币去「员工管理」雇妖怪员工，升满 10 级觉醒强力技能！</div>
+        </div>
+        <button type="button" id="btn-tut-finish-start" class="big-btn primary-cta">
+          <span class="btn-ic" data-lantern-slot></span>
+          <span>挑选第 1 晚营业木牌，正式开张！</span>
+        </button>
       </div>
     </div>
 
